@@ -38,7 +38,7 @@ jobs:
           pyinstaller --noconfirm --windowed --name ReMaster
           --icon packaging\remaster.ico --add-data "packaging\remaster.ico;."
           --collect-all matchering --collect-all pyaudiowpatch --collect-all soxr
-          --collect-data pyloudnorm --collect-submodules comtypes app.py
+          --collect-data pyloudnorm --collect-submodules comtypes --collect-submodules winrt app.py
 
       - name: Licence a zdrojové kódy
         shell: pwsh
