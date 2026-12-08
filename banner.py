@@ -97,9 +97,9 @@ class Banner(QWidget):
         """Stavový text vpravo nahoře – stejně na všech záložkách."""
         st = self.state[self.mode]
         f = QFont(self.font()); f.setPixelSize(12)
-        f.setBold(st in ("done", "error"))
+        f.setBold(st in ("done", "ready", "error"))
         p.setFont(f)
-        col = self.c["ok"] if st == "done" else self.c["err"] if st == "error" else self.c["txt"]
+        col = self.c["ok"] if st in ("done", "ready") else self.c["err"] if st == "error" else self.c["txt"]
         p.setPen(col)
         p.drawText(QRectF(10, 3, self.width() - 22, TEXT_H - 3), Qt.AlignRight | Qt.AlignVCenter,
                    self.text[self.mode])
@@ -339,12 +339,11 @@ class Steps(QWidget):
 
 
 class Header(QWidget):
-    """Logo, podtitul se šipkami a menu Nastavení."""
+    """Logo, podtitul se šipkami a tlačítko Nastavení."""
 
-    def __init__(self, on_theme, on_lang, on_about, lang="cs"):
+    def __init__(self, on_settings):
         super().__init__()
-        from PySide6.QtGui import QAction, QActionGroup
-        from PySide6.QtWidgets import QHBoxLayout, QMenu, QToolButton
+        from PySide6.QtWidgets import QHBoxLayout, QPushButton
         lay = QHBoxLayout(self)
         lay.setContentsMargins(14, 8, 12, 6)
         self.logo = Logo()
@@ -353,33 +352,12 @@ class Header(QWidget):
         self.steps = Steps()
         lay.addWidget(self.steps, 0, Qt.AlignVCenter)
         lay.addStretch(1)
-        self.btn = QToolButton()
-        self.btn.setText("⚙  " + tr("Nastavení"))
-        self.btn.setToolButtonStyle(Qt.ToolButtonTextOnly)
-        self.btn.setPopupMode(QToolButton.InstantPopup)
-        self.btn.setCursor(Qt.PointingHandCursor)
+        self.btn = QPushButton("⚙  " + tr("Nastavení"))
         self.btn.setObjectName("settingsBtn")
-        menu = QMenu(self.btn)
-        self.dark_act = QAction(tr("Tmavý režim"), menu, checkable=True)
-        self.dark_act.toggled.connect(lambda on: on_theme("dark" if on else "light"))
-        menu.addAction(self.dark_act)
-        lang_menu = menu.addMenu(tr("Jazyk"))
-        grp = QActionGroup(lang_menu)
-        for code, label in (("cs", "Čeština"), ("en", "English")):
-            a = QAction(label, lang_menu, checkable=True)
-            a.setChecked(code == lang)
-            a.triggered.connect(lambda _=False, c=code: on_lang(c))
-            grp.addAction(a); lang_menu.addAction(a)
-        menu.addSeparator()
-        about = QAction(tr("O aplikaci"), menu)
-        about.triggered.connect(on_about)
-        menu.addAction(about)
-        self.btn.setMenu(menu)
+        self.btn.setCursor(Qt.PointingHandCursor)
+        self.btn.clicked.connect(on_settings)
         lay.addWidget(self.btn)
 
     def set_theme(self, theme):
         self.logo.set_theme(theme)
         self.steps.set_theme(theme)
-        self.dark_act.blockSignals(True)
-        self.dark_act.setChecked(theme == "dark")
-        self.dark_act.blockSignals(False)

@@ -33,6 +33,7 @@ class Bus(QObject):
     saved = Signal(str)                     # nově nahraná skladba
     alert = Signal(str, str)                # (nadpis, text) – dialog pro uživatele
     media = Signal(object)                  # stav disku v mechanice
+    notify = Signal(str)                    # zvukové oznámení (rec/rm/cd/error)
 
 
 def run_bg(fn, bus, tab, busy=True):
@@ -132,17 +133,6 @@ class RecordTab(QWidget):
         form = QFormLayout()
         self.out = QLineEdit(self.s.value("rec/out", os.path.join(os.path.expanduser("~"), "Music", "Re-Master")))
         form.addRow(tr("Cílová složka:"), folder_row(self.out, self, tr("Cílová složka")))
-        from core.process_loopback import supported
-        self.source = QComboBox()
-        self.source.addItem(tr("Jen aplikace Spotify"), "spotify")
-        self.source.addItem(tr("Veškeré zvuky z počítače"), "system")
-        if not supported():
-            self.source.model().item(0).setEnabled(False)
-            self.source.setCurrentIndex(1)
-            self.source.setToolTip(bubble(tr("Záznam jen z aplikace Spotify vyžaduje Windows 11. Ve Windows 10 použijte jako zdroj Veškeré zvuky z počítače.")))
-        else:
-            self.source.setCurrentIndex(0 if self.s.value("rec/source", "spotify") == "spotify" else 1)
-        form.addRow(tr("Zdroj zvuku:"), self.source)
         self.bits = QComboBox(); self.bits.addItems(["16 bit (CD)", "24 bit"]); self.bits.setFixedWidth(130)
         self.minlen = QSpinBox(); self.minlen.setRange(0, 600); self.minlen.setValue(30); self.minlen.setSuffix(" s")
         self.minlen.setFixedWidth(90)
@@ -189,13 +179,12 @@ class RecordTab(QWidget):
     def start(self):
         from core.recorder import Recorder
         self.s.setValue("rec/out", self.out.text())
-        self.s.setValue("rec/source", self.source.currentData())
         say = lambda t: self.bus.log.emit("rec", t)
         self.rec = Recorder(self.out.text(), self.album.text(), self.year.text(), self.genre.text(),
                             bits=16 if self.bits.currentIndex() == 0 else 24,
                             save_partial=self.partial.isChecked(), min_length=self.minlen.value(),
                             start_number=self.start_no.value(), log=say,
-                            source=self.source.currentData(),
+                            source=self.source(),
                             on_level=self.bus.level.emit,
                             on_now_playing=self._now_playing,
                             on_saved=self._saved,
@@ -211,6 +200,12 @@ class RecordTab(QWidget):
         self.bstart.setEnabled(False); self.bstop.setEnabled(True)
         self.bus.busy.emit("rec", True)
         self._banner()
+
+    def source(self):
+        """Zdroj zvuku z Nastavení (ve Windows 10 vždy celý zvuk počítače)."""
+        from core.process_loopback import supported
+        src = self.s.value("rec/source", "spotify")
+        return src if (src == "system" or supported()) else "system"
 
     def _now_playing(self, t):
         self.now_text = t
@@ -243,6 +238,7 @@ class RecordTab(QWidget):
         self.bstart.setEnabled(True)
         self.bus.busy.emit("rec", False)
         self.bus.status.emit("rec", tr("Záznam ukončen – uloženo skladeb: {n}", n=self.saved), None, "done")
+        self.bus.notify.emit("rec")
 
 
 # =================================================================== Remaster
@@ -404,6 +400,8 @@ class RemasterTab(QWidget):
                else tr("Hotovo: {n} skladeb", n=done))
         self.status.setText(txt)
         self.bus.status.emit("rm", txt, None, "normal" if stopped else "done")
+        if not stopped:
+            self.bus.notify.emit("rm")
 
 
 # =================================================================== CD
@@ -456,21 +454,11 @@ class CdTab(QWidget):
         self.speed = QComboBox(); self.speed.addItems(["4x", "8x", "16x", "24x", "MAX"]); self.speed.setCurrentText("16x")
         self.speed.setFixedWidth(90)
         g2.addRow(tr("Mechanika:"), hrow((self.drive, 1), self.refresh, tr("Rychlost:"), self.speed))
-        from core.cdburn import find_cdrdao, find_imgburn
-        self.burner = QComboBox()
-        self.burner.addItem(tr("Vestavěná aplikace (CDRDAO)"), "cdrdao")
-        self.burner.addItem(tr("Externí aplikace ImgBurn") + ("" if find_imgburn() else tr(" (není nainstalována)")), "imgburn")
-        if not find_cdrdao():
-            self.burner.model().item(0).setEnabled(False)
-        if not find_imgburn():
-            self.burner.model().item(1).setEnabled(False)
-        if not find_cdrdao() and find_imgburn():
-            self.burner.setCurrentIndex(1)
-        g2.addRow(tr("Vypalovat pomocí:"), self.burner)
         self.simulate = QCheckBox(tr("Test zápisu bez vypálení"))
         self.verify = QCheckBox(tr("Po vypálení zkontrolovat"))
         g2.addRow("", hrow(with_help(self.simulate, "simulate"), with_help(self.verify, "verify"), (QWidget(), 1)))
-        self.burner.currentIndexChanged.connect(self._burner_changed)
+        self.burner_info = QLabel(); self.burner_info.setStyleSheet("color: #888780;")
+        g2.addRow(tr("Vypalovat pomocí:"), self.burner_info)
         self._burner_changed()
         self.work = QLineEdit(self.s.value("cd/work", os.path.join(os.environ.get("TEMP", os.path.expanduser("~")), "ReMaster_CD")))
         g2.addRow(tr("Pracovní složka:"), folder_row(self.work, self, tr("Pracovní složka pro obraz CD")))
@@ -489,8 +477,20 @@ class CdTab(QWidget):
         self.update_total()
 
     # --- mechaniky a disk
+    def burner(self):
+        """Vypalovací nástroj z Nastavení; když zvolený chybí, použije se ten dostupný."""
+        from core.cdburn import find_cdrdao, find_imgburn
+        b = self.s.value("cd/burner", "cdrdao")
+        if b == "imgburn" and not find_imgburn() and find_cdrdao():
+            b = "cdrdao"
+        if b == "cdrdao" and not find_cdrdao() and find_imgburn():
+            b = "imgburn"
+        return b
+
     def _burner_changed(self, *_):
-        cdr = self.burner.currentData() == "cdrdao"
+        cdr = self.burner() == "cdrdao"
+        self.burner_info.setText((tr("Vestavěná aplikace (CDRDAO)") if cdr else tr("Externí aplikace ImgBurn"))
+                                 + "   " + tr("(změníte v Nastavení)"))
         self.simulate.setEnabled(cdr); self.verify.setEnabled(cdr)
 
     def load_drives(self):
@@ -520,7 +520,7 @@ class CdTab(QWidget):
         state = st["state"]
         if state == "blank":
             txt = tr("V mechanice {d} je prázdné {m} – {t} volného místa", d=d, m=st["media"], t=fmt_time(st["seconds"]))
-            self.bus.status.emit("cd", txt, None, "done")
+            self.bus.status.emit("cd", txt, None, "ready")
         elif state == "none":
             self.bus.status.emit("cd", tr("Vložte prázdné CD-R do mechaniky {d}.", d=d), None, "normal")
         elif state == "notblank":
@@ -673,7 +673,7 @@ class CdTab(QWidget):
             QMessageBox.warning(self, tr("Nedostatek místa na disku."), tr("Skladby se nevejdou na CD (max. 79:57)."))
             return
         drive = self.drive.currentData() or ""
-        burner = self.burner.currentData()
+        burner = self.burner()
         ok_burner = find_cdrdao() if burner == "cdrdao" else find_imgburn()
         if do_burn:
             if not drive:
@@ -735,6 +735,8 @@ class CdTab(QWidget):
         state, txt = getattr(self, "result", ("normal", ""))
         if txt:
             self.bus.status.emit("cd", txt, None, state)
+        if state == "done":
+            self.bus.notify.emit("cd")
         self.request_media()
 
 
@@ -798,7 +800,7 @@ def apply_theme(app, theme):
                       f"QToolButton#guideBtn:hover {{ background: {hl}; color: white; border-color: {hl}; }}"
                       f"QToolButton#refreshBtn {{ border: 1px solid {mid}; border-radius: 6px; font-size: 15px; }}"
                       f"QToolTip {{ padding: 6px; border: 1px solid {mid}; }}"
-                      f"QToolButton#settingsBtn {{ padding: 5px 12px; border: 1px solid {mid}; border-radius: 6px; }}"
+                      f"QPushButton#settingsBtn {{ padding: 5px 14px; border: 1px solid {mid}; border-radius: 6px; }}"
                       f"QToolButton#settingsBtn::menu-indicator {{ image: none; width: 0; }}"
                       f"QTabBar::tab {{ padding: 6px 18px; }}"
                       f"QProgressBar {{ border: 1px solid {mid}; border-radius: 4px; text-align: center; height: 16px; }}"
@@ -901,7 +903,7 @@ class Main(QMainWindow):
         set_lang(self.lang)
         apply_theme(QApplication.instance(), self.theme)
         self.bus = Bus()
-        self.header = Header(self.set_theme, self.set_language, lambda: about_dialog(self, self.theme), self.lang)
+        self.header = Header(self.show_settings)
         self.header.set_theme(self.theme)
         self.banner = Banner(self.theme)
         self.tabs = tabs = QTabWidget()
@@ -925,7 +927,8 @@ class Main(QMainWindow):
         self.bus.busy.connect(self.tab_busy)
         self.bus.status.connect(self.banner.set_status)
         self.bus.saved.connect(self.rm.add_recorded)
-        self.bus.alert.connect(lambda title, text: QMessageBox.warning(self, title, text))
+        self.bus.alert.connect(self.on_alert)
+        self.bus.notify.connect(self.notify)
         self.watcher = MediaWatcher(self.cd, self.bus)
         self.watcher.start()
         self.tab_changed(self.tabs.currentIndex())
@@ -948,6 +951,28 @@ class Main(QMainWindow):
             self.tabs.setTabIcon(i, QIcon(pm))
         else:
             self.tabs.setTabIcon(i, QIcon())
+
+    def show_settings(self):
+        from settings_dialog import SettingsDialog
+        SettingsDialog(self).exec()
+
+    def show_about(self):
+        about_dialog(self, self.theme)
+
+    def apply_settings(self, theme, lang):
+        if theme != self.theme:
+            self.set_theme(theme)
+        self.cd._burner_changed()
+        if lang != self.lang:
+            self.set_language(lang)
+
+    def notify(self, event):
+        from core import sounds
+        sounds.play(sounds.resolve(self.settings.value(f"notify/{event}", sounds.DEFAULTS[event])))
+
+    def on_alert(self, title, text):
+        self.notify("error")
+        QMessageBox.warning(self, title, text)
 
     def set_theme(self, theme):
         self.theme = theme

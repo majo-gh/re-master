@@ -8,6 +8,7 @@ if not exist ".venv\Scripts\python.exe" (
 )
 ".venv\Scripts\python.exe" -m pip install pyinstaller
 ".venv\Scripts\pyinstaller.exe" --noconfirm --windowed --name ReMaster --icon packaging\remaster.ico --add-data "packaging\remaster.ico;." --collect-all matchering --collect-all pyaudiowpatch --collect-all soxr --collect-data pyloudnorm --collect-submodules comtypes app.py
+xcopy /E /I /Y notification dist\ReMaster\notification >nul
 echo.
 echo Hotovo: dist\ReMaster\ReMaster.exe  (celou slozku dist\ReMaster lze presunout kamkoli)
 pause

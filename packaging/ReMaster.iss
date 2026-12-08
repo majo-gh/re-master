@@ -34,6 +34,7 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 [Files]
 Source: "..\dist\ReMaster\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
 Source: "..\build\cdrdao\*"; DestDir: "{app}\cdrdao"; Flags: recursesubdirs ignoreversion
+Source: "..\notification\*.wav"; DestDir: "{app}\notification"; Flags: ignoreversion
 Source: "..\build\source\*"; DestDir: "{app}\source"; Flags: ignoreversion
 Source: "ReMaster-source.zip"; DestDir: "{app}\source"; Flags: ignoreversion
 Source: "LICENSE.txt"; DestDir: "{app}"; Flags: ignoreversion

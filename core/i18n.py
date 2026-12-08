@@ -225,6 +225,27 @@ EN.update({
 })
 
 
+EN.update({
+    "Vzhled a jazyk": "Appearance and language", "Tmavý": "Dark", "Světlý": "Light",
+    "Režim zobrazení:": "Display mode:", "Jazyk:": "Language:",
+    "Jen aplikace Spotify: nahrává se pouze zvuk Spotify, ostatní zvuky počítače se do záznamu nedostanou (Windows 11). Veškeré zvuky z počítače: nahrává se vše, co počítač přehrává, proto během záznamu nepouštějte jiné zvuky.":
+        "Spotify app only: only Spotify's audio is recorded, other computer sounds don't get into the recording (Windows 11). All sounds from the computer: everything the computer plays is recorded, so don't play other sounds while recording.",
+    "Zvuková oznámení": "Sound notifications",
+    "Záznam dokončen:": "Recording finished:", "Remastering dokončen:": "Remastering finished:",
+    "Vypalování dokončeno:": "Burning finished:", "Chyba:": "Error:",
+    "Vlastní zvuk musí být ve formátu WAV.": "A custom sound must be a WAV file.",
+    "Uložit": "Save", "Zrušit": "Cancel", "Vlastní zvuk…": "Custom sound…",
+    "Zvuk WAV (*.wav)": "WAV audio (*.wav)", "(bez zvuku)": "(no sound)", "Přehrát": "Play",
+    "Stáhnout ImgBurn": "Download ImgBurn",
+    "samostatný program zdarma, který je potřeba nainstalovat. Vypaluje ve vlastním okně podle připraveného obrazu CD. Hodí se jako záloha, pokud by vestavěná aplikace s vaší mechanikou nefungovala.":
+        "a separate free program that needs to be installed. It burns in its own window from the prepared CD image. Useful as a fallback if the built-in application doesn't work with your drive.",
+    "je součástí Re-Master. Vypaluje v režimu Disc-At-Once, zapisuje CD-TEXT, umí libovolné mezery mezi skladbami, test zápisu i kontrolu po vypálení. Průběh vidíte přímo v aplikaci.":
+        "is part of Re-Master. It burns in Disc-At-Once mode, writes CD-TEXT, supports any gaps between tracks, test writes and verification after burning. You see the progress right in the application.",
+    "(změníte v Nastavení)": "(change it in Settings)",
+    "Hotovo": "Done", "Akord": "Chord", "Zvonek": "Bell", "Jemný tón": "Soft tone", "Chyba": "Error",
+})
+
+
 HELP = {
     "cs": {
         "ascii": "Doporučujeme nechat zapnuté. CD-TEXT podle normy podporuje jen znaky bez diakritiky, takže většina CD přehrávačů a autorádií by znaky s diakritikou zobrazovala chybně nebo vůbec. Názvy se na CD zapíší bez háčků a čárek.",
