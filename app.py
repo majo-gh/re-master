@@ -277,7 +277,7 @@ class RemasterTab(QWidget):
         self.norm.setChecked(self.s.value("rm/norm", "true") in (True, "true"))
         self.norm.toggled.connect(self.lufs.setEnabled)
         self.lufs.setEnabled(self.norm.isChecked())
-        form.addRow(self.norm, hrow(self.lufs, tr("Max. špička:"), self.ceiling, (QWidget(), 1)))
+        form.addRow(self.norm, hrow(self.lufs, tr("Max. špička:"), self.ceiling, help_button("loudness"), (QWidget(), 1)))
         self.trim = QCheckBox(tr("Automaticky oříznout ticho")); self.trim.setChecked(True)
         form.addRow("", with_help(self.trim, "trim"))
         self.bits = QComboBox(); self.bits.addItems(["FLAC 16 bit (CD)", "FLAC 24 bit"])

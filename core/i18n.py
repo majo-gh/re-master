@@ -258,6 +258,11 @@ HELP = {
         "partial": "Doporučujeme nechat vypnuté. Neúplná skladba vznikne, když záznam spustíte ve chvíli, kdy píseň již hraje, nebo ho zastavíte před jejím koncem. Takové skladby se standardně neukládají. Zapněte, jen pokud chcete zachovat i neúplnou část skladby.",
         "trim": "Doporučujeme nechat zapnuté. Odstraní ticho a šum na začátku či na konci skladby. Nástup prvního tónu zůstane zachovaný a konec dostane krátké doznění, aby nelupal. Preferované mezery mezi skladbami pak nastavíte na záložce Vypalování.",
         "simulate": "Vypalování v testovacím režimu. Na disk nebude nic zapsáno. Slouží pro ověření, že standardní vypálení projde bez chyb.",
+        "loudness": "Společná hlasitost srovná všechny skladby na stejnou vnímanou hlasitost, která se měří v jednotkách LUFS. "
+                    "Čím nižší číslo, tím tišší výsledek: −14 LUFS odpovídá hlasitosti streamovacích služeb a šetří dynamiku "
+                    "i analogovou techniku, běžná komerční CD mívají −9 až −10 LUFS. Max. špička určuje, jak blízko maximu "
+                    "(0 dBFS) smí být nejhlasitější místo skladby, doporučená hodnota −0,5 dBFS chrání před přebuzením. "
+                    "Pokud si nejste jistí, ponechte výchozí hodnoty −14 LUFS a −0,5 dBFS.",
         "verify": "Po vypálení aplikace přečte z disku seznam stop a CD-TEXT a porovná je s tím, co mělo být zapsáno.",
     },
     "en": {
@@ -265,6 +270,11 @@ HELP = {
         "partial": "We recommend keeping this off. A track is incomplete when you start recording while the song is already playing or stop before it ends. Such tracks aren't saved by default. Turn it on only if you want to keep an incomplete part of a track too.",
         "trim": "We recommend keeping this on. Removes silence and noise at the start or end of each track. The first note's attack is kept and the end gets a short fade so it doesn't click. You then set your preferred gaps between tracks on the Burning tab.",
         "simulate": "Burning in test mode. Nothing is written to the disc. Use it to check that a normal burn will go through without errors.",
+        "loudness": "Common loudness brings all tracks to the same perceived loudness, measured in LUFS units. "
+                    "The lower the number, the quieter the result: −14 LUFS matches streaming services and preserves "
+                    "dynamics as well as analog equipment, while typical commercial CDs are around −9 to −10 LUFS. Max. peak "
+                    "sets how close to the maximum (0 dBFS) the loudest point of a track may get; the recommended −0.5 dBFS "
+                    "prevents clipping. If you're not sure, keep the defaults of −14 LUFS and −0.5 dBFS.",
         "verify": "After burning, the application reads the track list and CD-TEXT back from the disc and compares them with what should have been written.",
     },
 }
