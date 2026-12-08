@@ -105,7 +105,7 @@ class SettingsDialog(QDialog):
             row = QHBoxLayout(); row.addWidget(combo, 1); row.addWidget(test)
             f.addRow(labels[ev], row)
             self.snd[ev] = combo
-        hint = QLabel(tr("Vlastní zvuk musí být ve formátu WAV."))
+        hint = QLabel(tr("Vlastní zvuk musí být soubor ve formátu WAV."))
         hint.setStyleSheet("color: #888780;")
         f.addRow(hint)
         lay.addWidget(g)

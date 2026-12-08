@@ -239,7 +239,7 @@ EN.update({
         "The <b>Spotify app only</b> option is only available on Windows 11.",
     "Záznam dokončen:": "Recording finished:", "Remastering dokončen:": "Remastering finished:",
     "Vypalování dokončeno:": "Burning finished:", "Chyba:": "Error:",
-    "Vlastní zvuk musí být ve formátu WAV.": "A custom sound must be a WAV file.",
+    "Vlastní zvuk musí být soubor ve formátu WAV.": "A custom sound must be a WAV file.",
     "Uložit": "Save", "Zrušit": "Cancel", "Vlastní zvuk…": "Custom sound…",
     "Zvuk WAV (*.wav)": "WAV audio (*.wav)", "(bez zvuku)": "(no sound)", "Přehrát": "Play",
     "Stáhnout ImgBurn": "Download ImgBurn",
