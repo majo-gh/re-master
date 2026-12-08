@@ -175,7 +175,7 @@ class RecordTab(QWidget):
         from PySide6.QtWidgets import QToolButton, QToolTip
         from PySide6.QtGui import QCursor
         guide = bubble_html(tr(
-            "Doporučujeme placený tarif Spotify Premium – je bez reklam a jen v něm lze nastavit nejvyšší kvalitu zvuku. Ve Spotify vypněte <b>Prolínání skladeb</b>, <b>Automix</b> a <b>Normalizaci hlasitosti</b>, kvalitu nastavte na <b>Velmi vysoká</b>. Hlasitost Spotify nastavte na 100 %. Klikněte na Začít nahrávat, pak ve Spotify spusťte album od první skladby. S vybraným zdrojem <b>Jen aplikace Spotify</b> se nenahrají žádné jiné zvuky z jiných aplikací a operačního systému. Se zdrojem <b>Veškeré zvuky z počítače</b> během záznamu nepouštějte jiné zvuky, jinak budou součástí záznamu."), 380)
+            "Doporučujeme placený tarif Spotify Premium – je bez reklam a jen v něm lze nastavit nejvyšší kvalitu zvuku. Ve Spotify vypněte <b>Prolínání skladeb</b>, <b>Automix</b> a <b>Normalizaci hlasitosti</b>, kvalitu nastavte na <b>Velmi vysoká</b>. Hlasitost Spotify nastavte na 100 %. Klikněte na <b>Začít nahrávat</b>, pak ve Spotify spusťte album od první skladby. S vybraným zdrojem <b>Jen aplikace Spotify</b> se nenahrají žádné jiné zvuky z jiných aplikací a operačního systému. Se zdrojem <b>Veškeré zvuky z počítače</b> během záznamu nepouštějte jiné zvuky, jinak budou součástí záznamu."), 380)
         self.bhelp = QToolButton(); self.bhelp.setText("?  " + tr("Nápověda"))
         self.bhelp.setObjectName("guideBtn"); self.bhelp.setCursor(Qt.WhatsThisCursor)
         self.bhelp.setToolTip(guide)
