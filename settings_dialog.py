@@ -44,9 +44,11 @@ class SettingsDialog(QDialog):
         f.addRow(tr("Zdroj zvuku:"), self.source)
         lines = [tr("<b>Jen aplikace Spotify</b> - nahrává se pouze zvuk z aplikace Spotify, ostatní zvuky z počítače a ostatních aplikací se do záznamu nedostanou."),
                  tr("<b>Veškeré zvuky z počítače</b> - nahrává se vše, co v počítači přehrajete. Proto během záznamu nepouštějte jiné zvuky či aplikace.")]
+        # obě možnosti odsazené, každá jako samostatný odstavec
+        html = "".join(f"<p style='margin:0 0 4px 18px;'>{l}</p>" for l in lines)
         if not supported():
-            lines.append(tr("Volba <b>Jen aplikace Spotify</b> je dostupná pouze pro operační systém Windows 11."))
-        note = QLabel("<br>".join(lines))
+            html += "<p style='margin:4px 0 0 0;'>" + tr("Volba <b>Jen aplikace Spotify</b> je dostupná pouze pro operační systém Windows 11.") + "</p>"
+        note = QLabel(html)
         note.setTextFormat(Qt.RichText)
         note.setWordWrap(True); note.setStyleSheet("color: #888780;")
         f.addRow(note)
