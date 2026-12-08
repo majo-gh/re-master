@@ -67,6 +67,11 @@ def bubble(text, width=300):
     return f"<table width='{width}' cellpadding='2'><tr><td>{html.escape(text)}</td></tr></table>"
 
 
+def bubble_html(text, width=300):
+    """Jako bubble(), ale text už obsahuje HTML (např. tučné písmo)."""
+    return f"<table width='{width}' cellpadding='2'><tr><td>{text}</td></tr></table>"
+
+
 def help_button(key):
     """Kulatá ikonka s otazníkem; po najetí nebo kliknutí zobrazí doporučení."""
     from PySide6.QtWidgets import QToolButton, QToolTip
@@ -169,8 +174,8 @@ class RecordTab(QWidget):
         # návod je schovaný pod ikonkou Nápověda (vedle tlačítek)
         from PySide6.QtWidgets import QToolButton, QToolTip
         from PySide6.QtGui import QCursor
-        guide = bubble(tr(
-            "Postup: Doporučujeme placený tarif Spotify Premium – je bez reklam a jen v něm lze nastavit nejvyšší kvalitu zvuku. Ve Spotify vypněte Prolínání skladeb, Automix a Normalizaci hlasitosti, kvalitu nastavte na Velmi vysoká. Hlasitost Spotify nastavte na 100 %. Klikněte na Začít nahrávat, pak ve Spotify spusťte album od první skladby. S vybraným zdrojem „Jen aplikace Spotify“ se nenahrají žádné jiné zvuky z jiných aplikací a operačního systému. Se zdrojem „Veškeré zvuky z počítače“ během záznamu nepouštějte jiné zvuky, jinak budou součástí záznamu."), 380)
+        guide = bubble_html(tr(
+            "Doporučujeme placený tarif Spotify Premium – je bez reklam a jen v něm lze nastavit nejvyšší kvalitu zvuku. Ve Spotify vypněte <b>Prolínání skladeb</b>, <b>Automix</b> a <b>Normalizaci hlasitosti</b>, kvalitu nastavte na <b>Velmi vysoká</b>. Hlasitost Spotify nastavte na 100 %. Klikněte na Začít nahrávat, pak ve Spotify spusťte album od první skladby. S vybraným zdrojem <b>Jen aplikace Spotify</b> se nenahrají žádné jiné zvuky z jiných aplikací a operačního systému. Se zdrojem <b>Veškeré zvuky z počítače</b> během záznamu nepouštějte jiné zvuky, jinak budou součástí záznamu."), 380)
         self.bhelp = QToolButton(); self.bhelp.setText("?  " + tr("Nápověda"))
         self.bhelp.setObjectName("guideBtn"); self.bhelp.setCursor(Qt.WhatsThisCursor)
         self.bhelp.setToolTip(guide)
