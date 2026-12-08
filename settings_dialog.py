@@ -149,8 +149,10 @@ class SettingsDialog(QDialog):
     def _custom(self, combo):
         if combo.currentData() != CUSTOM:
             return
-        path, _ = QFileDialog.getOpenFileName(self, tr("Vlastní zvuk…"), "", tr("Zvuk WAV (*.wav)"))
+        from app import last_dir, remember_dir
+        path, _ = QFileDialog.getOpenFileName(self, tr("Vlastní zvuk…"), last_dir("sound"), tr("Zvuk WAV (*.wav)"))
         if path:
+            remember_dir("sound", path)
             i = combo.findData(path)
             if i < 0:
                 combo.insertItem(combo.count() - 1, os.path.basename(path), path); i = combo.count() - 2

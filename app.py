@@ -52,13 +52,36 @@ def run_bg(fn, bus, tab, busy=True):
     threading.Thread(target=wrapper, daemon=True).start()
 
 
-def folder_row(edit, parent, title):
+def last_dir(key, fallback=""):
+    """Naposledy použitá složka pro daný dialog (pamatuje se mezi spuštěními)."""
+    d = QSettings("Hudebnik", "Hudebnik").value(f"dirs/{key}", "")
+    return d if d and os.path.isdir(d) else (fallback if fallback and os.path.isdir(fallback) else os.path.expanduser("~"))
+
+
+def remember_dir(key, path):
+    if path:
+        d = path if os.path.isdir(path) else os.path.dirname(path)
+        QSettings("Hudebnik", "Hudebnik").setValue(f"dirs/{key}", d)
+
+
+def folder_row(edit, parent, title, setting=None):
+    """Pole se složkou a tlačítkem …; zvolená složka se hned uloží do nastavení."""
     row = QHBoxLayout()
     row.addWidget(edit)
     b = QPushButton("…")
     b.setFixedWidth(32)
-    b.clicked.connect(lambda: (lambda d: d and edit.setText(d))(
-        QFileDialog.getExistingDirectory(parent, title, edit.text())))
+    s = QSettings("Hudebnik", "Hudebnik")
+
+    def pick():
+        start = edit.text() if os.path.isdir(edit.text()) else last_dir(setting or "folder")
+        d = QFileDialog.getExistingDirectory(parent, title, start)
+        if d:
+            edit.setText(d)
+            if setting:
+                s.setValue(setting, d)
+    b.clicked.connect(pick)
+    if setting:
+        edit.editingFinished.connect(lambda: s.setValue(setting, edit.text()))
     row.addWidget(b)
     return row
 
@@ -133,7 +156,7 @@ class RecordTab(QWidget):
         lay = QVBoxLayout(self)
         form = QFormLayout()
         self.out = QLineEdit(self.s.value("rec/out", os.path.join(os.path.expanduser("~"), "Music", "Re-Master")))
-        form.addRow(tr("Cílová složka:"), folder_row(self.out, self, tr("Cílová složka")))
+        form.addRow(tr("Cílová složka:"), folder_row(self.out, self, tr("Cílová složka"), "rec/out"))
         self.bits = QComboBox(); self.bits.addItems(["16 bit (CD)", "24 bit"]); self.bits.setFixedWidth(130)
         self.minlen = QSpinBox(); self.minlen.setRange(0, 600); self.minlen.setValue(30); self.minlen.setSuffix(" s")
         self.minlen.setFixedWidth(90)
@@ -261,7 +284,8 @@ class RemasterTab(QWidget):
         lay.addLayout(h, 1)
 
         form = QFormLayout()
-        self.ref = QLineEdit()
+        self.ref = QLineEdit(self.s.value("rm/ref", ""))
+        self.ref.textChanged.connect(lambda t: self.s.setValue("rm/ref", t))
         r = QHBoxLayout(); r.addWidget(self.ref)
         b = QPushButton("…"); b.setFixedWidth(32); b.clicked.connect(self.pick_ref); r.addWidget(b)
         bsel = QPushButton(tr("Použít vybranou ze seznamu")); bsel.clicked.connect(self.ref_from_list); r.addWidget(bsel)
@@ -284,7 +308,7 @@ class RemasterTab(QWidget):
         self.bits = QComboBox(); self.bits.addItems(["FLAC 16 bit (CD)", "FLAC 24 bit"])
         self.out = QLineEdit(self.s.value("rm/out", ""))
         self.bits.setFixedWidth(150)
-        form.addRow(tr("Výstup:"), hrow(self.bits, tr("Výstupní složka:"), (folder_row(self.out, self, tr("Výstupní složka")), 1)))
+        form.addRow(tr("Výstup:"), hrow(self.bits, tr("Výstupní složka:"), (folder_row(self.out, self, tr("Výstupní složka"), "rm/out"), 1)))
         lay.addLayout(form)
         self.status = QLabel(""); lay.addWidget(self.status)
         self.bar = QProgressBar(); lay.addWidget(self.bar)
@@ -310,12 +334,15 @@ class RemasterTab(QWidget):
             self.out.setText(os.path.join(os.path.dirname(path), "remastered"))
 
     def add_files(self):
-        fs, _ = QFileDialog.getOpenFileNames(self, tr("Skladby"), "", tr("Zvuk (*.flac *.wav *.mp3 *.ogg *.m4a *.aiff)"))
+        fs, _ = QFileDialog.getOpenFileNames(self, tr("Skladby"), last_dir("rm_files"), tr("Zvuk (*.flac *.wav *.mp3 *.ogg *.m4a *.aiff)"))
+        if fs:
+            remember_dir("rm_files", fs[0])
         self.add_paths(fs)
 
     def add_folder(self):
-        d = QFileDialog.getExistingDirectory(self, tr("Složka se skladbami"))
+        d = QFileDialog.getExistingDirectory(self, tr("Složka se skladbami"), last_dir("rm_folder"))
         if d:
+            remember_dir("rm_folder", d)
             self.add_paths([os.path.join(d, f) for f in os.listdir(d)])
             if not self.out.text():
                 self.out.setText(os.path.join(d, "remastered"))
@@ -325,8 +352,9 @@ class RemasterTab(QWidget):
             self.files.takeItem(self.files.row(it))
 
     def pick_ref(self):
-        f, _ = QFileDialog.getOpenFileName(self, tr("Referenční skladba"), "", tr("Zvuk (*.flac *.wav *.mp3 *.ogg *.m4a *.aiff)"))
+        f, _ = QFileDialog.getOpenFileName(self, tr("Referenční skladba"), last_dir("rm_ref"), tr("Zvuk (*.flac *.wav *.mp3 *.ogg *.m4a *.aiff)"))
         if f:
+            remember_dir("rm_ref", f)
             self.ref.setText(f)
 
     def ref_from_list(self):
@@ -462,7 +490,7 @@ class CdTab(QWidget):
         g2.addRow(tr("Vypalovat pomocí:"), self.burner_info)
         self._burner_changed()
         self.work = QLineEdit(self.s.value("cd/work", os.path.join(os.environ.get("TEMP", os.path.expanduser("~")), "ReMaster_CD")))
-        g2.addRow(tr("Pracovní složka:"), folder_row(self.work, self, tr("Pracovní složka pro obraz CD")))
+        g2.addRow(tr("Pracovní složka:"), folder_row(self.work, self, tr("Pracovní složka pro obraz CD"), "cd/work"))
         btns = QHBoxLayout()
         self.bimg = QPushButton(tr("Jen připravit obraz (CUE + WAV)")); self.bimg.clicked.connect(lambda: self.run(False))
         self.bburn = QPushButton(tr("💿 Vypálit Audio CD")); self.bburn.clicked.connect(lambda: self.run(True))
@@ -584,12 +612,15 @@ class CdTab(QWidget):
         return [self.table.item(r, c).text() for c in range(5)], self.table.item(r, 2).data(Qt.UserRole)
 
     def add_files(self):
-        fs, _ = QFileDialog.getOpenFileNames(self, tr("Skladby"), "", tr("Zvuk (*.flac *.wav *.mp3 *.ogg *.m4a *.aiff)"))
+        fs, _ = QFileDialog.getOpenFileNames(self, tr("Skladby"), last_dir("cd_files"), tr("Zvuk (*.flac *.wav *.mp3 *.ogg *.m4a *.aiff)"))
+        if fs:
+            remember_dir("cd_files", fs[0])
         self.add_paths(fs)
 
     def add_folder(self):
-        d = QFileDialog.getExistingDirectory(self, tr("Složka se skladbami"))
+        d = QFileDialog.getExistingDirectory(self, tr("Složka se skladbami"), last_dir("cd_folder"))
         if d:
+            remember_dir("cd_folder", d)
             self.add_paths([os.path.join(d, f) for f in os.listdir(d)])
 
     def move(self, step):
