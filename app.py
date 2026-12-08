@@ -1007,6 +1007,23 @@ class Main(QMainWindow):
         p.end()
         return pm
 
+    def ok_badge_pixmap(self):
+        """Logo se zelenou fajfkou – nainstalovaná verze je nejnovější."""
+        from PySide6.QtGui import QPixmap, QPainter, QPen
+        from PySide6.QtCore import QPointF
+        base = self.app_pixmap(64)
+        pm = QPixmap(76, 72); pm.fill(Qt.transparent)
+        p = QPainter(pm); p.setRenderHint(QPainter.Antialiasing)
+        p.drawPixmap(0, 4, base)
+        c = QPointF(60, 56)
+        p.setPen(QPen(QColor("#FFFFFF"), 2)); p.setBrush(QColor("#1D9E75"))
+        p.drawEllipse(c, 13, 13)
+        pen = QPen(QColor("#FFFFFF"), 3); pen.setCapStyle(Qt.RoundCap); pen.setJoinStyle(Qt.RoundJoin)
+        p.setPen(pen)
+        p.drawPolyline([QPointF(54, 56), QPointF(58.5, 60.5), QPointF(66, 51.5)])
+        p.end()
+        return pm
+
     def on_update(self, r):
         from PySide6.QtGui import QDesktopServices
         from PySide6.QtCore import QUrl
@@ -1026,7 +1043,7 @@ class Main(QMainWindow):
                 QDesktopServices.openUrl(QUrl(r["url"]))
         elif r.get("manual"):
             box = QMessageBox(self)
-            box.setIconPixmap(self.app_pixmap())
+            box.setIconPixmap(self.ok_badge_pixmap())
             box.setWindowTitle(tr("Aktualizace"))
             box.setText(tr("Máte nejnovější verzi Re-Master {v}.", v=VERSION))
             box.addButton("OK", QMessageBox.AcceptRole)
