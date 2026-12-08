@@ -166,11 +166,16 @@ class RecordTab(QWidget):
         self.bstart.clicked.connect(self.start); self.bstop.clicked.connect(self.stop)
         btns.addWidget(self.bstart); btns.addWidget(self.bstop)
         lay.addLayout(btns)
-        tip = QLabel(tr(
-            "Postup: Doporučujeme placený tarif Spotify Premium – je bez reklam a jen v něm lze nastavit nejvyšší kvalitu zvuku. Ve Spotify vypněte Prolínání skladeb, Automix a Normalizaci hlasitosti, kvalitu nastavte na Velmi vysoká. Hlasitost Spotify nastavte na 100 %. Klikněte na Začít nahrávat, pak ve Spotify spusťte album od první skladby. S vybraným zdrojem „Jen aplikace Spotify“ se nenahrají žádné jiné zvuky z jiných aplikací a operačního systému. Se zdrojem „Veškeré zvuky z počítače“ během záznamu nepouštějte jiné zvuky, jinak budou součástí záznamu."))
-        tip.setWordWrap(True); tip.setStyleSheet("color: #888780;")
-        lay.addSpacing(10)
-        lay.addWidget(tip)
+        # návod je schovaný pod ikonkou Nápověda (vedle tlačítek)
+        from PySide6.QtWidgets import QToolButton, QToolTip
+        from PySide6.QtGui import QCursor
+        guide = bubble(tr(
+            "Postup: Doporučujeme placený tarif Spotify Premium – je bez reklam a jen v něm lze nastavit nejvyšší kvalitu zvuku. Ve Spotify vypněte Prolínání skladeb, Automix a Normalizaci hlasitosti, kvalitu nastavte na Velmi vysoká. Hlasitost Spotify nastavte na 100 %. Klikněte na Začít nahrávat, pak ve Spotify spusťte album od první skladby. S vybraným zdrojem „Jen aplikace Spotify“ se nenahrají žádné jiné zvuky z jiných aplikací a operačního systému. Se zdrojem „Veškeré zvuky z počítače“ během záznamu nepouštějte jiné zvuky, jinak budou součástí záznamu."), 380)
+        self.bhelp = QToolButton(); self.bhelp.setText("?  " + tr("Nápověda"))
+        self.bhelp.setObjectName("guideBtn"); self.bhelp.setCursor(Qt.WhatsThisCursor)
+        self.bhelp.setToolTip(guide)
+        self.bhelp.clicked.connect(lambda: QToolTip.showText(QCursor.pos(), guide, self.bhelp))
+        btns.addWidget(self.bhelp)
         self.log = QPlainTextEdit(); self.log.setReadOnly(True)
         lay.addWidget(self.log, 1)
         bus.level.connect(lambda d: self.meter.setValue(int(max(-60, min(0, d)))))
@@ -784,6 +789,8 @@ def apply_theme(app, theme):
                       f"QToolButton#helpBtn:hover {{ background: {hl}; color: white; border-color: {hl}; }}"
                       f"QGroupBox {{ border: 1px solid {mid}; border-radius: 6px; margin-top: 10px; padding: 8px 8px 4px 8px; }}"
                       f"QGroupBox::title {{ subcontrol-origin: margin; left: 10px; padding: 0 4px; font-weight: bold; }}"
+                      f"QToolButton#guideBtn {{ border: 1px solid {mid}; border-radius: 6px; padding: 4px 12px; color: {hl}; font-weight: bold; }}"
+                      f"QToolButton#guideBtn:hover {{ background: {hl}; color: white; border-color: {hl}; }}"
                       f"QToolButton#refreshBtn {{ border: 1px solid {mid}; border-radius: 6px; font-size: 15px; }}"
                       f"QToolTip {{ padding: 6px; border: 1px solid {mid}; }}"
                       f"QToolButton#settingsBtn {{ padding: 5px 12px; border: 1px solid {mid}; border-radius: 6px; }}"

@@ -164,7 +164,7 @@ EN.update({
     "Zastavuji po dokončení aktuální skladby…": "Stopping after the current track…",
     "Jen aplikace Spotify": "Spotify app only",
     "Veškeré zvuky z počítače": "All sounds from the computer",
-    "Tagy": "Tags", "Žánr:": "Genre:",
+    "Tagy": "Tags", "Nápověda": "Help", "Žánr:": "Genre:",
     "Postup: Doporučujeme placený tarif Spotify Premium – je bez reklam a jen v něm lze nastavit nejvyšší kvalitu zvuku. Ve Spotify vypněte Prolínání skladeb, Automix a Normalizaci hlasitosti, kvalitu nastavte na Velmi vysoká. Hlasitost Spotify nastavte na 100 %. Klikněte na Začít nahrávat, pak ve Spotify spusťte album od první skladby. S vybraným zdrojem „Jen aplikace Spotify“ se nenahrají žádné jiné zvuky z jiných aplikací a operačního systému. Se zdrojem „Veškeré zvuky z počítače“ během záznamu nepouštějte jiné zvuky, jinak budou součástí záznamu.":
         "How to: We recommend the paid Spotify Premium plan – it has no ads and only it offers the highest sound quality. In Spotify turn off Crossfade, Automix and Normalize volume and set quality to Very high. Set Spotify volume to 100 %. Click Start recording, then play the album in Spotify from the first track. With the “Spotify app only” source, no sounds from other applications or the operating system are recorded. With “All sounds from the computer”, don't play other sounds while recording, otherwise they'll become part of the recording.",
     "Automaticky oříznout ticho": "Trim silence automatically",
