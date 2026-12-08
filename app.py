@@ -991,6 +991,22 @@ class Main(QMainWindow):
                     return QIcon(ico).pixmap(size, size)
         return QApplication.instance().windowIcon().pixmap(size, size)
 
+    def new_badge_pixmap(self):
+        """Logo s oranžovým štítkem NEW – označuje nalezenou novou verzi."""
+        from PySide6.QtGui import QPixmap, QPainter, QFont
+        from PySide6.QtCore import QRectF
+        base = self.app_pixmap(64)
+        pm = QPixmap(76, 72); pm.fill(Qt.transparent)
+        p = QPainter(pm); p.setRenderHint(QPainter.Antialiasing)
+        p.drawPixmap(0, 4, base)
+        badge = QRectF(36, 44, 38, 20)
+        p.setPen(Qt.NoPen); p.setBrush(QColor("#D85A30"))
+        p.drawRoundedRect(badge, 10, 10)
+        f = QFont(p.font()); f.setPixelSize(11); f.setBold(True); p.setFont(f)
+        p.setPen(QColor("#FFFFFF")); p.drawText(badge, Qt.AlignCenter, "NEW")
+        p.end()
+        return pm
+
     def on_update(self, r):
         from PySide6.QtGui import QDesktopServices
         from PySide6.QtCore import QUrl
@@ -1000,7 +1016,7 @@ class Main(QMainWindow):
             return
         if r.get("newer"):
             box = QMessageBox(self)
-            box.setIconPixmap(self.app_pixmap())
+            box.setIconPixmap(self.new_badge_pixmap())
             box.setWindowTitle(tr("Aktualizace"))
             box.setText(tr("Je k dispozici nová verze Re-Master {v}. Nainstalovaná verze je {cur}.", v=r["latest"], cur=VERSION))
             dl = box.addButton(tr("Stáhnout"), QMessageBox.AcceptRole)
