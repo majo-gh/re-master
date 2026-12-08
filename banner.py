@@ -25,14 +25,15 @@ TEXT_H = 22  # řádek se stavovým textem nad animací
 
 class Banner(QWidget):
     """Animovaný pruh pod hlavičkou. Animuje se jen při práci, jinak ukazuje statický obrázek."""
-    MODES = ("rec", "rm", "cd")
+    MODES = ("rec", "rm", "tag", "cd")
 
     def __init__(self, theme="dark"):
         super().__init__()
         self.setFixedHeight(84)
         self.mode = "rec"
         self.busy = {m: False for m in self.MODES}
-        self.text = {"rec": tr("Připraveno k záznamu"), "rm": tr("Připraveno k remasteru"), "cd": tr("Vložte prázdné médium CD-R.")}
+        self.text = {"rec": tr("Připraveno k záznamu"), "rm": tr("Připraveno k remasteru"),
+                     "tag": tr("Připraveno k úpravě tagů"), "cd": tr("Vložte prázdné médium CD-R.")}
         self.state = {m: "normal" for m in self.MODES}   # normal / done / error
         self.frac = {m: None for m in self.MODES}
         self.set_theme(theme)
@@ -92,7 +93,7 @@ class Banner(QWidget):
         p.setRenderHint(QPainter.Antialiasing)
         p.fillRect(self.rect(), self.c["bg"])
         busy = self.busy[self.mode]
-        {"rec": self._rec, "rm": self._eq, "cd": self._cd}[self.mode](p, busy)
+        {"rec": self._rec, "rm": self._eq, "tag": self._tag, "cd": self._cd}[self.mode](p, busy)
         self._status(p)
         p.end()
 
@@ -108,7 +109,7 @@ class Banner(QWidget):
                    self.text[self.mode])
 
     def _rec(self, p, busy):
-        """Zvuková vlna s bublinami, které letí do šipky stahování.
+        """Zvuková vlna a šipka stahování.
         Vlna se zleva doprava vybarvuje podle průběhu skladby."""
         c, W, t = self.c, self.width(), self.t
         top, H = TEXT_H, self.height() - TEXT_H
@@ -116,7 +117,7 @@ class Banner(QWidget):
         frac = self.frac["rec"] if busy else None
         col = c["teal"] if busy else c["dim"]
         ax = W - 46
-        wx = int(W * 0.55)
+        wx = max(40, ax - 12 - 44)  # vlna končí s odstupem před šipkou
         split = wx if frac is None else int(wx * max(0.0, min(1.0, frac)))
         pts = []
         for x in range(wx):
@@ -131,19 +132,6 @@ class Banner(QWidget):
                 for pt in pts[a + 1:b]:
                     path.lineTo(pt)
                 p.setPen(QPen(cl, 2)); p.drawPath(path)
-        p.setPen(Qt.NoPen); p.setBrush(col)
-        if busy:
-            if random.random() < 0.7:
-                self.parts.append([wx + 14, mid + (random.random() - 0.5) * 18, 2 + random.random() * 2.5])
-            for part in list(self.parts):
-                part[0] += part[2] * 1.6
-                part[1] += (mid - part[1]) * 0.04
-                p.drawEllipse(QPointF(part[0], part[1]), 2.2, 2.2)
-                if part[0] > ax - 14:
-                    self.parts.remove(part)
-        else:
-            for i, x in enumerate(range(wx + 24, ax - 24, 26)):  # statické bubliny
-                p.drawEllipse(QPointF(x, mid + (4 if i % 2 else -4)), 2.2, 2.2)
         bob = math.sin(t * 6) * 3 if busy else 0
         pen = QPen(col, 2.5); pen.setCapStyle(Qt.RoundCap); p.setPen(pen)
         y0, y1 = mid - 12 + bob, mid + 6 + bob
@@ -182,6 +170,36 @@ class Banner(QWidget):
                 cl = (c["coral"] if f > 0.75 else c["purple"] if f > 0.5 else c["teal"]) if on else c["dim"]
                 p.fillRect(QRectF(x, bottom - s_ * 5 - 4, bw, 3.5), cl)
             p.fillRect(QRectF(x, bottom - pk * span - 2, bw, 2), c["coral"] if on else c["dim"])
+
+    def _tag(self, p, busy):
+        """Deset menších poházených cedulek (tagů); při ukládání se zleva doprava vybarvují."""
+        c, W, t = self.c, self.width(), self.t
+        top, H = TEXT_H, self.height() - TEXT_H
+        rnd = random.Random(11)
+        n = 10
+        frac = self.frac["tag"] if busy else None
+        lit = 0 if frac is None else frac * n
+        cw = (W - 40) / n
+        for i in range(n):
+            w, h = rnd.uniform(40, 52), 16
+            x = 20 + i * cw + (cw - w) / 2 + rnd.uniform(-cw * 0.2, cw * 0.2)
+            y = top + 6 + rnd.uniform(0, H - h - 14)
+            ang = rnd.uniform(-22, 22)
+            if busy:
+                ang += math.sin(t * 3 + i) * 3
+            col = c["teal"] if busy and i < lit else c["dim"]
+            p.save()
+            p.translate(x + w / 2, y + h / 2); p.rotate(ang); p.translate(-w / 2, -h / 2)
+            path = QPainterPath(QPointF(7, 0))
+            path.lineTo(w - 3, 0); path.quadTo(w, 0, w, 3)
+            path.lineTo(w, h - 3); path.quadTo(w, h, w - 3, h)
+            path.lineTo(7, h); path.lineTo(0, h / 2); path.closeSubpath()
+            pen = QPen(col, 1.6); pen.setJoinStyle(Qt.RoundJoin); pen.setCapStyle(Qt.RoundCap)
+            p.setPen(pen); p.setBrush(c["bg"]); p.drawPath(path)
+            p.drawEllipse(QPointF(7, h / 2), 1.7, 1.7)
+            p.drawLine(QPointF(14, 5.5), QPointF(w - 6, 5.5))
+            p.drawLine(QPointF(14, 10.5), QPointF(w - 6 - (w - 20) * 0.35, 10.5))
+            p.restore()
 
     def _cd(self, p, busy):
         """Disk, laser zapisuje od středu k okraji; vpravo ukazatel po stopách. Oranžová jako šipky v hlavičce."""
@@ -357,8 +375,11 @@ class Header(QWidget):
         lay.addWidget(self.steps, 0, Qt.AlignVCenter)
         lay.addStretch(1)
         self.btn = QToolButton()
-        self.btn.setText("⚙  " + tr("Nastavení"))
+        self.btn.setText(" " + tr("Nastavení"))
         self.btn.setObjectName("settingsBtn")
+        self.btn.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
+        from PySide6.QtCore import QSize
+        self.btn.setIconSize(QSize(18, 18))
         self.btn.setPopupMode(QToolButton.InstantPopup)
         self.btn.setCursor(Qt.PointingHandCursor)
         menu = QMenu(self.btn)
@@ -372,6 +393,7 @@ class Header(QWidget):
     def set_theme(self, theme):
         self.logo.set_theme(theme)
         self.steps.set_theme(theme)
+        self.btn.setIcon(tab_icon("gear", "#F1EFE8" if theme == "dark" else "#2C2C2A"))
 
 
 def tab_icon(kind, color, busy=False, size=18):
@@ -397,6 +419,31 @@ def tab_icon(kind, color, busy=False, size=18):
         p.setPen(Qt.NoPen); p.setBrush(col)
         for i, h in enumerate((6, 11, 14, 9, 5)):
             p.drawRoundedRect(QRectF(1.5 + i * 3.2, 16 - h, 2.3, h), 1, 1)
+    elif kind == "tag":
+        path = QPainterPath(QPointF(1.5, 9))
+        path.lineTo(6, 3.5); path.lineTo(15, 3.5); path.quadTo(16.5, 3.5, 16.5, 5)
+        path.lineTo(16.5, 13); path.quadTo(16.5, 14.5, 15, 14.5); path.lineTo(6, 14.5); path.closeSubpath()
+        p.drawPath(path)
+        p.drawEllipse(QPointF(6.2, 9), 1.3, 1.3)
+        p.drawLine(QPointF(9.5, 7.2), QPointF(13.8, 7.2))
+        p.drawLine(QPointF(9.5, 10.8), QPointF(12.5, 10.8))
+    elif kind == "gear":
+        n, ro, ri = 8, 7.6, 5.7
+        path = QPainterPath()
+        for i in range(n):
+            a = 2 * math.pi * i / n
+            pts = [(a - 0.24, ri), (a - 0.16, ro), (a + 0.16, ro), (a + 0.24, ri)]
+            for j, (ang, r) in enumerate(pts):
+                pt = QPointF(9 + r * math.cos(ang), 9 + r * math.sin(ang))
+                if i == 0 and j == 0:
+                    path.moveTo(pt)
+                else:
+                    path.lineTo(pt)
+            a2 = 2 * math.pi * (i + 1) / n
+            path.arcTo(QRectF(9 - ri, 9 - ri, 2 * ri, 2 * ri), -math.degrees(a + 0.24), -math.degrees(a2 - 0.24 - a - 0.24))
+        path.closeSubpath()
+        p.drawPath(path)
+        p.drawEllipse(QPointF(9, 9), 2.4, 2.4)
     else:
         p.drawEllipse(QPointF(9, 9), 7.2, 7.2)
         p.drawEllipse(QPointF(9, 9), 2.2, 2.2)

@@ -14,6 +14,22 @@ def tr(text, **kw):
 
 
 EN = {
+    # tagy
+    "Tagy": "Tags", "Album": "Album", "Interpret alba:": "Album artist:",
+    "Žánr:": "Genre:", "Přejmenovat soubory podle tagů (01. Název skladby)": "Rename files by tags (01. Track title)",
+    "Obal…": "Cover…", "Odebrat obal": "Remove cover", "bez obalu": "no cover", "Obal alba": "Album cover",
+    "Obrázky (*.jpg *.jpeg *.png)": "Images (*.jpg *.jpeg *.png)", "Zvuk (*.flac *.mp3 *.m4a *.ogg)": "Audio (*.flac *.mp3 *.m4a *.ogg)",
+    "Č.": "No.",
+    "Očíslovat podle pořadí": "Number by order", "Uložit tagy": "Save tags", "Přidejte skladby.": "Add some tracks.",
+    "{name}: formát WAV tagy nepodporuje – přeskočeno": "{name}: the WAV format doesn't support tags – skipped",
+    "Ukládám tagy {i}/{n}: {name}": "Saving tags {i}/{n}: {name}",
+    "Tagy uloženy: {ok} z {n} skladeb": "Tags saved: {ok} of {n} tracks",
+    "Skladby jsou připravené na záložce Vypalování.": "The tracks are ready on the Burning tab.",
+    "Připraveno k úpravě tagů": "Ready to edit tags",
+    "Smazat tagy…": "Delete tags…", "Smazat tagy": "Delete tags",
+    "Smazat všechny tagy a obal ze všech {n} skladeb v seznamu?": "Delete all tags and the cover from all {n} tracks in the list?",
+    "Smazat všechny tagy a obal z {n} vybraných skladeb?": "Delete all tags and the cover from the {n} selected tracks?",
+    "Tagy smazány: {ok} z {n} skladeb": "Tags deleted: {ok} of {n} tracks",
     # obecné
     "CHYBA: {e}": "ERROR: {e}",
     "záznam": "recording", "remastering": "remastering", "vypálení": "burning",
@@ -263,6 +279,7 @@ EN.update({
 
 HELP = {
     "cs": {
+        "rename": "Doporučujeme nechat zapnuté. Soubory se po uložení tagů přejmenují podle čísla a názvu skladby, např. „01. Název skladby.flac“. Seznam skladeb pak má správné pořadí i v jiných přehrávačích.",
         "ascii": "Doporučujeme nechat zapnuté. CD-TEXT podle normy podporuje jen znaky bez diakritiky, takže většina CD přehrávačů a autorádií by znaky s diakritikou zobrazovala chybně nebo vůbec. Názvy se na CD zapíší bez háčků a čárek.",
         "partial": "Doporučujeme nechat vypnuté. Neúplná skladba vznikne, když záznam spustíte ve chvíli, kdy píseň již hraje, nebo ho zastavíte před jejím koncem. Takové skladby se standardně neukládají. Zapněte, jen pokud chcete zachovat i neúplnou část skladby.",
         "trim": "Doporučujeme nechat zapnuté. Odstraní ticho a šum na začátku či na konci skladby. Nástup prvního tónu zůstane zachovaný a konec dostane krátké doznění, aby nelupal. Preferované mezery mezi skladbami pak nastavíte na záložce Vypalování.",
@@ -275,6 +292,7 @@ HELP = {
         "verify": "Po vypálení aplikace přečte z disku seznam stop a CD-TEXT a porovná je s tím, co mělo být zapsáno.",
     },
     "en": {
+        "rename": "We recommend keeping this on. After saving the tags, the files are renamed by track number and title, e.g. \u201c01. Track title.flac\u201d. The track list then keeps the right order in other players too.",
         "ascii": "We recommend keeping this on. By the standard, CD-TEXT only supports characters without accents, so most CD players and car stereos would show accented characters wrongly or not at all. Titles are written to the CD without accents.",
         "partial": "We recommend keeping this off. A track is incomplete when you start recording while the song is already playing or stop before it ends. Such tracks aren't saved by default. Turn it on only if you want to keep an incomplete part of a track too.",
         "trim": "We recommend keeping this on. Removes silence and noise at the start or end of each track. The first note's attack is kept and the end gets a short fade so it doesn't click. You then set your preferred gaps between tracks on the Burning tab.",
