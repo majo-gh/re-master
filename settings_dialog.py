@@ -110,6 +110,26 @@ class SettingsDialog(QDialog):
         f.addRow(hint)
         lay.addWidget(g)
 
+        # --- aktualizace
+        g = QGroupBox(tr("Aktualizace")); f = QFormLayout(g)
+        self.upd = QComboBox()
+        for label, days in ((tr("Každý týden"), 7), (tr("Každý měsíc"), 30), (tr("Nikdy"), 0)):
+            self.upd.addItem(label, days)
+        self.upd.setCurrentIndex(max(0, self.upd.findData(int(self.s.value("upd/days", 7)))))
+        self.upd.setFixedWidth(180)
+        bnow = QPushButton(tr("Zkontrolovat nyní"))
+        bnow.clicked.connect(lambda: main.check_updates(manual=True))
+        row = QHBoxLayout(); row.addWidget(self.upd); row.addWidget(bnow); row.addStretch(1)
+        f.addRow(tr("Kontrolovat nové verze:"), row)
+        import time
+        last = float(self.s.value("upd/last", 0) or 0)
+        info = QLabel(tr("Nainstalovaná verze: {v}", v=main.version) + "   ·   " +
+                      (tr("Naposledy zkontrolováno: {d}", d=time.strftime("%d.%m.%Y %H:%M", time.localtime(last)))
+                       if last else tr("Zatím nezkontrolováno")))
+        info.setStyleSheet("color: #888780;")
+        f.addRow(info)
+        lay.addWidget(g)
+
         # --- tlačítka
         bb = QDialogButtonBox()
         about = bb.addButton(tr("O aplikaci"), QDialogButtonBox.HelpRole)
@@ -141,6 +161,7 @@ class SettingsDialog(QDialog):
     def save(self):
         self.s.setValue("rec/source", self.source.currentData())
         self.s.setValue("cd/burner", self.burner.currentData())
+        self.s.setValue("upd/days", self.upd.currentData())
         for ev, c in self.snd.items():
             self.s.setValue(f"notify/{ev}", c.currentData() if c.currentData() != CUSTOM else "")
         self.accept()

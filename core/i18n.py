@@ -231,6 +231,15 @@ EN.update({
     "Jen aplikace Spotify: nahrává se pouze zvuk Spotify, ostatní zvuky počítače se do záznamu nedostanou (Windows 11). Veškeré zvuky z počítače: nahrává se vše, co počítač přehrává, proto během záznamu nepouštějte jiné zvuky.":
         "Spotify app only: only Spotify's audio is recorded, other computer sounds don't get into the recording (Windows 11). All sounds from the computer: everything the computer plays is recorded, so don't play other sounds while recording.",
     "Zvuková oznámení": "Sound notifications",
+    "Aktualizace": "Updates", "Každý týden": "Every week", "Každý měsíc": "Every month", "Nikdy": "Never",
+    "Zkontrolovat nyní": "Check now", "Kontrolovat nové verze:": "Check for new versions:",
+    "Nainstalovaná verze: {v}": "Installed version: {v}",
+    "Naposledy zkontrolováno: {d}": "Last checked: {d}", "Zatím nezkontrolováno": "Not checked yet",
+    "Novou verzi se nepodařilo zjistit. Zkontrolujte připojení k internetu.": "Couldn't check for a new version. Check your internet connection.",
+    "Je k dispozici nová verze Re-Master {v}. Nainstalovaná verze je {cur}.": "A new version of Re-Master {v} is available. The installed version is {cur}.",
+    "Stáhnout": "Download", "Později": "Later",
+    "Nastavení…": "Settings…", "Zkontrolovat novou verzi": "Check for a new version",
+    "Máte nejnovější verzi Re-Master {v}.": "You have the latest version of Re-Master {v}.",
     "<b>Jen aplikace Spotify</b> - nahrává se pouze zvuk z aplikace Spotify, ostatní zvuky z počítače a ostatních aplikací se do záznamu nedostanou.":
         "<b>Spotify app only</b> - records only the audio from the Spotify app; other sounds from the computer and other applications don't get into the recording.",
     "<b>Veškeré zvuky z počítače</b> - nahrává se vše, co v počítači přehrajete. Proto během záznamu nepouštějte jiné zvuky či aplikace.":

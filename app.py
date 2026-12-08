@@ -34,6 +34,7 @@ class Bus(QObject):
     alert = Signal(str, str)                # (nadpis, text) – dialog pro uživatele
     media = Signal(object)                  # stav disku v mechanice
     notify = Signal(str)                    # zvukové oznámení (rec/rm/cd/error)
+    update = Signal(object)                 # výsledek kontroly nové verze
 
 
 def run_bg(fn, bus, tab, busy=True):
@@ -803,7 +804,7 @@ def apply_theme(app, theme):
                       f"QToolButton#guideBtn:hover {{ background: {hl}; color: white; border-color: {hl}; }}"
                       f"QToolButton#refreshBtn {{ border: 1px solid {mid}; border-radius: 6px; font-size: 15px; }}"
                       f"QToolTip {{ padding: 6px; border: 1px solid {mid}; }}"
-                      f"QPushButton#settingsBtn {{ padding: 5px 14px; border: 1px solid {mid}; border-radius: 6px; }}"
+                      f"QToolButton#settingsBtn {{ padding: 5px 14px; border: 1px solid {mid}; border-radius: 6px; }}"
                       f"QToolButton#settingsBtn::menu-indicator {{ image: none; width: 0; }}"
                       f"QTabBar::tab {{ padding: 6px 18px; }}"
                       f"QProgressBar {{ border: 1px solid {mid}; border-radius: 4px; text-align: center; height: 16px; }}"
@@ -906,7 +907,7 @@ class Main(QMainWindow):
         set_lang(self.lang)
         apply_theme(QApplication.instance(), self.theme)
         self.bus = Bus()
-        self.header = Header(self.show_settings)
+        self.header = Header(self.show_settings, lambda: self.check_updates(manual=True), self.show_about)
         self.header.set_theme(self.theme)
         self.banner = Banner(self.theme)
         self.tabs = tabs = QTabWidget()
@@ -932,6 +933,9 @@ class Main(QMainWindow):
         self.bus.saved.connect(self.rm.add_recorded)
         self.bus.alert.connect(self.on_alert)
         self.bus.notify.connect(self.notify)
+        self.bus.update.connect(self.on_update)
+        from PySide6.QtCore import QTimer
+        QTimer.singleShot(3000, self.check_updates)
         self.watcher = MediaWatcher(self.cd, self.bus)
         self.watcher.start()
         self.tab_changed(self.tabs.currentIndex())
@@ -954,6 +958,47 @@ class Main(QMainWindow):
             self.tabs.setTabIcon(i, QIcon(pm))
         else:
             self.tabs.setTabIcon(i, QIcon())
+
+    version = VERSION
+
+    def check_updates(self, manual=False):
+        """Kontrola nové verze na pozadí; automaticky jen jednou za zvolený interval."""
+        import time
+        days = int(self.settings.value("upd/days", 7))
+        last = float(self.settings.value("upd/last", 0) or 0)
+        if not manual and (days == 0 or time.time() - last < days * 86400):
+            return
+        bus = self.bus
+
+        def job():
+            from core.updates import check
+            try:
+                r = check(VERSION)
+                r["manual"] = manual
+                self.settings.setValue("upd/last", time.time())
+            except Exception as e:
+                r = dict(error=str(e), manual=manual)
+            bus.update.emit(r)
+        threading.Thread(target=job, daemon=True).start()
+
+    def on_update(self, r):
+        from PySide6.QtGui import QDesktopServices
+        from PySide6.QtCore import QUrl
+        if r.get("error"):
+            if r.get("manual"):
+                QMessageBox.warning(self, tr("Aktualizace"), tr("Novou verzi se nepodařilo zjistit. Zkontrolujte připojení k internetu."))
+            return
+        if r.get("newer"):
+            box = QMessageBox(self)
+            box.setWindowTitle(tr("Aktualizace"))
+            box.setText(tr("Je k dispozici nová verze Re-Master {v}. Nainstalovaná verze je {cur}.", v=r["latest"], cur=VERSION))
+            dl = box.addButton(tr("Stáhnout"), QMessageBox.AcceptRole)
+            box.addButton(tr("Později"), QMessageBox.RejectRole)
+            box.exec()
+            if box.clickedButton() is dl:
+                QDesktopServices.openUrl(QUrl(r["url"]))
+        elif r.get("manual"):
+            QMessageBox.information(self, tr("Aktualizace"), tr("Máte nejnovější verzi Re-Master {v}.", v=VERSION))
 
     def show_settings(self):
         from settings_dialog import SettingsDialog

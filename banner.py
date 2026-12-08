@@ -342,11 +342,12 @@ class Steps(QWidget):
 
 
 class Header(QWidget):
-    """Logo, podtitul se šipkami a tlačítko Nastavení."""
+    """Logo, podtitul se šipkami a menu Nastavení."""
 
-    def __init__(self, on_settings):
+    def __init__(self, on_settings, on_check, on_about):
         super().__init__()
-        from PySide6.QtWidgets import QHBoxLayout, QPushButton
+        from PySide6.QtGui import QAction
+        from PySide6.QtWidgets import QHBoxLayout, QMenu, QToolButton
         lay = QHBoxLayout(self)
         lay.setContentsMargins(14, 8, 12, 6)
         self.logo = Logo()
@@ -355,10 +356,17 @@ class Header(QWidget):
         self.steps = Steps()
         lay.addWidget(self.steps, 0, Qt.AlignVCenter)
         lay.addStretch(1)
-        self.btn = QPushButton("⚙  " + tr("Nastavení"))
+        self.btn = QToolButton()
+        self.btn.setText("⚙  " + tr("Nastavení"))
         self.btn.setObjectName("settingsBtn")
+        self.btn.setPopupMode(QToolButton.InstantPopup)
         self.btn.setCursor(Qt.PointingHandCursor)
-        self.btn.clicked.connect(on_settings)
+        menu = QMenu(self.btn)
+        for text, fn in ((tr("Nastavení…"), on_settings), (tr("Zkontrolovat novou verzi"), on_check)):
+            a = QAction(text, menu); a.triggered.connect(fn); menu.addAction(a)
+        menu.addSeparator()
+        a = QAction(tr("O aplikaci"), menu); a.triggered.connect(on_about); menu.addAction(a)
+        self.btn.setMenu(menu)
         lay.addWidget(self.btn)
 
     def set_theme(self, theme):
