@@ -228,12 +228,13 @@ class Recorder:
         if dur < self.min_length:
             self.log(tr("Vynechávám krátký úsek ({dur} s): {title}", dur=f"{dur:.1f}", title=title))
             return
-        name = safe_filename(f"{self.number:02d}. {title} - {artist}")
+        name = safe_filename(f"{self.number:02d}. {title} - {artist}" if self.number else f"{title} - {artist}")
         path = os.path.join(self.out_dir, name + (".mp3" if self.fmt == "mp3" else ".flac"))
         write_audio(path, y, self.fmt)
         from . import tags
-        tags.write(path, dict(title=title, artist=artist, albumartist=artist, tracknumber=self.number,
+        tags.write(path, dict(title=title, artist=artist, albumartist=artist, tracknumber=self.number or None,
                               album=self.album, date=self.year, genre=self.genre))
-        self.number += 1
+        if self.number:
+            self.number += 1
         self.log(tr("Uloženo: {name} ({dur})", name=os.path.basename(path), dur=f"{dur // 60:.0f}:{dur % 60:02.0f}"))
         self.on_saved(path)

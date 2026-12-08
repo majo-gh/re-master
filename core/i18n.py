@@ -26,6 +26,16 @@ EN = {
     "Tagy uloženy: {ok} z {n} skladeb": "Tags saved: {ok} of {n} tracks",
     "Skladby jsou připravené na záložce Vypalování.": "The tracks are ready on the Burning tab.",
     "Připraveno k úpravě tagů": "Ready to edit tags",
+    "Pamatovat si přidané soubory v záložkách": "Remember the files added to the tabs",
+    "Podpořit autora…": "Support the author…", "Podpořit autora": "Support the author",
+    "Zvětšit protokol": "Enlarge log", "Zmenšit protokol na 3 řádky": "Shrink log to 3 lines",
+    "Při zavření minimalizovat do oznamovací oblasti": "Minimize to the notification area on close",
+    "Otevřít Re-Master": "Open Re-Master", "Ukončit": "Quit", "Nic neprobíhá": "Idle",
+    "Program běží dál v oznamovací oblasti. Ukončíte ho pravým tlačítkem na ikoně.": "The program keeps running in the notification area. Right-click the icon to quit it.",
+    "Velikost písmen:": "Letter case:", "Velké první písmeno": "Sentence case", "Velká Písmena Slov": "Title Case",
+    "malá písmena": "lower case", "VELKÁ PÍSMENA": "UPPER CASE",
+    "{name}: obsazeno {mb} MB z {cap} MB ({pct} %)": "{name}: {mb} MB of {cap} MB used ({pct} %)",
+    "{name}: obsazeno {t} z {cap} ({pct} %)": "{name}: {t} of {cap} used ({pct} %)",
     '<b>Jen aplikace Spotify</b> - nahrává se pouze zvuk z aplikace Spotify, ostatní zvuky z počítače a ostatních aplikací se do záznamu nedostanou. Názvy skladeb se čtou přímo z aplikace Spotify.': "<b>Spotify app only</b> - only the Spotify app is recorded, other computer sounds and apps don't get into the recording. Track titles are read directly from Spotify.",
     '<b>Jen vybraná aplikace</b> - nahrává se pouze zvuk z vybrané aplikace (např. Deezer, Apple Music, Tidal nebo webový prohlížeč), ostatní zvuky z počítače se do záznamu nedostanou.': "<b>Selected app only</b> - only the selected app is recorded (e.g. Deezer, Apple Music, Tidal or a web browser), other computer sounds don't get into the recording.",
     'Aplikace {name} neběží. Nejdřív ji spusťte.': "{name} isn't running. Start it first.",
@@ -167,8 +177,8 @@ EN = {
     "Záznam stále běží. Zastavit a uložit?": "Recording is still running. Stop and save?",
     # O aplikaci
     "Verze {v}": "Version {v}",
-    "Re-Master umožňuje pohodlný záznam hudby z přehrávačů, streamovacích služeb a ostatních aplikací, remastering zvukových souborů podle referenční skladby, úpravu tagů a vypálení audio CD s CD-TEXTem.":
-        "Re-Master makes it easy to record music from players, streaming services and other apps, remaster audio files to a reference track, edit tags and burn an audio CD with CD-TEXT.",
+    "Re-Master umožňuje pohodlný záznam hudby z přehrávačů, streamovacích služeb a ostatních aplikací, remastering zvukových souborů podle referenční skladby a úpravu tagů. Soubory pak jednoduše vypálíte jako audio CD nebo CD/DVD s MP3.":
+        "Re-Master makes it easy to record music from players, streaming services and other apps, remaster audio files to a reference track and edit tags. You then simply burn the files as an audio CD or as a CD/DVD with MP3s.",
     "Autor: {a}": "Author: {a}", "Webové stránky:": "Website:",
     "Použité technologie a licence": "Technologies and licenses",
     "Technologie": "Technology", "Účel": "Purpose", "Licence": "License",
@@ -180,6 +190,9 @@ EN = {
     "záznam zvuku jedné aplikace": "single-app audio capture", "vypalování CD (externí program)": "CD burning (external program)",
     "Windows Application Loopback API": "Windows Application Loopback API",
     "název a průběh přehrávané skladby": "title and progress of the playing track",
+    "čtení a zápis FLAC/WAV/MP3": "FLAC/WAV/MP3 reading and writing", "kódování MP3": "MP3 encoding",
+    "dekódování MP3": "MP3 decoding", "vypalování MP3 disků (CD/DVD)": "MP3 disc burning (CD/DVD)",
+    "součást Windows": "part of Windows",
     "Aplikace je šířena pod licencí GNU GPL v3, jelikož používá Matchering (GPL-3.0), mutagen a cdrdao (GPL-2.0+). Zdrojové kódy najdete ve složce source v místě instalace aplikace.":
         "The application is distributed under the GNU GPL v3 because it uses Matchering (GPL-3.0), mutagen and cdrdao (GPL-2.0+). You'll find the source code in the source folder where the application is installed.",
     "Záznam ze streamovacích služeb používejte jen pro soukromou potřebu. Podmínky většiny streamovacích služeb nahrávání nepovolují. Vytvořené záznamy nebo média prosím nešiřte dále.":
@@ -330,13 +343,15 @@ EN.update({
 
 HELP = {
     "cs": {
-        "bulk": "Vyplněné tagy a vybraný obal bude uložený ke skladbám. Prázdná pole nic nemění. Každou skladbu můžete upravit i přímo v seznamu dvojklikem. Změny do souborů zapíšete tlačítkem *Uložit tagy*.",
+        "remember": "Seznamy skladeb na záložkách Remastering, Tagy a Vypalování zůstanou zachované i po zavření aplikace. Po novém spuštění v nich najdete stejné soubory včetně pořadí a mezer na CD. Soubory, které mezitím smažete nebo přesunete, se vynechají. Doporučujeme ponechat zapnuté.",
+        "tray": "Zavřením okna aplikaci neukončíte, ale schováte do oznamovací oblasti vpravo dole vedle hodin. Záznam, remastering i vypalování poběží dál. Oranžová tečka na ikoně ukazuje probíhající činnost, po najetí myší uvidíte podrobnosti. Kliknutím na ikonu aplikaci znovu otevřete, pravým tlačítkem ukončíte.",
+        "bulk": "Vyplněné tagy a vybraný obal bude uložený ke skladbám. Prázdná pole nic nemění. Velikost písmen se změní u názvu, interpreta, alba a žánru. Každou skladbu můžete upravit i přímo v seznamu dvojklikem. Změny do souborů zapíšete tlačítkem *Uložit tagy*.",
         "disc": "Audio CD přehraje každý CD přehrávač, vejde se na něj asi 80 minut hudby. MP3 disk je datové CD nebo DVD se soubory MP3 – na CD se vejde asi 4,5 hodiny hudby, na DVD přes 30 hodin (při 320 kb/s). MP3 CD přehraje většina autorádií a přehrávačů zhruba od roku 2005, MP3 DVD jen DVD přehrávače a počítače.",
-        "chain": "Doporučujeme nechat zapnuté. Hotové soubory se samy přidají do další záložky: nahrané skladby do Remasteringu, remasterované do Tagů a skladby s uloženými tagy do Vypalování. Když volbu vypnete, přidáváte soubory do každé záložky ručně.",
+        "chain": "Hotové soubory se samy přidají do další záložky: nahrané skladby do Remasteringu, remasterované do Tagů a skladby s uloženými tagy do Vypalování. Když volbu vypnete, přidáváte soubory na každé záložce ručně. Doporučujeme ponechat zapnuté.",
         "rename": "Po uložení tagů tlačítkem se soubory přejmenují podle vzoru. Mezi vloženými tagy lze použít libovolné oddělovače, např. „*<číslo>. <název> - <interpret>*“. Číslo skladby bude vždy doplněno na dvě číslice (01, 02…). Pod polem uvidíte ukázku výsledného názvu.",
-        "ascii": "Doporučujeme nechat zapnuté. CD-TEXT podle normy podporuje jen znaky bez diakritiky, takže většina CD přehrávačů a autorádií by znaky s diakritikou zobrazovala chybně nebo vůbec. Názvy se na CD zapíší bez háčků a čárek.",
-        "partial": "Doporučujeme nechat vypnuté. Neúplná skladba vznikne, když záznam spustíte ve chvíli, kdy píseň již hraje, nebo ho zastavíte před jejím koncem. Takové skladby se standardně neukládají. Zapněte, jen pokud chcete zachovat i neúplnou část skladby.",
-        "trim": "Doporučujeme nechat zapnuté. Odstraní ticho a šum na začátku či na konci skladby. Nástup prvního tónu zůstane zachovaný a konec dostane krátké doznění, aby nelupal. Preferované mezery mezi skladbami pak nastavíte na záložce Vypalování.",
+        "ascii": "CD-TEXT podle normy podporuje jen znaky bez diakritiky, takže většina CD přehrávačů a autorádií by znaky s diakritikou zobrazovala chybně nebo vůbec. Názvy se na CD zapíší bez háčků a čárek. Doporučujeme ponechat zapnuté.",
+        "partial": "Neúplná skladba vznikne, když záznam spustíte ve chvíli, kdy píseň již hraje, nebo ho zastavíte před jejím koncem. Takové skladby se standardně neukládají. Zapněte, jen pokud chcete zachovat i neúplnou část skladby. Doporučujeme ponechat vypnuté.",
+        "trim": "Odstraní ticho a šum na začátku či na konci skladby. Nástup prvního tónu zůstane zachovaný a konec dostane krátké doznění, aby nelupal. Preferované mezery mezi skladbami pak nastavíte na záložce Vypalování. Doporučujeme ponechat zapnuté.",
         "simulate": "Vypalování v testovacím režimu. Na disk nebude nic zapsáno. Slouží pro ověření, že standardní vypálení projde bez chyb.",
         "loudness": "Společná hlasitost srovná všechny skladby na stejnou vnímanou hlasitost, která se měří v jednotkách LUFS. "
                     "Čím nižší číslo, tím tišší výsledek: −14 LUFS odpovídá hlasitosti streamovacích služeb a šetří dynamiku "
@@ -346,13 +361,15 @@ HELP = {
         "verify": "Po vypálení aplikace přečte z disku seznam stop a CD-TEXT a porovná je s tím, co mělo být zapsáno.",
     },
     "en": {
-        "bulk": "The filled-in tags and the chosen cover will be saved to the tracks. Empty fields change nothing. You can also edit any track right in the list by double-clicking. You write the changes to the files with *Save tags*.",
+        "remember": "The track lists on the Remastering, Tags and Burning tabs are kept after you close the app. When you start it again, you'll find the same files there, including their order and CD gaps. Files you've deleted or moved in the meantime are skipped. We recommend keeping this on.",
+        "tray": "Closing the window doesn't quit the app, it hides it in the notification area at the bottom right next to the clock. Recording, remastering and burning keep running. An orange dot on the icon shows ongoing activity; hover over it for details. Click the icon to reopen the app, right-click it to quit.",
+        "bulk": "The filled-in tags and the chosen cover will be saved to the tracks. Empty fields change nothing. Letter case changes the title, artist, album and genre. You can also edit any track right in the list by double-clicking. You write the changes to the files with *Save tags*.",
         "disc": "An audio CD plays in any CD player and holds about 80 minutes of music. An MP3 disc is a data CD or DVD with MP3 files – a CD holds about 4.5 hours of music, a DVD over 30 hours (at 320 kb/s). Most car stereos and players from about 2005 on play MP3 CDs; MP3 DVDs play only in DVD players and computers.",
-        "chain": "We recommend keeping this on. Finished files are added to the next tab automatically: recorded tracks to Remastering, remastered ones to Tags and tracks with saved tags to Burning. If you turn it off, you add files to each tab yourself.",
+        "chain": "Finished files are added to the next tab automatically: recorded tracks to Remastering, remastered ones to Tags and tracks with saved tags to Burning. If you turn it off, you add files on each tab yourself. We recommend keeping this on.",
         "rename": "After you save the tags with the button, the files are renamed by the pattern. You can use any separators between the inserted tags, e.g. \u201c*<number>. <title> - <artist>*\u201d. The track number is always padded to two digits (01, 02…). Below the field you'll see an example of the resulting name.",
-        "ascii": "We recommend keeping this on. By the standard, CD-TEXT only supports characters without accents, so most CD players and car stereos would show accented characters wrongly or not at all. Titles are written to the CD without accents.",
-        "partial": "We recommend keeping this off. A track is incomplete when you start recording while the song is already playing or stop before it ends. Such tracks aren't saved by default. Turn it on only if you want to keep an incomplete part of a track too.",
-        "trim": "We recommend keeping this on. Removes silence and noise at the start or end of each track. The first note's attack is kept and the end gets a short fade so it doesn't click. You then set your preferred gaps between tracks on the Burning tab.",
+        "ascii": "By the standard, CD-TEXT only supports characters without accents, so most CD players and car stereos would show accented characters wrongly or not at all. Titles are written to the CD without accents. We recommend keeping this on.",
+        "partial": "A track is incomplete when you start recording while the song is already playing or stop before it ends. Such tracks aren't saved by default. Turn it on only if you want to keep an incomplete part of a track too. We recommend keeping this off.",
+        "trim": "Removes silence and noise at the start or end of each track. The first note's attack is kept and the end gets a short fade so it doesn't click. You then set your preferred gaps between tracks on the Burning tab. We recommend keeping this on.",
         "simulate": "Burning in test mode. Nothing is written to the disc. Use it to check that a normal burn will go through without errors.",
         "loudness": "Common loudness brings all tracks to the same perceived loudness, measured in LUFS units. "
                     "The lower the number, the quieter the result: −14 LUFS matches streaming services and preserves "

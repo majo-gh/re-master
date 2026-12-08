@@ -36,6 +36,7 @@ class Bus(QObject):
     notify = Signal(str)                    # zvukové oznámení (rec/rm/cd/error)
     update = Signal(object)                 # výsledek kontroly nové verze
     remastered = Signal(list)               # hotové remasterované skladby
+    capacity = Signal(object)               # zaplnění vloženého disku (pro záhlaví)
 
 
 def run_bg(fn, bus, tab, busy=True):
@@ -204,7 +205,12 @@ class RecordTab(QWidget):
         self.start_no = QSpinBox(); self.start_no.setRange(1, 999); self.start_no.setValue(1)
         self.year.setFixedWidth(80); self.start_no.setFixedWidth(80)
         g.addRow(tr("Album:"), hrow((self.album, 1), tr("Rok:"), self.year))
-        g.addRow(tr("Žánr:"), hrow((self.genre, 1), tr("Číslovat od:"), self.start_no))
+        self.numbering = QCheckBox(tr("Číslovat od:"))
+        self.numbering.setChecked(self.s.value("rec/numbering", "true") == "true")
+        self.numbering.toggled.connect(self.start_no.setEnabled)
+        self.numbering.toggled.connect(lambda on: self.s.setValue("rec/numbering", "true" if on else "false"))
+        self.start_no.setEnabled(self.numbering.isChecked())
+        g.addRow(tr("Žánr:"), hrow((self.genre, 1), self.numbering, self.start_no))
         lay.addWidget(grp)
 
         self.now = QLabel(tr("Nehraje"))
@@ -219,19 +225,14 @@ class RecordTab(QWidget):
         self.bstart.clicked.connect(self.start); self.bstop.clicked.connect(self.stop)
         btns.addWidget(self.bstart); btns.addWidget(self.bstop)
         lay.addLayout(btns)
-        # návod je schovaný pod ikonkou Nápověda (vedle tlačítek)
-        from PySide6.QtWidgets import QToolButton, QToolTip
-        from PySide6.QtGui import QCursor
-        guide = bubble_html(tr(
-            "Doporučujeme placený tarif Spotify Premium – je bez reklam a jen v něm lze nastavit nejvyšší kvalitu zvuku. Ve Spotify vypněte <b>Prolínání skladeb</b>, <b>Automix</b> a <b>Normalizaci hlasitosti</b>, kvalitu nastavte na <b>Velmi vysoká</b>. Hlasitost Spotify nastavte na 100 %. Klikněte na <b>Začít nahrávat</b>, pak ve Spotify spusťte album od první skladby. S vybraným zdrojem <b>Jen aplikace Spotify</b> se nenahrají žádné jiné zvuky z jiných aplikací a operačního systému. Se zdrojem <b>Veškeré zvuky z počítače</b> během záznamu nepouštějte jiné zvuky, jinak budou součástí záznamu."), 380)
-        self.bhelp = QToolButton(); self.bhelp.setText("?")
-        self.bhelp.setObjectName("helpBtn"); self.bhelp.setFixedSize(20, 20)
-        self.bhelp.setCursor(Qt.WhatsThisCursor)
-        self.bhelp.setToolTip(guide)
-        self.bhelp.clicked.connect(lambda: QToolTip.showText(QCursor.pos(), guide, self.bhelp))
-        btns.addWidget(self.bhelp)
-        self.log = QPlainTextEdit(); self.log.setReadOnly(True)
+        self.log = LogBox("rec")
         lay.addWidget(self.log, 1)
+        # zmenšený protokol: volné místo zůstane pod ním, ne mezi ovládacími prvky
+        from PySide6.QtWidgets import QSizePolicy
+        filler = QWidget(); filler.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Expanding)
+        lay.addWidget(filler, 1)
+        self.log.on_toggle = filler.setVisible
+        filler.setVisible(self.log.small)
         bus.level.connect(lambda d: self.meter.setValue(int(max(-60, min(0, d)))))
         bus.now.connect(self.now.setText)
 
@@ -243,7 +244,7 @@ class RecordTab(QWidget):
                             bits=24 if self.bits.currentIndex() == 1 else 16,
                             fmt=("flac16", "flac24", "mp3")[self.bits.currentIndex()],
                             save_partial=self.partial.isChecked(), min_length=self.minlen.value(),
-                            start_number=self.start_no.value(), log=say,
+                            start_number=self.start_no.value() if self.numbering.isChecked() else None, log=say,
                             source=self.source(), app=self.s.value("rec/app", "Spotify.exe"),
                             on_level=self.bus.level.emit,
                             on_now_playing=self._now_playing,
@@ -290,7 +291,8 @@ class RecordTab(QWidget):
         self.bstop.setEnabled(False)
         rec, self.rec = self.rec, None
         if rec:
-            self.start_no.setValue(rec.number)
+            if rec.number:
+                self.start_no.setValue(rec.number)
             self.bus.status.emit("rec", tr("Ukládám poslední skladbu…"), None, "normal")
             run_bg(rec.stop, self.bus, "rec", busy=False)
 
@@ -354,7 +356,7 @@ class RemasterTab(QWidget):
         self.bstop = QPushButton(tr("■ Zastavit")); self.bstop.setEnabled(False); self.bstop.clicked.connect(self.stop)
         btns.addWidget(self.go, 1); btns.addWidget(self.bstop)
         lay.addLayout(btns)
-        self.log = QPlainTextEdit(); self.log.setReadOnly(True); self.log.setMaximumHeight(160)
+        self.log = LogBox("rm", 160)
         lay.addWidget(self.log)
         bus.progress.connect(self.on_progress)
 
@@ -506,6 +508,95 @@ class CoverBox(QLabel):
         p.end()
 
 
+class LogBox(QPlainTextEdit):
+    """Protokol s ikonkou vpravo nahoře: zmenší ho na 3 řádky a zase vrátí. Stav si pamatuje."""
+
+    def __init__(self, key, max_height=None):
+        super().__init__()
+        from PySide6.QtWidgets import QToolButton
+        self.setReadOnly(True)
+        self.key = key
+        self.full_max = max_height
+        if max_height:
+            self.setMaximumHeight(max_height)
+        self.btn = QToolButton(self)
+        self.btn.setObjectName("logBtn"); self.btn.setFixedSize(22, 22); self.btn.setCursor(Qt.PointingHandCursor)
+        self.btn.setAutoRaise(True)
+        self.btn.clicked.connect(self.toggle)
+        from PySide6.QtCore import QSettings
+        self.small = QSettings("Hudebnik", "Hudebnik").value(f"log/{key}", "false") == "true"
+        self.on_toggle = None
+        self._apply()
+
+    def _icon(self):
+        from PySide6.QtGui import QPixmap, QPainter, QPen, QIcon
+        from PySide6.QtCore import QPointF
+        col = self.palette().color(self.palette().ColorRole.Text)
+        pm = QPixmap(32, 32); pm.fill(Qt.transparent)
+        p = QPainter(pm); p.setRenderHint(QPainter.Antialiasing)
+        pen = QPen(col, 2.6); pen.setCapStyle(Qt.RoundCap); pen.setJoinStyle(Qt.RoundJoin); p.setPen(pen)
+        if self.small:   # rozbalit: šipky od sebe
+            p.drawPolyline([QPointF(10, 13), QPointF(16, 7), QPointF(22, 13)])
+            p.drawPolyline([QPointF(10, 19), QPointF(16, 25), QPointF(22, 19)])
+        else:            # sbalit: šipky k sobě
+            p.drawPolyline([QPointF(10, 6), QPointF(16, 12), QPointF(22, 6)])
+            p.drawPolyline([QPointF(10, 26), QPointF(16, 20), QPointF(22, 26)])
+        p.end()
+        pm.setDevicePixelRatio(2)
+        return QIcon(pm)
+
+    def _apply(self):
+        if self.small:
+            lines = self.fontMetrics().lineSpacing() * 3
+            h = int(lines + 2 * self.frameWidth() + self.document().documentMargin() * 2 + 2)
+            self.setFixedHeight(h)
+        else:
+            self.setMinimumHeight(0)
+            self.setMaximumHeight(self.full_max or 16777215)
+        self.btn.setIcon(self._icon())
+        self.btn.setToolTip(tr("Zvětšit protokol") if self.small else tr("Zmenšit protokol na 3 řádky"))
+        self._place()
+        if self.on_toggle:
+            self.on_toggle(self.small)
+
+    def toggle(self):
+        from PySide6.QtCore import QSettings
+        self.small = not self.small
+        QSettings("Hudebnik", "Hudebnik").setValue(f"log/{self.key}", "true" if self.small else "false")
+        self._apply()
+        self.verticalScrollBar().setValue(self.verticalScrollBar().maximum())
+
+    def _place(self):
+        sb = self.verticalScrollBar()
+        extra = sb.width() if sb.isVisible() else 0
+        self.btn.move(self.width() - self.btn.width() - 4 - extra, 3)
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        self._place()
+
+    def changeEvent(self, e):
+        super().changeEvent(e)
+        if e.type() == e.Type.PaletteChange and hasattr(self, "btn"):
+            self.btn.setIcon(self._icon())
+
+
+def change_case(text, mode):
+    """Velikost písmen: sentence = Velké první písmeno, title = Velká Písmena Slov, lower, upper."""
+    import re
+    if not text or not mode:
+        return text
+    if mode == "upper":
+        return text.upper()
+    if mode == "lower":
+        return text.lower()
+    if mode == "sentence":
+        t = text.lower()
+        return re.sub(r"^(\W*)(\w)", lambda m: m.group(1) + m.group(2).upper(), t)
+    # title: první písmeno každého slova (i po pomlčce, závorce, lomítku); apostrof slovo nerozděluje
+    return re.sub(r"(^|[\s\-(\[/\"„“.&+])(\w)", lambda m: m.group(1) + m.group(2).upper(), text.lower())
+
+
 def note_pixmap(color, size=56):
     """Ikona noty pro prázdný obal alba (stejný styl linky jako ikony záložek)."""
     from PySide6.QtGui import QPixmap, QPainter, QPen
@@ -556,6 +647,11 @@ class TagTab(QWidget):
         grid.addWidget(QLabel(tr("Interpret:")), 1, 0); grid.addWidget(self.track_artist, 1, 1)
         grid.addWidget(QLabel(tr("Žánr:")), 1, 2); grid.addWidget(self.genre, 1, 3)
         grid.addWidget(QLabel(tr("Rok:")), 2, 0); grid.addWidget(self.year, 2, 1, Qt.AlignLeft)
+        self.case = QComboBox()
+        for text, key in ((tr("beze změny"), ""), (tr("Velké první písmeno"), "sentence"),
+                          (tr("Velká Písmena Slov"), "title"), (tr("malá písmena"), "lower"), (tr("VELKÁ PÍSMENA"), "upper")):
+            self.case.addItem(text, key)
+        grid.addWidget(QLabel(tr("Velikost písmen:")), 2, 2); grid.addWidget(self.case, 2, 3)
         grid.setColumnStretch(1, 3); grid.setColumnStretch(3, 2)
         form = QVBoxLayout(); form.setSpacing(8)
         form.addLayout(grid)
@@ -627,7 +723,7 @@ class TagTab(QWidget):
         self.bclear = QPushButton(tr("Smazat tagy…")); self.bclear.clicked.connect(self.clear_tags)
         btns.addWidget(self.bsave, 3); btns.addWidget(self.bclear, 1)
         lay.addLayout(btns)
-        self.log = QPlainTextEdit(); self.log.setReadOnly(True); self.log.setMaximumHeight(110)
+        self.log = LogBox("tag", 110)
         lay.addWidget(self.log)
         bus.progress.connect(self.on_progress)
         self._show_cover()
@@ -707,6 +803,7 @@ class TagTab(QWidget):
         vals = {self.C_ALBUM: self.album.text().strip(), self.C_ARTIST: self.track_artist.text().strip(),
                 self.C_YEAR: self.year.text().strip(), self.C_GENRE: self.genre.text().strip()}
         aa = self.artist.text().strip()
+        case = self.case.currentData()
         for r in rows:
             for c, v in vals.items():
                 if v:
@@ -714,6 +811,11 @@ class TagTab(QWidget):
             m = self.meta[self._path(r)]
             if aa:
                 m["albumartist"] = aa
+            if case:
+                for c in (self.C_TITLE, self.C_ARTIST, self.C_ALBUM, self.C_GENRE):
+                    it = self.table.item(r, c); it.setText(change_case(it.text(), case))
+                if m.get("albumartist"):
+                    m["albumartist"] = change_case(m["albumartist"], case)
             if self.cover:
                 m["cover"] = self.cover
             elif self.cover_remove:
@@ -997,7 +1099,7 @@ class CdTab(QWidget):
         self.bburn = QPushButton(tr("💿 Vypálit Audio CD")); self.bburn.clicked.connect(lambda: self.run(True))
         btns.addWidget(self.bimg); btns.addWidget(self.bburn)
         g2.addRow(btns)
-        self.log = QPlainTextEdit(); self.log.setReadOnly(True); self.log.setMaximumHeight(120)
+        self.log = LogBox("cd", 120)
         g2.addRow(self.log)
         lay.addWidget(grp2)
         bus.progress.connect(self.on_progress)
@@ -1221,6 +1323,13 @@ class CdTab(QWidget):
             else:
                 cap_mb = {"DVD": 4700, "BD": 25000}.get(name, 700)
             ok = mb <= cap_mb
+            if st.get("state") == "blank" and cap_mb:
+                parts = [(tr_["duration"] * kbps / 8 / 1000 + 0.2) / cap_mb for tr_ in tracks]
+                self.bus.capacity.emit(dict(parts=parts, over=not ok, label=tr(
+                    "{name}: obsazeno {mb} MB z {cap} MB ({pct} %)", name=st.get("media", name),
+                    mb=f"{mb:,.0f}".replace(",", " "), cap=f"{cap_mb:,}".replace(",", " "), pct=int(round(mb / cap_mb * 100)))))
+            else:
+                self.bus.capacity.emit(None)
             self.total.setText(tr("Skladeb: {n}   Celkem: {t} · {mb} MB z {cap} MB ({name})", n=len(tracks), t=fmt_time(t),
                                   mb=f"{mb:,.0f}".replace(",", " "), cap=f"{cap_mb:,}".replace(",", " "), name=name)
                                + ("" if ok else tr("   ⚠ Nevejde se na disk!")))
@@ -1229,6 +1338,14 @@ class CdTab(QWidget):
         t = total_seconds(tracks) if tracks else 0
         cap = self.capacity()
         ok = t <= cap
+        st = self.media_state or {}
+        if st.get("state") == "blank" and st.get("seconds"):
+            parts = [(x["duration"] + x["gap"]) / cap for x in tracks]
+            self.bus.capacity.emit(dict(parts=parts, over=not ok, label=tr(
+                "{name}: obsazeno {t} z {cap} ({pct} %)", name=st.get("media", "CD-R"), t=fmt_time(t), cap=fmt_time(cap),
+                pct=int(round(t / cap * 100)))))
+        else:
+            self.bus.capacity.emit(None)
         self.total.setText(tr("Skladeb: {n}   Celkem: {t} z {cap}", n=len(tracks), t=fmt_time(t), cap=fmt_time(cap))
                            + ("" if ok else tr("   ⚠ Nevejde se na CD!")))
         self.total.setStyleSheet("" if ok else "color: #D85A30; font-weight: bold;")
@@ -1424,6 +1541,13 @@ class MediaWatcher(threading.Thread):
 
 
 # =================================================================== vzhled
+def mix(a, b, t):
+    """Barva mezi a a b (t = podíl b), např. jemně zelený nádech pozadí."""
+    a, b = QColor(a), QColor(b)
+    return QColor(round(a.red() + (b.red() - a.red()) * t), round(a.green() + (b.green() - a.green()) * t),
+                  round(a.blue() + (b.blue() - a.blue()) * t)).name()
+
+
 TAB_DIM = {"dark": "#8E8C85", "gray": "#5F5E5A", "light": "#888780"}
 
 
@@ -1464,6 +1588,8 @@ def apply_theme(app, theme):
 
                       f"QToolButton#settingsBtn {{ padding: 5px 14px; border: 1px solid {mid}; border-radius: 6px; }}"
                       f"QToolButton#settingsBtn::menu-indicator {{ image: none; width: 0; }}"
+                      f"QToolButton#settingsBtn:hover {{ border-color: {hl}; background: {mix(win, hl, 0.10)}; }}"
+                      f"QToolButton#settingsBtn:pressed {{ border: 2px solid {hl}; background: {mix(win, hl, 0.22)}; padding: 4px 13px; }}"
                       f"QTabWidget::pane {{ background: {win}; border: 1px solid {mid}; border-radius: 0; top: -1px; }}"
                       f"QTabWidget > QWidget > QWidget {{ background: {win}; }}"
                       f"QTabBar::tab {{ padding: 6px 18px; background: {btn}; border: 1px solid {mid}; border-bottom: none; "
@@ -1482,7 +1608,9 @@ TECH = [
     ("Python 3.11", "programovací jazyk", "PSF License"),
     ("Qt 6 / PySide6", "uživatelské rozhraní", "LGPL-3.0"),
     ("NumPy, SciPy", "výpočty se zvukem", "BSD-3-Clause"),
-    ("soundfile / libsndfile", "čtení a zápis FLAC/WAV", "BSD-3-Clause / LGPL-2.1"),
+    ("soundfile / libsndfile", "čtení a zápis FLAC/WAV/MP3", "BSD-3-Clause / LGPL-2.1"),
+    ("LAME (v libsndfile)", "kódování MP3", "LGPL-2.0+"),
+    ("mpg123 (v libsndfile)", "dekódování MP3", "LGPL-2.1"),
     ("python-soxr / libsoxr", "převzorkování", "LGPL-2.1+"),
     ("Matchering 2", "remastering podle reference", "GPL-3.0"),
     ("pyloudnorm", "měření hlasitosti (EBU R128)", "MIT"),
@@ -1492,6 +1620,7 @@ TECH = [
     ("comtypes + Windows Application Loopback API", "záznam zvuku jedné aplikace", "MIT"),
     ("PyWinRT (Windows Media Control)", "název a průběh přehrávané skladby", "MIT"),
     ("cdrdao 1.2.6", "vypalování CD s CD-TEXTem", "GPL-2.0+"),
+    ("Windows IMAPI2", "vypalování MP3 disků (CD/DVD)", "součást Windows"),
     ("Cygwin (cygwin1.dll)", "běhové prostředí pro cdrdao", "LGPL-3.0+"),
     ("Inno Setup", "instalátor", "Inno Setup License"),
     ("ImgBurn", "vypalování CD (volitelný externí program)", "Freeware"),
@@ -1513,11 +1642,13 @@ def about_dialog(parent, theme):
     top.addWidget(ver, 0, Qt.AlignVCenter)
     lay.addLayout(top)
     info = QLabel("Copyright © 2026 Martin Jonáš" + "<br>" + tr("Webové stránky:") +
-                  ' <a style="color:#1D9E75;" href="https://remaster.majo.cz">remaster.majo.cz</a>')
+                  ' <a style="color:#1D9E75;" href="https://remaster.majo.cz">remaster.majo.cz</a>'
+                  + "<br>" + '<a style="color:#D85A30; text-decoration:none;" href="https://remaster.majo.cz/podpora">♥ '
+                  + tr("Podpořit autora") + '</a>')
     info.setOpenExternalLinks(True)
     info.setTextFormat(Qt.RichText)
     lay.addWidget(info)
-    desc = QLabel(tr("Re-Master umožňuje pohodlný záznam hudby z přehrávačů, streamovacích služeb a ostatních aplikací, remastering zvukových souborů podle referenční skladby, úpravu tagů a vypálení audio CD s CD-TEXTem."))
+    desc = QLabel(tr("Re-Master umožňuje pohodlný záznam hudby z přehrávačů, streamovacích služeb a ostatních aplikací, remastering zvukových souborů podle referenční skladby a úpravu tagů. Soubory pak jednoduše vypálíte jako audio CD nebo CD/DVD s MP3."))
     desc.setWordWrap(True)
     lay.addWidget(desc)
     note = QLabel(tr("Záznam ze streamovacích služeb používejte jen pro soukromou potřebu. Podmínky většiny streamovacích služeb nahrávání nepovolují. Vytvořené záznamy nebo média prosím nešiřte dále."))
@@ -1532,15 +1663,15 @@ def about_dialog(parent, theme):
     t.setEditTriggers(QAbstractItemView.NoEditTriggers)
     t.setSelectionMode(QAbstractItemView.NoSelection)
     for r, (name, purpose, lic) in enumerate(TECH):
-        for c, v in enumerate((name, tr(purpose), lic)):
+        for c, v in enumerate((name, tr(purpose), tr(lic))):
             t.setItem(r, c, QTableWidgetItem(v))
-    t.verticalHeader().setDefaultSectionSize(24)
+    t.verticalHeader().setDefaultSectionSize(22)
     hh = t.horizontalHeader()
     hh.setSectionResizeMode(0, QHeaderView.ResizeToContents)
     hh.setSectionResizeMode(1, QHeaderView.Stretch)
     hh.setSectionResizeMode(2, QHeaderView.ResizeToContents)
-    t.setFixedHeight(24 * len(TECH) + hh.sizeHint().height() + 12)
-    t.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+    t.setFixedHeight(22 * 8 + hh.sizeHint().height() + 4)      # 8 řádků, zbytek se posouvá
+    t.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
     t.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
     lay.addWidget(t)
     for text in (tr("Aplikace je šířena pod licencí GNU GPL v3, jelikož používá Matchering (GPL-3.0), mutagen a cdrdao (GPL-2.0+). Zdrojové kódy najdete ve složce source v místě instalace aplikace."),):
@@ -1598,8 +1729,10 @@ class Main(QMainWindow):
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(0)
         lay.addWidget(self.header)
-        lay.addWidget(self.banner)
-        self.banner.setVisible(self.settings.value("ui/hide_banner", "false") != "true")
+        self.banner_box = QWidget()
+        bl = QHBoxLayout(self.banner_box); bl.setContentsMargins(8, 0, 8, 0); bl.addWidget(self.banner)
+        lay.addWidget(self.banner_box)
+        self.banner_box.setVisible(self.settings.value("ui/hide_banner", "false") != "true")
         body = QVBoxLayout(); body.setContentsMargins(8, 8, 8, 8); body.addWidget(tabs)
         lay.addLayout(body, 1)
         self.setCentralWidget(central)
@@ -1608,6 +1741,11 @@ class Main(QMainWindow):
         self.bus.busy.connect(self.banner.set_busy)
         self.bus.busy.connect(self.tab_busy)
         self.bus.status.connect(self.banner.set_status)
+        self.bus.capacity.connect(self.banner.set_capacity)
+        self.setup_tray()
+        self.bus.busy.connect(lambda *_: self.update_tray())
+        self.bus.busy.connect(lambda *_: self.update_pulse())
+        self.bus.status.connect(lambda *_: self.update_tray())
         # se skrytým záhlavím se jeho stavové zprávy zapisují do protokolu záložky
         self._last_status = {}
         self.bus.status.connect(self.status_to_log)
@@ -1620,6 +1758,7 @@ class Main(QMainWindow):
         QTimer.singleShot(3000, self.check_updates)
         self.watcher = MediaWatcher(self.cd, self.bus)
         self.watcher.start()
+        self.restore_files()
         self.tab_changed(self.tabs.currentIndex())
 
     def tab_changed(self, i):
@@ -1683,8 +1822,9 @@ class Main(QMainWindow):
         dpr = 2
         pm = QPixmap(80 * dpr, 72 * dpr); pm.fill(Qt.transparent); pm.setDevicePixelRatio(dpr)
         p = QPainter(pm); p.setRenderHint(QPainter.Antialiasing); p.setRenderHint(QPainter.SmoothPixmapTransform)
-        logo = self.app_pixmap(64 * dpr); logo.setDevicePixelRatio(dpr)
-        p.drawPixmap(0, 2, logo)
+        from PySide6.QtCore import QRectF
+        logo = self.app_pixmap(64 * dpr)
+        p.drawPixmap(QRectF(0, 2, 64, 64), logo, QRectF(logo.rect()))   # vždy 64 × 64 bodů bez ohledu na škálování Windows
         return pm, p
 
     def new_badge_pixmap(self):
@@ -1756,12 +1896,52 @@ class Main(QMainWindow):
         self._last_status[tab] = text
         {"rec": self.rec, "tag": self.tag, "cd": self.cd}[tab].log.appendPlainText(text)
 
+    # --- zapamatované soubory v záložkách
+    def remember_on(self):
+        return self.settings.value("ui/remember_files", "true") == "true"
+
+    def save_files(self):
+        import json
+        if not self.remember_on():
+            self.settings.remove("files")
+            return
+        rm = [self.rm.files.item(i).text() for i in range(self.rm.files.count())]
+        cd = [dict(path=t["path"], gap=t["gap"]) for t in self.cd.tracks()]
+        self.settings.setValue("files/rm", json.dumps(rm))
+        self.settings.setValue("files/tag", json.dumps(self.tag.paths()))
+        self.settings.setValue("files/cd", json.dumps(cd))
+
+    def restore_files(self):
+        import json
+        if not self.remember_on():
+            return
+        def load(key):
+            try:
+                return json.loads(self.settings.value(f"files/{key}", "[]") or "[]")
+            except Exception:
+                return []
+        rm = [p for p in load("rm") if os.path.isfile(p)]
+        if rm:
+            self.rm.add_paths(rm)
+        tg = [p for p in load("tag") if os.path.isfile(p)]
+        if tg:
+            self.tag.add_paths(tg)
+        for t in load("cd"):
+            if isinstance(t, dict) and os.path.isfile(t.get("path", "")):
+                self.cd.add_paths([t["path"]])          # po jedné, aby zůstalo pořadí
+                r = self.cd.table.rowCount() - 1
+                if r >= 0 and self.cd.table.item(r, 3):
+                    self.cd.table.item(r, 3).setText(f"{t.get('gap', 2.0):g}")
+        self.cd.update_total()
+
     def chain_on(self):
         """Mají se hotové soubory samy přidávat do další záložky?"""
         return self.settings.value("flow/chain", "true") == "true"
 
     def apply_settings(self, theme, lang):
-        self.banner.setVisible(self.settings.value("ui/hide_banner", "false") != "true")
+        self.update_tray()
+        self.update_pulse()
+        self.banner_box.setVisible(self.settings.value("ui/hide_banner", "false") != "true")
         if theme != self.theme:
             self.set_theme(theme)
         self.cd._burner_changed()
@@ -1792,6 +1972,7 @@ class Main(QMainWindow):
             return
         self.settings.setValue("ui/lang", lang)
         self.settings.setValue("ui/geometry", self.saveGeometry())
+        self.save_files()
         # okno se znovu sestaví v novém jazyce
         app = QApplication.instance()
         app._main = Main()
@@ -1819,15 +2000,104 @@ class Main(QMainWindow):
             self.cd.performer.setText(artist)
         self.cd.add_paths([new for _, new in pairs])
 
+    # --- ikona v oznamovací oblasti (vedle hodin)
+    def tray_on(self):
+        return self.settings.value("ui/tray", "false") == "true"
+
+    def setup_tray(self):
+        from PySide6.QtWidgets import QSystemTrayIcon, QMenu
+        from PySide6.QtGui import QAction
+        self.tray = QSystemTrayIcon(self)
+        menu = QMenu(self)
+        a = QAction(tr("Otevřít Re-Master"), menu); a.triggered.connect(self.restore_from_tray); menu.addAction(a)
+        menu.addSeparator()
+        a = QAction(tr("Ukončit"), menu); a.triggered.connect(self.quit_from_tray); menu.addAction(a)
+        self.tray.setContextMenu(menu)
+        self.tray.activated.connect(lambda reason: reason in (QSystemTrayIcon.Trigger, QSystemTrayIcon.DoubleClick)
+                                    and self.restore_from_tray())
+        self.update_tray()
+
+    def tray_pixmap(self, busy):
+        """Ikona programu; při probíhající práci s oranžovou tečkou vpravo dole."""
+        from PySide6.QtGui import QPixmap, QPainter, QPen
+        from PySide6.QtCore import QRectF
+        base = self.app_pixmap(64)
+        pm = QPixmap(64, 64); pm.fill(Qt.transparent)
+        p = QPainter(pm); p.setRenderHint(QPainter.Antialiasing); p.setRenderHint(QPainter.SmoothPixmapTransform)
+        p.drawPixmap(QRectF(0, 0, 64, 64), base, QRectF(base.rect()))
+        if busy:
+            p.setPen(QPen(QColor("#FFFFFF"), 4)); p.setBrush(QColor("#EF9F27"))
+            p.drawEllipse(QRectF(34, 34, 28, 28))   # vpravo dole – logo má vlastní tečku vpravo nahoře
+        p.end()
+        return pm
+
+    def update_pulse(self):
+        """Se skrytým záhlavím pulzuje při probíhající činnosti tečka v logu."""
+        hidden = self.settings.value("ui/hide_banner", "false") == "true"
+        self.header.logo.set_pulse(hidden and any(self.banner.busy.values()))
+
+    def update_tray(self):
+        from PySide6.QtGui import QIcon
+        if not hasattr(self, "tray"):
+            return
+        names = {"rec": tr("Záznam"), "rm": tr("Remastering"), "tag": tr("Tagy"), "cd": tr("Vypalování")}
+        busy = [m for m in ("rec", "rm", "tag", "cd") if self.banner.busy.get(m)]
+        key = bool(busy)
+        if getattr(self, "_tray_busy", None) != key:
+            self._tray_busy = key
+            self.tray.setIcon(QIcon(self.tray_pixmap(key)))
+        lines = ["Re-Master"]
+        for m in busy:
+            txt = self.banner.text.get(m, "")
+            fr = self.banner.frac.get(m)
+            txt = " ".join(txt.split()).replace(" · ", " · ")
+            lines.append(f"{names[m]}: {txt}" + (f" ({int(fr * 100)} %)" if fr is not None and "%" not in txt else ""))
+        if not busy:
+            lines.append(tr("Nic neprobíhá"))
+        tip = "\n".join(lines)
+        self.tray.setToolTip(tip if len(tip) < 127 else tip[:124] + "…")   # Windows zkrátí delší popisek
+        self.tray.setVisible(self.tray_on())
+
+    def restore_from_tray(self):
+        self.show()
+        if self.isMinimized():
+            self.showNormal()
+        self.raise_(); self.activateWindow()
+
+    def quit_from_tray(self):
+        self._quitting = True
+        self.restore_from_tray()
+        self.close()
+
     def closeEvent(self, e):
+        if self.tray_on() and not getattr(self, "_quitting", False) and not getattr(self, "_closing_for_rebuild", False):
+            # zavření okna jen schová program do oznamovací oblasti; práce běží dál
+            e.ignore()
+            self.settings.setValue("ui/geometry", self.saveGeometry())
+            self.hide()
+            if not getattr(self, "_tray_told", False):
+                self._tray_told = True
+                self.tray.showMessage("Re-Master", tr("Program běží dál v oznamovací oblasti. Ukončíte ho pravým tlačítkem na ikoně."),
+                                      QIcon_from(self.tray_pixmap(False)), 4000)
+            return
         if self.rec.rec:
             if QMessageBox.question(self, tr("Záznam"), tr("Záznam stále běží. Zastavit a uložit?")) != QMessageBox.Yes:
                 e.ignore(); return
             self.rec.rec.stop()
+        self.save_files()
         if not getattr(self, "_closing_for_rebuild", False):
             self.settings.setValue("ui/geometry", self.saveGeometry())
         self.watcher.stop_evt.set()
+        if hasattr(self, "tray"):
+            self.tray.hide()
         e.accept()
+        if not getattr(self, "_closing_for_rebuild", False):
+            QApplication.instance().quit()   # aplikace se nekončí sama (kvůli ikoně v oznamovací oblasti)
+
+
+def QIcon_from(pm):
+    from PySide6.QtGui import QIcon
+    return QIcon(pm)
 
 
 def install_qt_translation(lang):
@@ -1887,6 +2157,7 @@ if __name__ == "__main__":
     app.setApplicationName("Re-Master")
     if not single_instance(app):
         sys.exit(0)
+    app.setQuitOnLastWindowClosed(False)
     from PySide6.QtGui import QIcon
     for base in (getattr(sys, "_MEIPASS", ""), os.path.dirname(os.path.abspath(__file__))):
         for ico in (os.path.join(base, "remaster.ico"), os.path.join(base, "packaging", "remaster.ico")):

@@ -36,6 +36,7 @@ class Banner(QWidget):
                      "tag": tr("Připraveno k úpravě tagů"), "cd": tr("Vložte prázdné médium CD-R.")}
         self.state = {m: "normal" for m in self.MODES}   # normal / done / error
         self.frac = {m: None for m in self.MODES}
+        self.cap = None          # obsazení vloženého média: dict(parts=[podíly skladeb], label=text, over=bool)
         self.set_theme(theme)
         self.t = 0.0
         self.burn_p = 0.0
@@ -65,6 +66,11 @@ class Banner(QWidget):
         self._update_timer()
         self.update()
 
+    def set_capacity(self, cap):
+        """Zaplnění vloženého disku skladbami (jen v klidu; při vypalování se ukazuje průběh)."""
+        self.cap = cap
+        self.update()
+
     def set_status(self, mode, text, frac=None, state="normal"):
         self.text[mode] = text
         self.frac[mode] = frac
@@ -91,7 +97,10 @@ class Banner(QWidget):
     def paintEvent(self, _):
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
-        p.fillRect(self.rect(), self.c["bg"])
+        # panel s lehce zaoblenými rohy; obsah se do něj ořízne
+        frame = QPainterPath(); frame.addRoundedRect(QRectF(self.rect()), 8, 8)
+        p.fillPath(frame, self.c["bg"])
+        p.setClipPath(frame)
         busy = self.busy[self.mode]
         {"rec": self._rec, "rm": self._eq, "tag": self._tag, "cd": self._cd}[self.mode](p, busy)
         self._status(p)
@@ -211,9 +220,15 @@ class Banner(QWidget):
             self.burn_p = frac if frac is not None else (self.burn_p + 0.0036) % 1
         done = (not busy) and self.state["cd"] == "done"
         prog = self.burn_p if busy else (1.0 if done else 0.0)
+        cap = self.cap if not busy and not done else None
+        used = min(1.0, sum(cap["parts"])) if cap else 0.0
         rb = r0 + (R - r0) * prog
         p.setPen(Qt.NoPen)
         p.setBrush(c["disc"]); p.drawEllipse(QPointF(cx, cy), R, R)
+        if cap and used > 0:
+            # vložený disk: zelená ukazuje, kolik místa skladby zaberou
+            ru = r0 + (R - r0) * used
+            p.setBrush(c["err"] if cap.get("over") else c["teal"]); p.drawEllipse(QPointF(cx, cy), ru, ru)
         if prog > 0:
             # šedý disk se od středu zaplňuje barvou podle průběhu vypalování
             p.setBrush(c["coral"]); p.drawEllipse(QPointF(cx, cy), rb, rb)
@@ -234,6 +249,25 @@ class Banner(QWidget):
         p.drawRoundedRect(QRectF(lx + 7, cy - 13, 10, 6), 1.5, 1.5)
         bx, trk = 110, 10
         bw = W - bx - 16
+        if cap:
+            # kapacita média: jeden pruh, skladby jako úseky ve dvou odstínech zelené
+            by, bh = cy - 9, 14
+            self._rr(p, bx, by, bw, bh, 4, c["track"])
+            x = bx
+            p.save()
+            path = QPainterPath(); path.addRoundedRect(QRectF(bx, by, bw, bh), 4, 4); p.setClipPath(path)
+            for i, f in enumerate(cap["parts"]):
+                w = bw * f
+                if x >= bx + bw:
+                    break
+                col = c["err"] if cap.get("over") else (c["teal"] if i % 2 == 0 else c["tealD"])
+                p.fillRect(QRectF(x, by, min(w, bx + bw - x), bh), col)
+                x += w
+            p.restore()
+            f = QFont(self.font()); f.setPixelSize(11); p.setFont(f)
+            p.setPen(c["err"] if cap.get("over") else c["dim"])
+            p.drawText(QRectF(bx, by + bh + 3, bw, 14), Qt.AlignLeft | Qt.AlignVCenter, cap.get("label", ""))
+            return
         sw = (bw - (trk - 1) * 4) / trk
         for i in range(trk):
             x = bx + i * (sw + 4)
@@ -254,6 +288,22 @@ class Logo(QWidget):
         f = QFont(self.font()); f.setPixelSize(27); f.setWeight(QFont.Bold)
         f.setLetterSpacing(QFont.AbsoluteSpacing, -0.3)
         self.setFixedWidth(54 + QFontMetrics(f).horizontalAdvance("Re-Master") + 6)
+        self.pulse_t = 0.0
+        self.pulse = QTimer(self)
+        self.pulse.timeout.connect(self._tick)
+
+    def set_pulse(self, on):
+        """Pulzující tečka v logu – ukazuje probíhající činnost, když je záhlaví s animací skryté."""
+        if on and not self.pulse.isActive():
+            self.pulse_t = 0.0
+            self.pulse.start(33)
+        elif not on and self.pulse.isActive():
+            self.pulse.stop()
+            self.update()
+
+    def _tick(self):
+        self.pulse_t += 0.033
+        self.update()
 
     def set_theme(self, theme):
         self.theme = theme
@@ -284,8 +334,20 @@ class Logo(QWidget):
             path = QPainterPath()
             path.addRoundedRect(QRectF(x0 + i * (bw + gap), cy - hh / 2, bw, hh), 1.6, 1.6)
             p.fillPath(path, QColor("#FFFFFF"))
-        p.setBrush(coral)
-        p.drawEllipse(QPointF(cx + R * 0.7, cy - R * 0.7), 4, 4)
+        dot = QPointF(cx + R * 0.7, cy - R * 0.7)
+        if self.pulse.isActive():
+            # výrazný puls: červená tečka s bílým okrajem se zvětšuje a zmenšuje
+            ph = (self.pulse_t % 2.0) / 2.0                       # jeden puls za 2 s
+            beat = 0.5 + 0.5 * math.cos(ph * 2 * math.pi)         # 1 → 0 → 1
+            red = QColor("#E8382C")
+            p.setPen(Qt.NoPen)
+            p.setPen(QPen(QColor("#FFFFFF"), 1.2)); p.setBrush(red)
+            rr = 3.2 + 2.6 * beat
+            p.drawEllipse(dot, rr, rr)
+            p.setPen(Qt.NoPen)
+        else:
+            p.setBrush(coral)
+            p.drawEllipse(dot, 4, 4)
         # nápis
         f = QFont(self.font()); f.setPixelSize(27); f.setWeight(QFont.Bold)
         f.setLetterSpacing(QFont.AbsoluteSpacing, -0.3)
@@ -391,6 +453,11 @@ class Header(QWidget):
             from PySide6.QtCore import QUrl
             QDesktopServices.openUrl(QUrl("https://remaster.majo.cz/help"))
         a = QAction(tr("Nápověda"), menu); a.triggered.connect(open_help); menu.addAction(a)
+        def open_support():
+            from PySide6.QtGui import QDesktopServices
+            from PySide6.QtCore import QUrl
+            QDesktopServices.openUrl(QUrl("https://remaster.majo.cz/podpora"))
+        a = QAction(tr("Podpořit autora…"), menu); a.triggered.connect(open_support); menu.addAction(a)
         a = QAction(tr("O aplikaci"), menu); a.triggered.connect(on_about); menu.addAction(a)
         self.btn.setMenu(menu)
         lay.addWidget(self.btn)

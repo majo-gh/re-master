@@ -10,6 +10,7 @@ AppPublisher=Martin Jonáš
 AppCopyright=Copyright © 2026 Martin Jonáš
 AppPublisherURL=https://remaster.majo.cz
 AppSupportURL=https://remaster.majo.cz
+AppUpdatesURL=https://remaster.majo.cz
 DefaultDirName={autopf}\Re-Master
 DefaultGroupName=Re-Master
 DisableProgramGroupPage=yes
@@ -52,6 +53,29 @@ Name: "{autodesktop}\Re-Master"; Filename: "{app}\ReMaster.exe"; Tasks: desktopi
 Filename: "{app}\ReMaster.exe"; Description: "{cm:LaunchProgram,Re-Master}"; Flags: nowait postinstall skipifsilent
 
 [Code]
+{ Odkaz na webové stránky vlevo dole na každé stránce průvodce }
+procedure WebLinkClick(Sender: TObject);
+var
+  Code: Integer;
+begin
+  ShellExec('open', 'https://remaster.majo.cz', '', '', SW_SHOWNORMAL, ewNoWait, Code);
+end;
+
+procedure AddWebLink;
+var
+  L: TNewStaticText;
+begin
+  L := TNewStaticText.Create(WizardForm);
+  L.Parent := WizardForm;
+  L.Caption := 'remaster.majo.cz';
+  L.Cursor := crHand;
+  L.Font.Style := [fsUnderline];
+  L.Font.Color := $75 * 65536 + $9E * 256 + $1D;   { zelená #1D9E75 (BGR) }
+  L.OnClick := @WebLinkClick;
+  L.Left := ScaleX(16);
+  L.Top := WizardForm.CancelButton.Top + (WizardForm.CancelButton.Height - L.Height) div 2;
+end;
+
 { Hlavička průvodce: ikona programu s jedním nápisem podle fáze instalace
   (recording -> mastering -> burning). }
 procedure InitializeWizard;
@@ -78,6 +102,7 @@ begin
   Img.Top := (WizardForm.MainPanel.Height - Img.Height) div 2;
   WizardForm.PageNameLabel.Width := Img.Left - WizardForm.PageNameLabel.Left - ScaleX(8);
   WizardForm.PageDescriptionLabel.Width := Img.Left - WizardForm.PageDescriptionLabel.Left - ScaleX(8);
+  AddWebLink;
 end;
 
 procedure CurPageChanged(CurPageID: Integer);

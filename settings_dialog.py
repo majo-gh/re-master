@@ -36,6 +36,12 @@ class SettingsDialog(QDialog):
         self.hide_banner = QCheckBox(tr("Skrýt záhlaví s animací"))
         self.hide_banner.setChecked(self.s.value("ui/hide_banner", "false") == "true")
         f.addRow("", self.hide_banner)
+        self.tray = QCheckBox(tr("Při zavření minimalizovat do oznamovací oblasti"))
+        self.tray.setChecked(self.s.value("ui/tray", "false") == "true")
+        f.addRow("", ui.with_help(self.tray, "tray"))
+        self.remember = QCheckBox(tr("Pamatovat si přidané soubory v záložkách"))
+        self.remember.setChecked(self.s.value("ui/remember_files", "true") == "true")
+        f.addRow("", ui.with_help(self.remember, "remember"))
         self.chain = QCheckBox(tr("Přidávat zpracované soubory do dalších záložek"))
         self.chain.setChecked(self.s.value("flow/chain", "true") == "true")
         f.addRow("", ui.with_help(self.chain, "chain"))
@@ -70,8 +76,20 @@ class SettingsDialog(QDialog):
         self.source.currentIndexChanged.connect(self._source_changed)
         self.load_apps()
         self._source_changed()
-        lines = [tr("<b>Jen aplikace Spotify</b> - nahrává se pouze zvuk z aplikace Spotify, ostatní zvuky z počítače a ostatních aplikací se do záznamu nedostanou. Názvy skladeb se čtou přímo z aplikace Spotify."),
-                 tr("<b>Jen vybraná aplikace</b> - nahrává se pouze zvuk z vybrané aplikace (např. Deezer, Apple Music, Tidal nebo webový prohlížeč), ostatní zvuky z počítače se do záznamu nedostanou."),
+        spot = QLabel("<p style='margin:0 0 10px 0;'>" + tr("<b>Jen aplikace Spotify</b> - nahrává se pouze zvuk z aplikace Spotify, ostatní zvuky z počítače a ostatních aplikací se do záznamu nedostanou. Názvy skladeb se čtou přímo z aplikace Spotify.") + "</p>")
+        spot.setTextFormat(Qt.RichText); spot.setWordWrap(True); spot.setStyleSheet("color: #888780;")
+        spot.setObjectName("spotNote")
+        # návod, jak nastavit Spotify – pod otazníkem u popisu volby
+        from PySide6.QtWidgets import QToolButton, QToolTip
+        from PySide6.QtGui import QCursor
+        guide = ui.bubble_html(tr(
+            "Doporučujeme placený tarif Spotify Premium – je bez reklam a jen v něm lze nastavit nejvyšší kvalitu zvuku. Ve Spotify vypněte <b>Prolínání skladeb</b>, <b>Automix</b> a <b>Normalizaci hlasitosti</b>, kvalitu nastavte na <b>Velmi vysoká</b>. Hlasitost Spotify nastavte na 100 %. Klikněte na <b>Začít nahrávat</b>, pak ve Spotify spusťte album od první skladby. S vybraným zdrojem <b>Jen aplikace Spotify</b> se nenahrají žádné jiné zvuky z jiných aplikací a operačního systému. Se zdrojem <b>Veškeré zvuky z počítače</b> během záznamu nepouštějte jiné zvuky, jinak budou součástí záznamu."), 380)
+        sh = QToolButton(); sh.setText("?"); sh.setObjectName("helpBtn"); sh.setFixedSize(20, 20)
+        sh.setCursor(Qt.WhatsThisCursor); sh.setToolTip(guide)
+        sh.clicked.connect(lambda: QToolTip.showText(QCursor.pos(), guide, sh))
+        srow = QHBoxLayout(); srow.setSpacing(6); srow.addWidget(spot, 1); srow.addWidget(sh, 0, Qt.AlignTop)
+        f.addRow(srow)
+        lines = [tr("<b>Jen vybraná aplikace</b> - nahrává se pouze zvuk z vybrané aplikace (např. Deezer, Apple Music, Tidal nebo webový prohlížeč), ostatní zvuky z počítače se do záznamu nedostanou."),
                  tr("<b>Veškeré zvuky z počítače</b> - nahrává se vše, co v počítači přehrajete. Proto během záznamu nepouštějte jiné zvuky či aplikace."),
                  tr("U voleb <b>Jen vybraná aplikace</b> a <b>Veškeré zvuky z počítače</b> přebírá Re-Master názvy skladeb a rozdělení záznamu na skladby z informací, které přehrávající aplikace posílá do Windows (stejné, jaké vidíte u ovládání hlasitosti).")]
         # možnosti jako samostatné odstavce se svislou mezerou
@@ -172,8 +190,8 @@ class SettingsDialog(QDialog):
         lay.setSizeConstraint(QLayout.SetMinimumSize)
         for l in self.findChildren(QLabel):
             if l.wordWrap():
-                l.setMinimumWidth(580)
-                l.setMinimumHeight(l.heightForWidth(580))
+                l.setMinimumWidth(554 if l.objectName() == "spotNote" else 580)
+                l.setMinimumHeight(l.heightForWidth(l.minimumWidth()))
         self.adjustSize()
 
     def _page(self, w, title):
@@ -226,6 +244,8 @@ class SettingsDialog(QDialog):
         self.s.setValue("upd/days", self.upd.currentData())
         self.s.setValue("ui/hide_banner", "true" if self.hide_banner.isChecked() else "false")
         self.s.setValue("flow/chain", "true" if self.chain.isChecked() else "false")
+        self.s.setValue("ui/tray", "true" if self.tray.isChecked() else "false")
+        self.s.setValue("ui/remember_files", "true" if self.remember.isChecked() else "false")
         for ev, c in self.snd.items():
             self.s.setValue(f"notify/{ev}", c.currentData() if c.currentData() != CUSTOM else "")
         self.accept()
