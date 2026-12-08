@@ -146,7 +146,7 @@ class RecordTab(QWidget):
         form.addRow("", with_help(self.partial, "partial"))
         lay.addLayout(form)
 
-        grp, g = group(tr("Tag"))
+        grp, g = group(tr("Tagy"))
         self.album = QLineEdit(); self.year = QLineEdit(); self.genre = QLineEdit()
         self.start_no = QSpinBox(); self.start_no.setRange(1, 999); self.start_no.setValue(1)
         self.year.setFixedWidth(80); self.start_no.setFixedWidth(80)
@@ -192,8 +192,10 @@ class RecordTab(QWidget):
                             source=self.source.currentData(),
                             on_level=self.bus.level.emit,
                             on_now_playing=self._now_playing,
-                            on_saved=self._saved)
+                            on_saved=self._saved,
+                            on_progress=self._progress)
         self.saved = 0
+        self.frac = None
         try:
             self.rec.start()
         except Exception as e:
@@ -214,9 +216,14 @@ class RecordTab(QWidget):
         self.bus.saved.emit(path)
         self._banner()
 
+    def _progress(self, frac):
+        if frac != getattr(self, "frac", None):
+            self.frac = frac
+            self._banner()
+
     def _banner(self):
         self.bus.status.emit("rec", tr("Nahrávám: {now}   ·   uloženo skladeb: {n}",
-                                       now=getattr(self, 'now_text', ''), n=self.saved), None, "normal")
+                                       now=getattr(self, 'now_text', ''), n=self.saved), getattr(self, "frac", None), "normal")
 
     def stop(self):
         self.bstop.setEnabled(False)

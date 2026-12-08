@@ -105,22 +105,29 @@ class Banner(QWidget):
                    self.text[self.mode])
 
     def _rec(self, p, busy):
-        """Zvuková vlna s bublinami, které letí do šipky stahování."""
+        """Zvuková vlna s bublinami, které letí do šipky stahování.
+        Vlna se zleva doprava vybarvuje podle průběhu skladby."""
         c, W, t = self.c, self.width(), self.t
         top, H = TEXT_H, self.height() - TEXT_H
         mid = top + H / 2
+        frac = self.frac["rec"] if busy else None
         col = c["teal"] if busy else c["dim"]
         ax = W - 46
         wx = int(W * 0.55)
-        p.setPen(QPen(col, 2))
-        path = QPainterPath()
+        split = wx if frac is None else int(wx * max(0.0, min(1.0, frac)))
+        pts = []
         for x in range(wx):
             if busy:
                 y = mid + math.sin(x * 0.18 - t * 4) * 14 * math.sin(x * 0.03 + t) * (x / wx)
             else:
                 y = mid + math.sin(x * 0.18) * 9 * math.sin(x * 0.03 + 1.2) * (x / wx)
-            (path.lineTo if x else path.moveTo)(x + 12, y)
-        p.drawPath(path)
+            pts.append(QPointF(x + 12, y))
+        for a, b, cl in ((0, split, col), (max(split - 1, 0), wx, c["dim"])):
+            if b - a > 1:
+                path = QPainterPath(pts[a])
+                for pt in pts[a + 1:b]:
+                    path.lineTo(pt)
+                p.setPen(QPen(cl, 2)); p.drawPath(path)
         p.setPen(Qt.NoPen); p.setBrush(col)
         if busy:
             if random.random() < 0.7:
@@ -143,10 +150,13 @@ class Banner(QWidget):
         p.drawLine(QPointF(ax - 11, mid + 13), QPointF(ax + 11, mid + 13))
 
     def _eq(self, p, busy):
+        """Ekvalizér; sloupce se zleva doprava vybarvují podle průběhu remasteru."""
         c, W = self.c, self.width()
         top, H = TEXT_H + 2, self.height() - TEXT_H - 2
         n, gap = len(self.eq), 4
         bw = (W - 24 - gap * (n - 1)) / n
+        frac = self.frac["rm"] if busy else None
+        lit = n if frac is None else frac * n
         p.setPen(Qt.NoPen)
         span = H - 8
         for i in range(n):
@@ -160,14 +170,15 @@ class Banner(QWidget):
             else:
                 lvl = 0.12 + base * 0.45
                 pk = lvl + 0.06
+            on = busy and i < lit
             h = lvl * span
             x = 12 + i * (bw + gap)
             bottom = top + H - 4
-            for s in range(int(h / 5)):
-                f = s * 5 / span
-                col = (c["coral"] if f > 0.75 else c["purple"] if f > 0.5 else c["teal"]) if busy else c["dim"]
-                p.fillRect(QRectF(x, bottom - s * 5 - 4, bw, 3.5), col)
-            p.fillRect(QRectF(x, bottom - pk * span - 2, bw, 2), c["coral"] if busy else c["dim"])
+            for s_ in range(int(h / 5)):
+                f = s_ * 5 / span
+                cl = (c["coral"] if f > 0.75 else c["purple"] if f > 0.5 else c["teal"]) if on else c["dim"]
+                p.fillRect(QRectF(x, bottom - s_ * 5 - 4, bw, 3.5), cl)
+            p.fillRect(QRectF(x, bottom - pk * span - 2, bw, 2), c["coral"] if on else c["dim"])
 
     def _cd(self, p, busy):
         """Disk, laser zapisuje od středu k okraji; vpravo ukazatel po stopách. Oranžová jako šipky v hlavičce."""

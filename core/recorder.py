@@ -20,7 +20,7 @@ from . import spotify_title
 class Recorder:
     def __init__(self, out_dir, album="", year="", genre="", bits=16,
                  save_partial=False, min_length=30.0, start_number=1, source="spotify",
-                 log=print, on_level=None, on_now_playing=None, on_saved=None):
+                 log=print, on_level=None, on_now_playing=None, on_saved=None, on_progress=None):
         self.out_dir = out_dir
         self.album, self.year, self.genre = album, year, genre
         self.bits = bits
@@ -33,6 +33,7 @@ class Recorder:
         self.on_level = on_level or (lambda d: None)
         self.on_now_playing = on_now_playing or (lambda s: None)
         self.on_saved = on_saved or (lambda path: None)
+        self.on_progress = on_progress or (lambda frac: None)
         self.q = queue.Queue()
         self.stop_evt = threading.Event()
         self.threads = []
@@ -124,7 +125,13 @@ class Recorder:
         return f"{now[0]} – {now[1]}" if now else tr("(pozastaveno / nehraje hudba)")
 
     def _watch_title(self):
+        from .media_session import track_progress
+        last_prog = 0.0
         while not self.stop_evt.is_set():
+            if time.monotonic() - last_prog > 0.5:  # průběh skladby pro animaci
+                last_prog = time.monotonic()
+                pr = track_progress() if self.current else None
+                self.on_progress(pr[0] / pr[1] if pr else None)
             now = spotify_title.current_track()
             if now is False:
                 now = None
