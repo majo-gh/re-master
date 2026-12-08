@@ -134,7 +134,7 @@ class RecordTab(QWidget):
         if not supported():
             self.source.model().item(0).setEnabled(False)
             self.source.setCurrentIndex(1)
-            self.source.setToolTip(bubble(tr("Záznam jedné aplikace vyžaduje Windows 11 (build 20348 nebo novější).")))
+            self.source.setToolTip(bubble(tr("Záznam vyžaduje Windows 11 (build 20348 nebo novější).")))
         else:
             self.source.setCurrentIndex(0 if self.s.value("rec/source", "spotify") == "spotify" else 1)
         form.addRow(tr("Zdroj zvuku:"), self.source)
@@ -167,12 +167,7 @@ class RecordTab(QWidget):
         btns.addWidget(self.bstart); btns.addWidget(self.bstop)
         lay.addLayout(btns)
         tip = QLabel(tr(
-            "Postup: doporučujeme placený tarif Spotify Premium – je bez reklam a jen v něm lze nastavit "
-            "nejvyšší kvalitu zvuku. Ve Spotify vypněte Prolínání skladeb, Automix a Normalizaci hlasitosti, "
-            "kvalitu nastavte na Velmi vysoká. Hlasitost Spotify i Windows na 100 %. "
-            "Klikněte na Začít nahrávat, pak ve Spotify spusťte album od první skladby. "
-            "Se zdrojem „Jen aplikace Spotify“ se nenahraje nic jiného (video, upozornění). "
-            "Se zdrojem „Veškeré zvuky z počítače“ během záznamu nepouštějte jiné zvuky."))
+            "Postup: Doporučujeme placený tarif Spotify Premium – je bez reklam a jen v něm lze nastavit nejvyšší kvalitu zvuku. Ve Spotify vypněte Prolínání skladeb, Automix a Normalizaci hlasitosti, kvalitu nastavte na Velmi vysoká. Hlasitost Spotify nastavte na 100 %. Klikněte na Začít nahrávat, pak ve Spotify spusťte album od první skladby. S vybraným zdrojem „Jen aplikace Spotify“ se nenahrají žádné jiné zvuky z jiných aplikací a operačního systému. Se zdrojem „Veškeré zvuky z počítače“ během záznamu nepouštějte jiné zvuky, jinak budou součástí záznamu."))
         tip.setWordWrap(True); tip.setStyleSheet("color: #888780;")
         lay.addWidget(tip)
         self.log = QPlainTextEdit(); self.log.setReadOnly(True)
@@ -251,7 +246,7 @@ class RemasterTab(QWidget):
         h.addWidget(self.files, 1)
         side = QVBoxLayout()
         for text, fn in ((tr("Přidat soubory…"), self.add_files), (tr("Přidat složku…"), self.add_folder),
-                         (tr("Odebrat vybrané"), self.remove), (tr("Vyprázdnit"), self.files.clear)):
+                         (tr("Smazat vybrané"), self.remove), (tr("Vyprázdnit"), self.files.clear)):
             b = QPushButton(text); b.clicked.connect(fn); side.addWidget(b)
         side.addStretch(1)
         h.addLayout(side)
@@ -263,7 +258,7 @@ class RemasterTab(QWidget):
         b = QPushButton("…"); b.setFixedWidth(32); b.clicked.connect(self.pick_ref); r.addWidget(b)
         bsel = QPushButton(tr("Použít vybranou ze seznamu")); bsel.clicked.connect(self.ref_from_list); r.addWidget(bsel)
         form.addRow(tr("Referenční skladba:"), r)
-        self.match = QCheckBox(tr("Přizpůsobit zvuk (ekvalizaci, šířku sterea) referenci"))
+        self.match = QCheckBox(tr("Přizpůsobit zvuk referenci (ekvalizace, šířka sterea)"))
         self.match.setChecked(True)
         form.addRow("", self.match)
         self.lufs = QDoubleSpinBox(); self.lufs.setRange(-30, -6); self.lufs.setSingleStep(0.5)
@@ -354,7 +349,7 @@ class RemasterTab(QWidget):
             QMessageBox.warning(self, tr("Remastering"), tr("Přidejte skladby a vyberte výstupní složku."))
             return
         if self.match.isChecked() and not os.path.isfile(ref):
-            QMessageBox.warning(self, tr("Remastering"), tr("Vyberte referenční skladbu (nebo vypněte přizpůsobení zvuku)."))
+            QMessageBox.warning(self, tr("Remastering"), tr("Vyberte referenční skladbu (nebo vypněte úpravu zvuku)."))
             return
         self.s.setValue("rm/out", out); self.s.setValue("rm/lufs", self.lufs.value())
         self.s.setValue("rm/norm", "true" if self.norm.isChecked() else "false")
@@ -444,7 +439,7 @@ class CdTab(QWidget):
         from PySide6.QtWidgets import QToolButton
         self.drive = QComboBox()
         self.refresh = QToolButton(); self.refresh.setText("⟳"); self.refresh.setObjectName("refreshBtn")
-        self.refresh.setToolTip(bubble(tr("Znovu načíst mechaniky (např. po připojení externí vypalovačky)")))
+        self.refresh.setToolTip(bubble(tr("Znovu načíst mechaniky (např. po připojení externí vypalovačky).")))
         self.refresh.setFixedSize(28, 26)
         self.refresh.clicked.connect(self.load_drives)
         self.speed = QComboBox(); self.speed.addItems(["4x", "8x", "16x", "24x", "MAX"]); self.speed.setCurrentText("16x")
@@ -516,15 +511,15 @@ class CdTab(QWidget):
             txt = tr("V mechanice {d} je prázdné {m} – {t} volného místa", d=d, m=st["media"], t=fmt_time(st["seconds"]))
             self.bus.status.emit("cd", txt, None, "done")
         elif state == "none":
-            self.bus.status.emit("cd", tr("Vložte prázdné CD-R do mechaniky {d}", d=d), None, "normal")
+            self.bus.status.emit("cd", tr("Vložte prázdné CD-R do mechaniky {d}.", d=d), None, "normal")
         elif state == "notblank":
-            self.bus.status.emit("cd", tr("Disk v mechanice {d} není prázdný", d=d), None, "error")
+            self.bus.status.emit("cd", tr("Disk v mechanice {d} není prázdný.", d=d), None, "error")
         elif state == "unsupported":
-            self.bus.status.emit("cd", tr("V mechanice {d} je {m} – pro audio CD vložte CD-R", d=d, m=st["media"]), None, "error")
+            self.bus.status.emit("cd", tr("V mechanice {d} je {m} – pro audio CD vložte médium CD-R.", d=d, m=st["media"]), None, "error")
         elif not d:
-            self.bus.status.emit("cd", tr("Vypalovací mechanika nebyla nalezena"), None, "error")
+            self.bus.status.emit("cd", tr("Vypalovací mechanika nebyla nalezena."), None, "error")
         else:
-            self.bus.status.emit("cd", tr("Vložte prázdné CD-R"), None, "normal")
+            self.bus.status.emit("cd", tr("Vložte prázdné médium CD-R."), None, "normal")
         self.update_total()
 
     # --- seznam skladeb
@@ -646,13 +641,13 @@ class CdTab(QWidget):
         st["letter"] = drive
         state = st["state"]
         if state == "none":
-            return tr("Chybí disk"), tr("V mechanice {d} není disk. Vložte prázdné CD-R a spusťte vypalování znovu.", d=drive)
+            return tr("Chybí disk."), tr("V mechanice {d} není disk. Vložte prázdné médium CD-R a spusťte vypalování znovu.", d=drive)
         if state == "notblank":
-            return tr("Disk není prázdný"), tr("Disk v mechanice {d} už obsahuje data. Vložte prázdné CD-R, nebo smazané CD-RW.", d=drive)
+            return tr("Disk není prázdný."), tr("Disk v mechanice {d} už obsahuje data. Vložte prázdné médium CD-R, nebo smazané CD-RW.", d=drive)
         if state == "unsupported":
-            return tr("Nevhodný disk"), tr("V mechanice {d} je {m}. Audio CD lze vypálit jen na CD-R nebo CD-RW.", d=drive, m=st["media"])
+            return tr("Nevhodný disk"), tr("V mechanice {d} je {m}. Audio CD lze vypálit jen na médium CD-R nebo CD-RW.", d=drive, m=st["media"])
         if state == "blank" and st.get("seconds") and need > st["seconds"]:
-            return tr("Nedostatek místa"), tr("Skladby trvají {t}, ale na vložený disk se vejde jen {cap}. Odeberte některé skladby, nebo použijte 80minutové CD-R.",
+            return tr("Nedostatek místa na disku."), tr("Skladby trvají {t}, ale na vložený disk se vejde jen {cap}. Odeberte některé skladby, nebo použijte 80minutové médium.",
                                               t=fmt_time(need), cap=fmt_time(st["seconds"]))
         return None
 
@@ -664,14 +659,14 @@ class CdTab(QWidget):
             return
         need = total_seconds(tracks)
         if need > CD_MAX_SECONDS:
-            QMessageBox.warning(self, tr("Nedostatek místa"), tr("Skladby se nevejdou na CD (max. 79:57)."))
+            QMessageBox.warning(self, tr("Nedostatek místa na disku."), tr("Skladby se nevejdou na CD (max. 79:57)."))
             return
         drive = self.drive.currentData() or ""
         burner = self.burner.currentData()
         ok_burner = find_cdrdao() if burner == "cdrdao" else find_imgburn()
         if do_burn:
             if not drive:
-                QMessageBox.warning(self, tr("Mechanika nenalezena"), tr("Nebyla nalezena žádná vypalovací mechanika. Připojte ji a klikněte na tlačítko ⟳ vedle výběru mechaniky."))
+                QMessageBox.warning(self, tr("Mechanika nebyla nalezena."), tr("Nebyla nalezena žádná vypalovací mechanika. Připojte ji a klikněte na tlačítko ⟳ vedle výběru mechaniky."))
                 return
             if not ok_burner:
                 QMessageBox.warning(self, tr("Vypalování"), tr("Vybraná vypalovací aplikace není k dispozici."))
@@ -713,11 +708,11 @@ class CdTab(QWidget):
                     self.result = ("done", tr("Zkušební zápis proběhl bez chyb") if simulate
                                    else tr("Vypáleno bez chyb – vložte další prázdné CD-R"))
                 else:
-                    say(tr("Vypalování probíhá v okně ImgBurn."))
+                    say(tr("Vypalování probíhá v okně aplikace ImgBurn."))
                     bus.status.emit("cd", tr("Vypaluji CD v programu ImgBurn…"), None, "normal")
                     rc = burn(cue, drive, speed=speed, verify=False, log=say)
                     self.result = ("done", tr("Vypáleno bez chyb – vložte další prázdné CD-R")) if rc == 0 else \
-                        ("error", tr("Vypalování se nezdařilo"))
+                        ("error", tr("Vypalování se nezdařilo."))
             except BurnError as e:
                 self.result = ("error", e.title)
                 bus.alert.emit(e.title, e.message)
@@ -836,7 +831,7 @@ def about_dialog(parent, theme):
     info.setOpenExternalLinks(True)
     info.setTextFormat(Qt.RichText)
     lay.addWidget(info)
-    desc = QLabel(tr("Záznam ze streamovací služby Spotify, remastering podle referenční skladby a vypalování audio CD s CD-TEXTem."))
+    desc = QLabel(tr("Re-Master umožňuje záznam ze streamovací služby Spotify, remastering záznamu podle referenční skladby a vypálení audio CD s CD-TEXTem."))
     desc.setWordWrap(True)
     lay.addWidget(desc)
     lay.addSpacing(6)
@@ -859,14 +854,21 @@ def about_dialog(parent, theme):
     t.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
     t.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
     lay.addWidget(t)
-    for text in (tr("Celá aplikace se šíří pod licencí GNU GPL v3, protože používá Matchering (GPL-3.0), mutagen a cdrdao (GPL-2.0+). Zdrojové kódy jsou ve složce source v instalaci."),
-                 tr("Záznam ze služby Spotify je určen jen pro soukromou potřebu. Podmínky služby Spotify nahrávání nepovolují.")):
+    for text in (tr("Aplikace je šířena pod licencí GNU GPL v3, jelikož používá Matchering (GPL-3.0), mutagen a cdrdao (GPL-2.0+). Zdrojové kódy najdete ve složce source v místě instalace aplikace."),
+                 tr("Záznam ze streamovací služby Spotify je určen jen pro soukromou potřebu. Podmínky služby Spotify nahrávání nepovolují. Vytvořený záznam nebo médium prosím nešiřte dále.")):
         l = QLabel(text); l.setWordWrap(True); l.setStyleSheet("color: #888780;")
         lay.addWidget(l)
     bb = QDialogButtonBox()
     bb.addButton(tr("Zavřít"), QDialogButtonBox.AcceptRole)
     bb.accepted.connect(d.accept)
     lay.addWidget(bb)
+    from PySide6.QtWidgets import QLayout
+    lay.setSizeConstraint(QLayout.SetMinimumSize)
+    for l in d.findChildren(QLabel):
+        if l.wordWrap():
+            l.setMinimumWidth(720)
+            l.setMinimumHeight(l.heightForWidth(720))
+    d.adjustSize()
     d.exec()
 
 

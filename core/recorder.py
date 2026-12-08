@@ -83,7 +83,7 @@ class Recorder:
         self.splitter = TrackSplitter(self._on_track)
         now = spotify_title.current_track()
         if now is False:
-            self.log(tr("Upozornění: Spotify neběží. Spusťte ho, jinak nebude známý název skladby."))
+            self.log(tr("Upozornění: Aplikace Spotify neběží. Spusťte ji prosím, jinak nebude známý název skladby."))
             now = None
         self.current = now
         self.splitter.set_initial_title(self._key(now))

@@ -29,7 +29,7 @@ class Banner(QWidget):
         self.setFixedHeight(84)
         self.mode = "rec"
         self.busy = {m: False for m in self.MODES}
-        self.text = {"rec": tr("Připraveno k záznamu"), "rm": tr("Připraveno k remasteru"), "cd": tr("Vložte prázdné CD-R")}
+        self.text = {"rec": tr("Připraveno k záznamu"), "rm": tr("Připraveno k remasteru"), "cd": tr("Vložte prázdné médium CD-R.")}
         self.state = {m: "normal" for m in self.MODES}   # normal / done / error
         self.frac = {m: None for m in self.MODES}
         self.set_theme(theme)
