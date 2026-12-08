@@ -4,7 +4,7 @@ import sys
 import threading
 import traceback
 
-from PySide6.QtCore import QObject, Qt, Signal, QSettings
+from PySide6.QtCore import QObject, Qt, Signal, QSettings, QSize
 from PySide6.QtGui import QColor, QPalette
 from PySide6.QtWidgets import (
     QApplication, QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog, QFormLayout,
@@ -947,6 +947,9 @@ class Main(QMainWindow):
         tabs.addTab(self.rm, tr("Remastering"))
         tabs.addTab(self.cd, tr("Vypalování"))
         tabs.currentChanged.connect(self.tab_changed)
+        tabs.setIconSize(QSize(18, 18))
+        self._tab_busy = {"rec": False, "rm": False, "cd": False}
+        self.update_tab_icons()
         central = QWidget()
         lay = QVBoxLayout(central)
         lay.setContentsMargins(0, 0, 0, 0)
@@ -978,17 +981,19 @@ class Main(QMainWindow):
         if i == 2:
             self.cd.request_media()
 
+    TAB_ICON_COLOR = {"dark": "#D3D1C7", "gray": "#2C2C2A", "light": "#444441"}
+
+    def update_tab_icons(self):
+        """Ikony záložek podle motivu; při probíhající práci s oranžovou tečkou."""
+        from banner import tab_icon
+        color = self.TAB_ICON_COLOR.get(self.theme, "#D3D1C7")
+        for i, kind in enumerate(("rec", "rm", "cd")):
+            self.tabs.setTabIcon(i, tab_icon(kind, color, self._tab_busy[kind]))
+
     def tab_busy(self, tab, busy):
-        """Probíhající proces: barevná tečka u názvu záložky."""
-        from PySide6.QtGui import QIcon, QPixmap, QPainter
-        i = {"rec": 0, "rm": 1, "cd": 2}[tab]
-        if busy:
-            pm = QPixmap(12, 12); pm.fill(Qt.transparent)
-            p = QPainter(pm); p.setRenderHint(QPainter.Antialiasing)
-            p.setPen(Qt.NoPen); p.setBrush(QColor("#D85A30")); p.drawEllipse(1, 1, 10, 10); p.end()
-            self.tabs.setTabIcon(i, QIcon(pm))
-        else:
-            self.tabs.setTabIcon(i, QIcon())
+        """Probíhající proces: oranžová tečka u ikony záložky."""
+        self._tab_busy[tab] = bool(busy)
+        self.update_tab_icons()
 
     version = VERSION
 
@@ -1108,6 +1113,7 @@ class Main(QMainWindow):
         apply_theme(QApplication.instance(), theme)
         self.banner.set_theme(theme)
         self.header.set_theme(theme)
+        self.update_tab_icons()
 
     def set_language(self, lang):
         if lang == self.lang:

@@ -372,3 +372,37 @@ class Header(QWidget):
     def set_theme(self, theme):
         self.logo.set_theme(theme)
         self.steps.set_theme(theme)
+
+
+def tab_icon(kind, color, busy=False, size=18):
+    """Ikony záložek kreslené v aplikaci: záznam (vlna + šipka), remastering (ekvalizér), vypalování (disk).
+    Při probíhající práci je vpravo nahoře oranžová tečka."""
+    from PySide6.QtGui import QIcon, QPixmap
+    s = 2  # kreslíme dvojnásobně pro ostré hrany
+    pm = QPixmap(size * s, size * s); pm.fill(Qt.transparent)
+    p = QPainter(pm); p.setRenderHint(QPainter.Antialiasing); p.scale(s, s)
+    col = QColor(color)
+    pen = QPen(col, 1.6); pen.setCapStyle(Qt.RoundCap); pen.setJoinStyle(Qt.RoundJoin)
+    p.setPen(pen); p.setBrush(Qt.NoBrush)
+    if kind == "rec":
+        path = QPainterPath(QPointF(1.5, 7))
+        for x in range(2, 11):
+            path.lineTo(1.5 + x - 2, 7 + math.sin(x * 1.25) * 3.2 * (x / 10))
+        p.drawPath(path)
+        p.drawLine(QPointF(13.5, 3), QPointF(13.5, 11))
+        p.drawLine(QPointF(10.5, 8.5), QPointF(13.5, 11.5))
+        p.drawLine(QPointF(13.5, 11.5), QPointF(16.5, 8.5))
+        p.drawLine(QPointF(10, 15), QPointF(17, 15))
+    elif kind == "rm":
+        p.setPen(Qt.NoPen); p.setBrush(col)
+        for i, h in enumerate((6, 11, 14, 9, 5)):
+            p.drawRoundedRect(QRectF(1.5 + i * 3.2, 16 - h, 2.3, h), 1, 1)
+    else:
+        p.drawEllipse(QPointF(9, 9), 7.2, 7.2)
+        p.drawEllipse(QPointF(9, 9), 2.2, 2.2)
+        p.drawArc(QRectF(4, 4, 10, 10), 30 * 16, 60 * 16)
+    if busy:
+        p.setPen(QPen(QColor("#FFFFFF"), 1)); p.setBrush(QColor("#D85A30"))
+        p.drawEllipse(QPointF(15, 3.2), 3, 3)
+    p.end()
+    return QIcon(pm)
