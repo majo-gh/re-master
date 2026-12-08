@@ -981,6 +981,16 @@ class Main(QMainWindow):
             bus.update.emit(r)
         threading.Thread(target=job, daemon=True).start()
 
+    @staticmethod
+    def app_pixmap(size=64):
+        """Ikona programu (logo Re-Master) pro dialogy."""
+        from PySide6.QtGui import QIcon
+        for base in (getattr(sys, "_MEIPASS", ""), os.path.dirname(os.path.abspath(__file__))):
+            for ico in (os.path.join(base, "remaster.ico"), os.path.join(base, "packaging", "remaster.ico")):
+                if base and os.path.exists(ico):
+                    return QIcon(ico).pixmap(size, size)
+        return QApplication.instance().windowIcon().pixmap(size, size)
+
     def on_update(self, r):
         from PySide6.QtGui import QDesktopServices
         from PySide6.QtCore import QUrl
@@ -990,6 +1000,7 @@ class Main(QMainWindow):
             return
         if r.get("newer"):
             box = QMessageBox(self)
+            box.setIconPixmap(self.app_pixmap())
             box.setWindowTitle(tr("Aktualizace"))
             box.setText(tr("Je k dispozici nová verze Re-Master {v}. Nainstalovaná verze je {cur}.", v=r["latest"], cur=VERSION))
             dl = box.addButton(tr("Stáhnout"), QMessageBox.AcceptRole)
@@ -998,7 +1009,12 @@ class Main(QMainWindow):
             if box.clickedButton() is dl:
                 QDesktopServices.openUrl(QUrl(r["url"]))
         elif r.get("manual"):
-            QMessageBox.information(self, tr("Aktualizace"), tr("Máte nejnovější verzi Re-Master {v}.", v=VERSION))
+            box = QMessageBox(self)
+            box.setIconPixmap(self.app_pixmap())
+            box.setWindowTitle(tr("Aktualizace"))
+            box.setText(tr("Máte nejnovější verzi Re-Master {v}.", v=VERSION))
+            box.addButton("OK", QMessageBox.AcceptRole)
+            box.exec()
 
     def show_settings(self):
         from settings_dialog import SettingsDialog
