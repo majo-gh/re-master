@@ -7,6 +7,7 @@ AppName=Re-Master
 AppVersion={#AppVersion}
 AppVerName=Re-Master {#AppVersion}
 AppPublisher=Martin Jonáš
+AppCopyright=Copyright © 2026 Martin Jonáš
 AppPublisherURL=https://remaster.majo.cz
 AppSupportURL=https://remaster.majo.cz
 DefaultDirName={autopf}\Re-Master

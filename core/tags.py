@@ -99,10 +99,35 @@ def safe_name(s):
     return s or "Skladba"
 
 
-def rename(path, number, title):
-    """Přejmenuje soubor na „01. Název.ext“ ve stejné složce. Vrací novou cestu."""
+# značky ve vzoru názvu souboru (česky i anglicky) -> klíč tagu
+TOKENS = {"číslo": "tracknumber", "number": "tracknumber", "název": "title", "title": "title",
+          "interpret": "artist", "artist": "artist", "album": "album",
+          "interpret alba": "albumartist", "album artist": "albumartist",
+          "rok": "date", "year": "date", "žánr": "genre", "genre": "genre"}
+DEFAULT_PATTERN = "<číslo>. <název>"
+
+
+def render_name(pattern, d):
+    """Název souboru (bez přípony) podle vzoru, např. „<číslo>. <název> - <interpret>“."""
+    def val(m):
+        key = TOKENS.get(m.group(1).strip().lower())
+        if key is None:
+            return m.group(0)
+        v = d.get(key)
+        if key == "tracknumber":
+            return f"{int(v):02d}" if v else ""
+        return re.sub(r'[<>:"/\\|?*\x00-\x1f]', " ", str(v)).strip() if v else ""
+    name = re.sub(r"<([^<>]+)>", val, pattern or DEFAULT_PATTERN)
+    name = re.sub(r"\(\s*\)|\[\s*\]", "", name)               # prázdné závorky u chybějících tagů
+    name = re.sub(r"\s{2,}", " ", name)
+    name = re.sub(r"^[\s\-–.,_]+|[\s\-–,_]+$", "", name)   # oddělovače u prázdných tagů na krajích
+    return safe_name(name)
+
+
+def rename(path, d, pattern=DEFAULT_PATTERN):
+    """Přejmenuje soubor ve stejné složce podle vzoru. Vrací novou cestu."""
     ext = os.path.splitext(path)[1]
-    new = os.path.join(os.path.dirname(path), f"{number:02d}. {safe_name(title)}{ext}")
+    new = os.path.join(os.path.dirname(path), render_name(pattern, d) + ext)
     if os.path.normcase(os.path.abspath(new)) == os.path.normcase(os.path.abspath(path)):
         return path
     base, i = new, 2

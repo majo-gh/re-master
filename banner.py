@@ -386,6 +386,11 @@ class Header(QWidget):
         for text, fn in ((tr("Nastavení…"), on_settings), (tr("Zkontrolovat novou verzi"), on_check)):
             a = QAction(text, menu); a.triggered.connect(fn); menu.addAction(a)
         menu.addSeparator()
+        def open_help():
+            from PySide6.QtGui import QDesktopServices
+            from PySide6.QtCore import QUrl
+            QDesktopServices.openUrl(QUrl("https://remaster.majo.cz/help"))
+        a = QAction(tr("Nápověda"), menu); a.triggered.connect(open_help); menu.addAction(a)
         a = QAction(tr("O aplikaci"), menu); a.triggered.connect(on_about); menu.addAction(a)
         self.btn.setMenu(menu)
         lay.addWidget(self.btn)

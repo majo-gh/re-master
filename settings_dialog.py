@@ -2,7 +2,7 @@
 import os
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import (QComboBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QGroupBox,
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QGroupBox,
                                QHBoxLayout, QLabel, QPushButton, QRadioButton, QVBoxLayout, QWidget)
 
 from core.i18n import tr
@@ -18,9 +18,14 @@ class SettingsDialog(QDialog):
         self.setWindowTitle(tr("Nastavení"))
         self.setMinimumWidth(640)
         lay = QVBoxLayout(self)
+        from PySide6.QtWidgets import QTabWidget
+        self.tabs = QTabWidget()
+        lay.addWidget(self.tabs)
 
         # --- vzhled a jazyk
-        g = QGroupBox(tr("Vzhled a jazyk")); f = QFormLayout(g)
+        import sys
+        ui = sys.modules[type(main).__module__]   # pomocné funkce hlavního okna (nápověda s otazníkem)
+        g = QWidget(); f = QFormLayout(g); title = tr("Vzhled a chování")
         self.dark = QRadioButton(tr("Tmavý")); self.gray = QRadioButton(tr("Šedý")); self.light = QRadioButton(tr("Světlý"))
         {"dark": self.dark, "gray": self.gray}.get(main.theme, self.light).setChecked(True)
         row = QHBoxLayout(); row.addWidget(self.dark); row.addWidget(self.gray); row.addWidget(self.light); row.addStretch(1)
@@ -28,35 +33,60 @@ class SettingsDialog(QDialog):
         self.lang = QComboBox(); self.lang.addItem("Čeština", "cs"); self.lang.addItem("English", "en")
         self.lang.setCurrentIndex(0 if main.lang == "cs" else 1); self.lang.setFixedWidth(160)
         f.addRow(tr("Jazyk:"), self.lang)
-        lay.addWidget(g)
+        self.hide_banner = QCheckBox(tr("Skrýt záhlaví s animací"))
+        self.hide_banner.setChecked(self.s.value("ui/hide_banner", "false") == "true")
+        f.addRow("", self.hide_banner)
+        self.chain = QCheckBox(tr("Přidávat zpracované soubory do dalších záložek"))
+        self.chain.setChecked(self.s.value("flow/chain", "true") == "true")
+        f.addRow("", ui.with_help(self.chain, "chain"))
+        self._page(g, title)
 
         # --- záznam
-        g = QGroupBox(tr("Záznam")); f = QFormLayout(g)
+        g = QWidget(); f = QFormLayout(g); title = tr("Záznam")
         from core.process_loopback import supported
         self.source = QComboBox()
         self.source.addItem(tr("Jen aplikace Spotify"), "spotify")
+        self.source.addItem(tr("Jen vybraná aplikace"), "app")
         self.source.addItem(tr("Veškeré zvuky z počítače"), "system")
+        src = self.s.value("rec/source", "spotify")
         if not supported():
             self.source.model().item(0).setEnabled(False)
-            self.source.setCurrentIndex(1)
+            self.source.model().item(1).setEnabled(False)
+            self.source.setCurrentIndex(2)
         else:
-            self.source.setCurrentIndex(0 if self.s.value("rec/source", "spotify") == "spotify" else 1)
+            self.source.setCurrentIndex(max(0, self.source.findData(src)))
         f.addRow(tr("Zdroj zvuku:"), self.source)
-        lines = [tr("<b>Jen aplikace Spotify</b> - nahrává se pouze zvuk z aplikace Spotify, ostatní zvuky z počítače a ostatních aplikací se do záznamu nedostanou."),
-                 tr("<b>Veškeré zvuky z počítače</b> - nahrává se vše, co v počítači přehrajete. Proto během záznamu nepouštějte jiné zvuky či aplikace.")]
-        # obě možnosti jako samostatné odstavce se svislou mezerou
+        # výběr aplikace (jen pro zdroj „Jen vybraná aplikace“)
+        self.app = QComboBox(); self.app.setMinimumWidth(320)
+        refresh = QPushButton("⟳"); refresh.setFixedWidth(32); refresh.setToolTip(tr("Obnovit seznam aplikací"))
+        refresh.clicked.connect(self.load_apps)
+        arow = QHBoxLayout(); arow.addWidget(self.app, 1); arow.addWidget(refresh)
+        self.app_lbl = QLabel(tr("Aplikace:"))
+        f.addRow(self.app_lbl, arow)
+        self.app_hint = QLabel(tr("Spusťte přehrávání v aplikaci, ze které chcete nahrávat, a seznam obnovte."))
+        self.app_hint.setWordWrap(True); self.app_hint.setStyleSheet("color: #888780;")
+        f.addRow("", self.app_hint)
+        self.app_widgets = (self.app_lbl, self.app, refresh, self.app_hint)
+        self.source.currentIndexChanged.connect(self._source_changed)
+        self.load_apps()
+        self._source_changed()
+        lines = [tr("<b>Jen aplikace Spotify</b> - nahrává se pouze zvuk z aplikace Spotify, ostatní zvuky z počítače a ostatních aplikací se do záznamu nedostanou. Názvy skladeb se čtou přímo z aplikace Spotify."),
+                 tr("<b>Jen vybraná aplikace</b> - nahrává se pouze zvuk z vybrané aplikace (např. Deezer, Apple Music, Tidal nebo webový prohlížeč), ostatní zvuky z počítače se do záznamu nedostanou."),
+                 tr("<b>Veškeré zvuky z počítače</b> - nahrává se vše, co v počítači přehrajete. Proto během záznamu nepouštějte jiné zvuky či aplikace."),
+                 tr("U voleb <b>Jen vybraná aplikace</b> a <b>Veškeré zvuky z počítače</b> přebírá Re-Master názvy skladeb a rozdělení záznamu na skladby z informací, které přehrávající aplikace posílá do Windows (stejné, jaké vidíte u ovládání hlasitosti).")]
+        # možnosti jako samostatné odstavce se svislou mezerou
         html = "".join(f"<p style='margin:0 0 10px 0;'>{l}</p>" for l in lines)
         if not supported():
-            html += "<p style='margin:0;'>" + tr("Volba <b>Jen aplikace Spotify</b> je dostupná pouze pro operační systém Windows 11.") + "</p>"
+            html += "<p style='margin:0;'>" + tr("Volby <b>Jen aplikace Spotify</b> a <b>Jen vybraná aplikace</b> jsou dostupné pouze pro operační systém Windows 11.") + "</p>"
         note = QLabel(html)
         note.setTextFormat(Qt.RichText)
         note.setWordWrap(True); note.setStyleSheet("color: #888780;")
         f.addRow(note)
-        lay.addWidget(g)
+        self._page(g, title)
 
         # --- vypalování
         from core.cdburn import find_cdrdao, find_imgburn
-        g = QGroupBox(tr("Vypalování")); f = QFormLayout(g)
+        g = QWidget(); f = QFormLayout(g); title = tr("Vypalování")
         self.burner = QComboBox()
         self.burner.addItem(tr("Vestavěná aplikace (CDRDAO)"), "cdrdao")
         self.burner.addItem(tr("Externí aplikace ImgBurn") + ("" if find_imgburn() else tr(" (není nainstalována)")), "imgburn")
@@ -81,10 +111,10 @@ class SettingsDialog(QDialog):
         desc.setTextFormat(Qt.RichText); desc.setOpenExternalLinks(True)
         desc.setWordWrap(True); desc.setStyleSheet("color: #888780;")
         f.addRow(desc)
-        lay.addWidget(g)
+        self._page(g, title)
 
         # --- zvuková oznámení
-        g = QGroupBox(tr("Zvuková oznámení")); f = QFormLayout(g)
+        g = QWidget(); f = QFormLayout(g); title = tr("Zvuková oznámení")
         self.snd = {}
         labels = {"rec": tr("Záznam dokončen:"), "rm": tr("Remastering dokončen:"),
                   "cd": tr("Vypalování dokončeno:"), "error": tr("Chyba:")}
@@ -108,10 +138,10 @@ class SettingsDialog(QDialog):
         hint = QLabel(tr("Vlastní zvuk musí být soubor ve formátu WAV."))
         hint.setStyleSheet("color: #888780;")
         f.addRow(hint)
-        lay.addWidget(g)
+        self._page(g, title)
 
         # --- aktualizace
-        g = QGroupBox(tr("Aktualizace")); f = QFormLayout(g)
+        g = QWidget(); f = QFormLayout(g); title = tr("Aktualizace")
         self.upd = QComboBox()
         for label, days in ((tr("Každý týden"), 7), (tr("Každý měsíc"), 30), (tr("Nikdy"), 0)):
             self.upd.addItem(label, days)
@@ -128,7 +158,7 @@ class SettingsDialog(QDialog):
                        if last else tr("Zatím nezkontrolováno")))
         info.setStyleSheet("color: #888780;")
         f.addRow(info)
-        lay.addWidget(g)
+        self._page(g, title)
 
         # --- tlačítka
         bb = QDialogButtonBox()
@@ -146,6 +176,13 @@ class SettingsDialog(QDialog):
                 l.setMinimumHeight(l.heightForWidth(580))
         self.adjustSize()
 
+    def _page(self, w, title):
+        """Jedna záložka nastavení: obsah nahoře, zbytek volný."""
+        page = QWidget(); v = QVBoxLayout(page); v.setContentsMargins(14, 14, 14, 14)
+        w.layout().setContentsMargins(0, 0, 0, 0)
+        v.addWidget(w); v.addStretch(1)
+        self.tabs.addTab(page, title)
+
     def _custom(self, combo):
         if combo.currentData() != CUSTOM:
             return
@@ -160,10 +197,35 @@ class SettingsDialog(QDialog):
         else:
             combo.setCurrentIndex(combo.findData(sounds.DEFAULTS.get(next(k for k, v in self.snd.items() if v is combo), "")))
 
+    def load_apps(self):
+        """Seznam aplikací, které právě přehrávají zvuk; naposledy zvolená zůstane i když teď nehraje."""
+        from core.audio_apps import list_apps
+        saved = self.s.value("rec/app", "Spotify.exe")
+        cur = self.app.currentData() or saved
+        self.app.clear()
+        apps = list_apps()
+        for a in apps:
+            label = a["name"] + (f"   —   {a['title']}" if a.get("title") else "")
+            self.app.addItem(label, a["exe"])
+        if cur and all(a["exe"].lower() != cur.lower() for a in apps):
+            from core.audio_apps import pretty
+            self.app.addItem(tr("{name} (právě nehraje)", name=pretty(cur)), cur)
+        i = self.app.findData(cur)
+        self.app.setCurrentIndex(max(0, i))
+
+    def _source_changed(self, *_):
+        on = self.source.currentData() == "app"
+        for w in self.app_widgets:
+            w.setVisible(on)
+
     def save(self):
         self.s.setValue("rec/source", self.source.currentData())
+        if self.app.currentData():
+            self.s.setValue("rec/app", self.app.currentData())
         self.s.setValue("cd/burner", self.burner.currentData())
         self.s.setValue("upd/days", self.upd.currentData())
+        self.s.setValue("ui/hide_banner", "true" if self.hide_banner.isChecked() else "false")
+        self.s.setValue("flow/chain", "true" if self.chain.isChecked() else "false")
         for ev, c in self.snd.items():
             self.s.setValue(f"notify/{ev}", c.currentData() if c.currentData() != CUSTOM else "")
         self.accept()

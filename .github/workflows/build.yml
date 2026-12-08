@@ -33,10 +33,17 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt pyinstaller
 
+      - name: Český překlad tlačítek Qt
+        shell: pwsh
+        run: |
+          $qm = python -c "from PySide6.QtCore import QLibraryInfo as L; import os; print(os.path.join(L.path(L.TranslationsPath), 'qtbase_cs.qm'))"
+          if (!(Test-Path $qm)) { throw "Chybí $qm" }
+          "QM=$qm" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
       - name: Sestavit ReMaster.exe
         run: >
           pyinstaller --noconfirm --windowed --name ReMaster
-          --icon packaging\remaster.ico --add-data "packaging\remaster.ico;."
+          --icon packaging\remaster.ico --add-data "packaging\remaster.ico;." --add-data "${{ env.QM }};translations"
           --collect-all matchering --collect-all pyaudiowpatch --collect-all soxr
           --collect-data pyloudnorm --collect-submodules comtypes --collect-submodules winrt app.py
 

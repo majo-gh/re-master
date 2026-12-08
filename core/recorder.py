@@ -1,7 +1,7 @@
 """Záznam zvuku přehrávaného ve Windows (WASAPI loopback) s dělením na skladby.
 
-Funguje stejně jako Audials: zachytává to, co Spotify právě přehrává,
-v reálném čase. Nic nestahuje a neobchází ochranu obsahu.
+Funguje stejně jako Audials: zachytává to, co Spotify nebo jiná aplikace právě
+přehrává, v reálném čase. Nic nestahuje a neobchází ochranu obsahu.
 """
 import os
 import queue
@@ -12,14 +12,14 @@ import numpy as np
 
 from .i18n import tr
 
-from .audio_utils import SR, write_flac, trim_silence, safe_filename, peak_db
+from .audio_utils import SR, write_audio, trim_silence, safe_filename, peak_db
 from .splitter import TrackSplitter
 from . import spotify_title
 
 
 class Recorder:
     def __init__(self, out_dir, album="", year="", genre="", bits=16,
-                 save_partial=False, min_length=30.0, start_number=1, source="spotify",
+                 save_partial=False, min_length=30.0, start_number=1, source="spotify", app="", fmt=None,
                  log=print, on_level=None, on_now_playing=None, on_saved=None, on_progress=None):
         self.out_dir = out_dir
         self.album, self.year, self.genre = album, year, genre
@@ -28,6 +28,8 @@ class Recorder:
         self.min_length = min_length
         self.number = start_number
         self.source = source
+        self.app = app
+        self.fmt = fmt or ("flac24" if bits == 24 else "flac16")
         self.capture = None
         self.log = log
         self.on_level = on_level or (lambda d: None)
@@ -42,6 +44,20 @@ class Recorder:
 
     # ------------------------------------------------------------ zvuk
     def _open_stream(self):
+        if self.source == "app":
+            from .process_loopback import ProcessLoopbackCapture, supported
+            from .audio_apps import app_root_pid, pretty
+            if not supported():
+                raise RuntimeError(tr("Záznam jen z vybrané aplikace vyžaduje Windows 11. Zvolte zdroj „Veškeré zvuky z počítače“."))
+            pid = app_root_pid(self.app)
+            name = pretty(self.app)
+            if not pid:
+                raise RuntimeError(tr("Aplikace {name} neběží. Nejdřív ji spusťte.", name=name))
+            self.dev_rate, self.dev_ch = 44100, 2
+            self.capture = ProcessLoopbackCapture(pid, self.q.put, log=self.log)
+            self.capture.start()
+            self.log(tr("Nahrávám jen zvuk aplikace {name} (proces {pid}). Ostatní zvuky se nenahrají.", name=name, pid=pid))
+            return
         if self.source == "spotify":
             from .process_loopback import ProcessLoopbackCapture, spotify_root_pid, supported
             if not supported():
@@ -81,9 +97,12 @@ class Recorder:
     def start(self):
         os.makedirs(self.out_dir, exist_ok=True)
         self.splitter = TrackSplitter(self._on_track)
-        now = spotify_title.current_track()
+        now = self._now()
         if now is False:
-            self.log(tr("Upozornění: Aplikace Spotify neběží. Spusťte ji prosím, jinak nebude známý název skladby."))
+            if self.source == "spotify":
+                self.log(tr("Upozornění: Aplikace Spotify neběží. Spusťte ji prosím, jinak nebude známý název skladby."))
+            else:
+                self.log(tr("Upozornění: Přehrávající aplikace zatím neposílá do Windows název skladby. Spusťte přehrávání, jinak nebude známý název skladby."))
             now = None
         self.current = now
         self.splitter.set_initial_title(self._key(now))
@@ -113,6 +132,16 @@ class Recorder:
         self.log(tr("Záznam ukončen."))
 
     # ------------------------------------------------------------ vlákna
+    def _now(self):
+        """(interpret, název) | None (pozastaveno) | False (není známo) podle zdroje záznamu."""
+        if self.source == "spotify":
+            return spotify_title.current_track()
+        from .media_session import now_playing
+        return now_playing(self.app if self.source == "app" else None)
+
+    def _hint(self):
+        return "spotify" if self.source == "spotify" else (self.app if self.source == "app" else None)
+
     def _key(self, now):
         if not now:
             return None
@@ -130,16 +159,16 @@ class Recorder:
         while not self.stop_evt.is_set():
             if time.monotonic() - last_prog > 0.5:  # průběh skladby pro animaci
                 last_prog = time.monotonic()
-                pr = track_progress() if self.current else None
+                pr = track_progress(self._hint()) if self.current else None
                 self.on_progress(pr[0] / pr[1] if pr else None)
-            now = spotify_title.current_track()
+            now = self._now()
             if now is False:
                 now = None
             if now != self.current:
                 self.current = now
                 self.q.put(("title", self._key(now)))
                 self.on_now_playing(self._label(now))
-            time.sleep(0.1)
+            time.sleep(0.1 if self.source == "spotify" else 0.25)
 
     def _consume(self):
         import soxr
@@ -200,17 +229,11 @@ class Recorder:
             self.log(tr("Vynechávám krátký úsek ({dur} s): {title}", dur=f"{dur:.1f}", title=title))
             return
         name = safe_filename(f"{self.number:02d}. {title} - {artist}")
-        path = os.path.join(self.out_dir, name + ".flac")
-        write_flac(path, y, self.bits)
-        from mutagen.flac import FLAC
-        f = FLAC(path)
-        f["TITLE"], f["ARTIST"] = title, artist
-        f["ALBUMARTIST"] = artist
-        f["TRACKNUMBER"] = str(self.number)
-        if self.album: f["ALBUM"] = self.album
-        if self.year: f["DATE"] = self.year
-        if self.genre: f["GENRE"] = self.genre
-        f.save()
+        path = os.path.join(self.out_dir, name + (".mp3" if self.fmt == "mp3" else ".flac"))
+        write_audio(path, y, self.fmt)
+        from . import tags
+        tags.write(path, dict(title=title, artist=artist, albumartist=artist, tracknumber=self.number,
+                              album=self.album, date=self.year, genre=self.genre))
         self.number += 1
         self.log(tr("Uloženo: {name} ({dur})", name=os.path.basename(path), dur=f"{dur // 60:.0f}:{dur % 60:02.0f}"))
         self.on_saved(path)

@@ -37,9 +37,16 @@ def copy_tags(src, dst):
     d.save()
 
 
+def copy_tags_any(src, dst):
+    """Tagy a obal do libovolného podporovaného formátu (MP3, FLAC…)."""
+    from . import tags
+    d = tags.read(src)
+    tags.write(dst, d, cover=d.get("cover"))
+
+
 def remaster_file(src, dst, reference=None, target_lufs=-14.0, ceiling_db=-0.5,
-                  trim=True, bits=16, log=print):
-    """Zpracuje jednu skladbu. Vrací slovník s výsledky."""
+                  trim=True, bits=16, log=print, mp3_dst=None):
+    """Zpracuje jednu skladbu. dst je .flac nebo .mp3; mp3_dst = navíc kopie v MP3. Vrací slovník s výsledky."""
     import pyloudnorm as pyln
     x = load_audio(src)
     lead = tail = 0.0
@@ -66,7 +73,7 @@ def remaster_file(src, dst, reference=None, target_lufs=-14.0, ceiling_db=-0.5,
 
     meter = pyln.Meter(SR)
     loud = meter.integrated_loudness(y.astype(np.float64))
-    if target_lufs is not None:  # None = hlasitost neměnit
+    if target_lufs is not None and np.isfinite(loud):  # None = hlasitost neměnit; ticho nezesilovat
         y = (y * 10 ** ((target_lufs - loud) / 20)).astype(np.float32)
         loud = target_lufs
     pk = peak_db(y)
@@ -76,8 +83,16 @@ def remaster_file(src, dst, reference=None, target_lufs=-14.0, ceiling_db=-0.5,
         limited = pk - ceiling_db
         y *= 10 ** (-limited / 20)
         pk = ceiling_db
-    write_flac(dst, y, bits)
-    copy_tags(src, dst)
+    from .audio_utils import write_mp3
+    if dst.lower().endswith(".mp3"):
+        write_mp3(dst, y)
+        copy_tags_any(src, dst)
+    else:
+        write_flac(dst, y, bits)
+        copy_tags(src, dst)
+    if mp3_dst:
+        write_mp3(mp3_dst, y)
+        copy_tags_any(dst, mp3_dst)
     return dict(lufs=round(loud - limited, 1), peak=round(pk, 1), lead_trim=round(lead, 2),
                 tail_trim=round(tail, 2), quieter_by=round(limited, 1), duration=len(y) / SR,
                 matched=bool(reference and not is_ref))

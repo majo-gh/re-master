@@ -86,6 +86,23 @@ def write_flac(path, x, bits=16):
         sf.write(path, np.clip(x, -1, 1), SR, format="FLAC", subtype="PCM_24")
 
 
+def write_mp3(path, x, kbps=320):
+    """MP3 s konstantním datovým tokem (320 / 256 / 192 kb/s)."""
+    os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+    level = max(0.0, min(1.0, (320 - kbps) / 288.0))
+    x = np.nan_to_num(np.asarray(x, dtype=np.float32), nan=0.0, posinf=0.0, neginf=0.0)
+    sf.write(path, np.clip(x, -1, 1), SR, format="MP3", subtype="MPEG_LAYER_III",
+             compression_level=level, bitrate_mode="CONSTANT")
+
+
+def write_audio(path, x, fmt="flac16"):
+    """Uloží zvuk podle formátu: flac16 / flac24 / mp3 (přípona cesty musí odpovídat)."""
+    if fmt == "mp3":
+        write_mp3(path, x)
+    else:
+        write_flac(path, x, 24 if fmt == "flac24" else 16)
+
+
 def write_wav16(path, x):
     sf.write(path, to_int16_dither(x), SR, format="WAV", subtype="PCM_16")
 

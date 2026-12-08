@@ -14,6 +14,7 @@ MEDIA_NAMES = {
     14: "HD DVD-ROM", 15: "HD DVD-R", 16: "HD DVD-RAM", 17: "BD-ROM", 18: "BD-R", 19: "BD-RE",
 }
 CD_WRITABLE = (2, 3)
+DATA_WRITABLE = (2, 3, 6, 7, 8, 9, 10, 11, 12, 13, 18, 19)   # CD-R/RW, DVD±R/RW (i DL), BD-R/RE
 
 
 def _clean(s):
@@ -64,12 +65,13 @@ def _recorder(letter):
     return None
 
 
-def media_status(letter):
+def media_status(letter, data=False):
     """Stav disku v mechanice.
 
     Vrací dict(state, media, seconds): state je 'none' (žádný disk), 'blank'
     (prázdné CD-R/CD-RW), 'notblank' (zapsané CD), 'unsupported' (DVD/BD…)
-    nebo 'unknown'. seconds = kapacita prázdného CD v sekundách."""
+    nebo 'unknown'. seconds = kapacita prázdného CD v sekundách.
+    data=True: MP3 disk – vhodná jsou i DVD a BD; bytes = volné místo v bajtech, kind = CD/DVD/BD."""
     if sys.platform != "win32":
         return dict(state="unknown", media="", seconds=0)
     try:
@@ -86,19 +88,21 @@ def media_status(letter):
         media = MEDIA_NAMES.get(mtype, "?")
         if mtype == 0:
             return dict(state="none", media="", seconds=0)
-        if mtype not in CD_WRITABLE:
-            return dict(state="unsupported", media=media, seconds=0)
+        kind = "BD" if media.startswith("BD") else "DVD" if media.startswith("DVD") else "CD"
+        if mtype not in (DATA_WRITABLE if data else CD_WRITABLE):
+            return dict(state="unsupported", media=media, seconds=0, kind=kind)
         try:
             blank = bool(fmt.MediaHeuristicallyBlank)
         except Exception:
             blank = False
         if not blank:
-            return dict(state="notblank", media=media, seconds=0)
+            return dict(state="notblank", media=media, seconds=0, kind=kind)
         try:
-            seconds = int(fmt.TotalSectorsOnMedia) / 75.0
+            sectors = int(fmt.TotalSectorsOnMedia)
         except Exception:
-            seconds = 0
-        return dict(state="blank", media=media, seconds=seconds)
+            sectors = 0
+        return dict(state="blank", media=media, seconds=sectors / 75.0 if kind == "CD" else 0,
+                    bytes=sectors * 2048, kind=kind)
     except Exception:
         return dict(state="unknown", media="", seconds=0)
 
