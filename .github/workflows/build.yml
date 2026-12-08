@@ -44,7 +44,9 @@ jobs:
         shell: pwsh
         run: |
           Invoke-WebRequest https://www.gnu.org/licenses/gpl-3.0.txt -OutFile packaging\LICENSE.txt
-          git archive --format=zip -o packaging\ReMaster-source.zip HEAD
+          # Git pro Windows (Cygwin git na PATH odmítá složku kvůli vlastníkovi)
+          & "$env:ProgramFiles\Git\cmd\git.exe" config --global --add safe.directory '*'
+          & "$env:ProgramFiles\Git\cmd\git.exe" archive --format=zip -o packaging\ReMaster-source.zip HEAD
 
       - name: Sestavit instalátor
         shell: pwsh

@@ -9,7 +9,7 @@ rm -rf /tmp/cdrdao-src
 git clone --depth 1 --branch "$VERSION" https://github.com/cdrdao/cdrdao.git /tmp/cdrdao-src
 cd /tmp/cdrdao-src
 ./autogen.sh || autoreconf -fi
-./configure --without-gcdmaster --without-ogg-support --without-mp3-support --without-flac-support
+./configure --without-gcdmaster --without-ogg-support --without-mp3-support
 make -j4
 mkdir -p "$OUT" "$ROOT/build/source"
 cp dao/cdrdao.exe "$OUT/"
