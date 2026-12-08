@@ -177,13 +177,14 @@ class Banner(QWidget):
         frac = self.frac["cd"]
         if busy:
             self.burn_p = frac if frac is not None else (self.burn_p + 0.0036) % 1
-        prog = self.burn_p if busy else 0.0
-        rb = r0 + 3 + (R - r0 - 3) * prog
-        burned = QColor(c["coral"]); burned.setAlpha(190)
+        done = (not busy) and self.state["cd"] == "done"
+        prog = self.burn_p if busy else (1.0 if done else 0.0)
+        rb = r0 + (R - r0) * prog
         p.setPen(Qt.NoPen)
         p.setBrush(c["disc"]); p.drawEllipse(QPointF(cx, cy), R, R)
-        if busy:
-            p.setBrush(burned); p.drawEllipse(QPointF(cx, cy), rb, rb)
+        if prog > 0:
+            # šedý disk se od středu zaplňuje barvou podle průběhu vypalování
+            p.setBrush(c["coral"]); p.drawEllipse(QPointF(cx, cy), rb, rb)
         p.save(); p.translate(cx, cy); p.rotate(math.degrees(t * 8) if busy else 25)
         p.setPen(QPen(c["sheen"], 3)); p.setBrush(Qt.NoBrush)
         for rad, a0, a1 in ((R - 6, -0.4, 0.4), (R - 12, 2.7, 3.4)):
@@ -192,7 +193,7 @@ class Banner(QWidget):
         p.setPen(Qt.NoPen); p.setBrush(c["bg"]); p.drawEllipse(QPointF(cx, cy), r0, r0)
         p.setPen(QPen(c["dim"], 1)); p.setBrush(Qt.NoBrush); p.drawEllipse(QPointF(cx, cy), R, R)
         # krátký laser: paprsek + hlavička, v krajní poloze nezasahuje do ukazatele
-        lx = cx + rb
+        lx = cx + max(rb, r0 + 3)
         lc = c["coral"] if busy else c["dim"]
         p.setPen(QPen(lc, 2 if busy else 1)); p.drawLine(QPointF(lx, cy), QPointF(lx + 9, cy - 8))
         p.setPen(Qt.NoPen); p.setBrush(lc)
@@ -206,7 +207,7 @@ class Banner(QWidget):
             x = bx + i * (sw + 4)
             f = max(0.0, min(1.0, prog * trk - i))
             self._rr(p, x, cy - 5, sw, 10, 3, c["track"])
-            if f > 0:
+            if f > 0 and (busy or done):
                 self._rr(p, x, cy - 5, sw * f, 10, 3, c["coral"])
 
 

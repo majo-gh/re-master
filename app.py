@@ -167,7 +167,8 @@ class RecordTab(QWidget):
         btns.addWidget(self.bstart); btns.addWidget(self.bstop)
         lay.addLayout(btns)
         tip = QLabel(tr(
-            "Postup: ve Spotify vypněte Prolínání skladeb, Automix a Normalizaci hlasitosti, "
+            "Postup: doporučujeme placený tarif Spotify Premium – je bez reklam a jen v něm lze nastavit "
+            "nejvyšší kvalitu zvuku. Ve Spotify vypněte Prolínání skladeb, Automix a Normalizaci hlasitosti, "
             "kvalitu nastavte na Velmi vysoká. Hlasitost Spotify i Windows na 100 %. "
             "Klikněte na Začít nahrávat, pak ve Spotify spusťte album od první skladby. "
             "Se zdrojem „Jen aplikace Spotify“ se nenahraje nic jiného (video, upozornění). "
@@ -823,7 +824,12 @@ def about_dialog(parent, theme):
     ver.setStyleSheet("font-size: 14px; font-weight: bold;")
     top.addWidget(ver, 0, Qt.AlignVCenter)
     lay.addLayout(top)
-    desc = QLabel(tr("Záznam ze streamovacích služeb, remastering podle referenční skladby a vypalování audio CD s CD-TEXTem."))
+    info = QLabel(tr("Autor: {a}", a="Martin Jonáš") + "<br>" + tr("Webové stránky:") +
+                  ' <a style="color:#1D9E75;" href="https://remaster.majo.cz">remaster.majo.cz</a>')
+    info.setOpenExternalLinks(True)
+    info.setTextFormat(Qt.RichText)
+    lay.addWidget(info)
+    desc = QLabel(tr("Záznam ze streamovací služby Spotify, remastering podle referenční skladby a vypalování audio CD s CD-TEXTem."))
     desc.setWordWrap(True)
     lay.addWidget(desc)
     lay.addSpacing(6)
@@ -842,12 +848,12 @@ def about_dialog(parent, theme):
     hh.setSectionResizeMode(0, QHeaderView.ResizeToContents)
     hh.setSectionResizeMode(1, QHeaderView.Stretch)
     hh.setSectionResizeMode(2, QHeaderView.ResizeToContents)
-    t.setFixedHeight(24 * len(TECH) + hh.sizeHint().height() + 4)
+    t.setFixedHeight(24 * len(TECH) + hh.sizeHint().height() + 12)
     t.setVerticalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
     t.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
     lay.addWidget(t)
     for text in (tr("Celá aplikace se šíří pod licencí GNU GPL v3, protože používá Matchering (GPL-3.0), mutagen a cdrdao (GPL-2.0+). Zdrojové kódy jsou ve složce source v instalaci."),
-                 tr("Záznam ze streamovacích služeb je určen jen pro soukromou potřebu. Podmínky služeb nahrávání obvykle nepovolují.")):
+                 tr("Záznam ze služby Spotify je určen jen pro soukromou potřebu. Podmínky služby Spotify nahrávání nepovolují.")):
         l = QLabel(text); l.setWordWrap(True); l.setStyleSheet("color: #888780;")
         lay.addWidget(l)
     bb = QDialogButtonBox()

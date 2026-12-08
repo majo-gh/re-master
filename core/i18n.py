@@ -101,8 +101,9 @@ EN = {
     "Záznam stále běží. Zastavit a uložit?": "Recording is still running. Stop and save?",
     # O aplikaci
     "Verze {v}": "Version {v}",
-    "Záznam ze streamovacích služeb, remastering podle referenční skladby a vypalování audio CD s CD-TEXTem.":
-        "Recording from streaming services, remastering to a reference track and burning audio CDs with CD-TEXT.",
+    "Záznam ze streamovací služby Spotify, remastering podle referenční skladby a vypalování audio CD s CD-TEXTem.":
+        "Recording from the Spotify streaming service, remastering to a reference track and burning audio CDs with CD-TEXT.",
+    "Autor: {a}": "Author: {a}", "Webové stránky:": "Website:",
     "Použité technologie a licence": "Technologies and licenses",
     "Technologie": "Technology", "Účel": "Purpose", "Licence": "License",
     "programovací jazyk": "programming language", "uživatelské rozhraní": "user interface",
@@ -114,8 +115,8 @@ EN = {
     "Windows Application Loopback API": "Windows Application Loopback API",
     "Celá aplikace se šíří pod licencí GNU GPL v3, protože používá Matchering (GPL-3.0), mutagen a cdrdao (GPL-2.0+). Zdrojové kódy jsou ve složce source v instalaci.":
         "The application as a whole is distributed under the GNU GPL v3 because it uses Matchering (GPL-3.0), mutagen and cdrdao (GPL-2.0+). Source code is in the source folder of the installation.",
-    "Záznam ze streamovacích služeb je určen jen pro soukromou potřebu. Podmínky služeb nahrávání obvykle nepovolují.":
-        "Recording from streaming services is for private use only. Service terms usually don't allow recording.",
+    "Záznam ze služby Spotify je určen jen pro soukromou potřebu. Podmínky služby Spotify nahrávání nepovolují.":
+        "Recording from Spotify is for private use only. Spotify's terms don't allow recording.",
     "Zavřít": "Close",
     "vypalování CD s CD-TEXTem": "CD burning with CD-TEXT",
     "běhové prostředí pro cdrdao": "runtime for cdrdao", "instalátor": "installer",
@@ -164,8 +165,8 @@ EN.update({
     "Jen aplikace Spotify": "Spotify app only",
     "Veškeré zvuky z počítače": "All sounds from the computer",
     "Tag": "Tag", "Žánr:": "Genre:",
-    "Postup: ve Spotify vypněte Prolínání skladeb, Automix a Normalizaci hlasitosti, kvalitu nastavte na Velmi vysoká. Hlasitost Spotify i Windows na 100 %. Klikněte na Začít nahrávat, pak ve Spotify spusťte album od první skladby. Se zdrojem „Jen aplikace Spotify“ se nenahraje nic jiného (video, upozornění). Se zdrojem „Veškeré zvuky z počítače“ během záznamu nepouštějte jiné zvuky.":
-        "How to: in Spotify turn off Crossfade, Automix and Normalize volume and set quality to Very high. Set Spotify and Windows volume to 100 %. Click Start recording, then play the album in Spotify from the first track. With the “Spotify app only” source nothing else is recorded (videos, notifications). With “All sounds from the computer” don't play other sounds while recording.",
+    "Postup: doporučujeme placený tarif Spotify Premium – je bez reklam a jen v něm lze nastavit nejvyšší kvalitu zvuku. Ve Spotify vypněte Prolínání skladeb, Automix a Normalizaci hlasitosti, kvalitu nastavte na Velmi vysoká. Hlasitost Spotify i Windows na 100 %. Klikněte na Začít nahrávat, pak ve Spotify spusťte album od první skladby. Se zdrojem „Jen aplikace Spotify“ se nenahraje nic jiného (video, upozornění). Se zdrojem „Veškeré zvuky z počítače“ během záznamu nepouštějte jiné zvuky.":
+        "How to: we recommend the paid Spotify Premium plan – it has no ads and only it offers the highest sound quality. In Spotify turn off Crossfade, Automix and Normalize volume and set quality to Very high. Set Spotify and Windows volume to 100 %. Click Start recording, then play the album in Spotify from the first track. With the “Spotify app only” source nothing else is recorded (videos, notifications). With “All sounds from the computer” don't play other sounds while recording.",
     "Automaticky oříznout ticho": "Trim silence automatically",
     "Zastaveno – zpracováno {d} z {n} skladeb": "Stopped – {d} of {n} tracks processed",
     "Zapsat bez diakritiky": "Write without accents",
