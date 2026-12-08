@@ -1,0 +1,8 @@
+dist/
+build/
+.venv/
+__pycache__/
+*.spec
+packaging/Output/
+packaging/LICENSE.txt
+packaging/ReMaster-source.zip

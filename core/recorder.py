@@ -1,0 +1,209 @@
+"""Záznam zvuku přehrávaného ve Windows (WASAPI loopback) s dělením na skladby.
+
+Funguje stejně jako Audials: zachytává to, co Spotify právě přehrává,
+v reálném čase. Nic nestahuje a neobchází ochranu obsahu.
+"""
+import os
+import queue
+import threading
+import time
+
+import numpy as np
+
+from .i18n import tr
+
+from .audio_utils import SR, write_flac, trim_silence, safe_filename, peak_db
+from .splitter import TrackSplitter
+from . import spotify_title
+
+
+class Recorder:
+    def __init__(self, out_dir, album="", year="", genre="", bits=16,
+                 save_partial=False, min_length=30.0, start_number=1, source="spotify",
+                 log=print, on_level=None, on_now_playing=None, on_saved=None):
+        self.out_dir = out_dir
+        self.album, self.year, self.genre = album, year, genre
+        self.bits = bits
+        self.save_partial = save_partial
+        self.min_length = min_length
+        self.number = start_number
+        self.source = source
+        self.capture = None
+        self.log = log
+        self.on_level = on_level or (lambda d: None)
+        self.on_now_playing = on_now_playing or (lambda s: None)
+        self.on_saved = on_saved or (lambda path: None)
+        self.q = queue.Queue()
+        self.stop_evt = threading.Event()
+        self.threads = []
+        self.saver_q = queue.Queue()
+        self.titles = {}
+
+    # ------------------------------------------------------------ zvuk
+    def _open_stream(self):
+        if self.source == "spotify":
+            from .process_loopback import ProcessLoopbackCapture, spotify_root_pid, supported
+            if not supported():
+                raise RuntimeError(tr("Záznam jen ze Spotify vyžaduje Windows 11. Zvolte zdroj „Vše, co hraje v počítači“."))
+            pid = spotify_root_pid()
+            if not pid:
+                raise RuntimeError(tr("Spotify neběží. Nejdřív spusťte aplikaci Spotify."))
+            self.dev_rate, self.dev_ch = 44100, 2
+            self.capture = ProcessLoopbackCapture(pid, self.q.put, log=self.log)
+            self.capture.start()
+            self.log(tr("Nahrávám jen zvuk Spotify (proces {pid}). Ostatní zvuky se nenahrají.", pid=pid))
+            return
+        import pyaudiowpatch as pyaudio
+        self.pa = pyaudio.PyAudio()
+        try:
+            dev = self.pa.get_default_wasapi_loopback()
+        except Exception:
+            wasapi = self.pa.get_host_api_info_by_type(pyaudio.paWASAPI)
+            spk = self.pa.get_device_info_by_index(wasapi["defaultOutputDevice"])
+            dev = next(d for d in self.pa.get_loopback_device_info_generator()
+                       if spk["name"] in d["name"])
+        self.dev_rate = int(dev["defaultSampleRate"])
+        self.dev_ch = int(dev["maxInputChannels"])
+        self.log(tr("Zaznamenávám z: {name} ({rate} Hz, {ch} kan.)", name=dev['name'], rate=self.dev_rate, ch=self.dev_ch))
+
+        def callback(in_data, frame_count, time_info, status):
+            self.q.put(np.frombuffer(in_data, dtype=np.float32).reshape(-1, self.dev_ch).copy())
+            return (None, pyaudio.paContinue)
+
+        self.stream = self.pa.open(format=pyaudio.paFloat32, channels=self.dev_ch,
+                                   rate=self.dev_rate, input=True,
+                                   input_device_index=dev["index"],
+                                   frames_per_buffer=int(self.dev_rate * 0.02),
+                                   stream_callback=callback)
+        self.stream.start_stream()
+
+    def start(self):
+        os.makedirs(self.out_dir, exist_ok=True)
+        self.splitter = TrackSplitter(self._on_track)
+        now = spotify_title.current_track()
+        if now is False:
+            self.log(tr("Upozornění: Spotify neběží. Spusťte ho, jinak nebude známý název skladby."))
+            now = None
+        self.current = now
+        self.splitter.set_initial_title(self._key(now))
+        if now:
+            self.log(tr("Skladba už hraje – první záznam bude neúplný. Pro celé skladby spusťte záznam před stiskem Play."))
+        self.on_now_playing(self._label(now))
+        self._open_stream()
+        for fn in (self._consume, self._watch_title, self._saver):
+            t = threading.Thread(target=fn, daemon=True)
+            t.start()
+            self.threads.append(t)
+
+    def stop(self):
+        self.stop_evt.set()
+        try:
+            if self.capture:
+                self.capture.stop()
+            else:
+                self.stream.stop_stream(); self.stream.close(); self.pa.terminate()
+        except Exception:
+            pass
+        for t in self.threads[:2]:
+            t.join(timeout=5)
+        self.splitter.finish()
+        self.saver_q.put(None)
+        self.threads[2].join(timeout=120)
+        self.log(tr("Záznam ukončen."))
+
+    # ------------------------------------------------------------ vlákna
+    def _key(self, now):
+        if not now:
+            return None
+        k = f"{now[0]} - {now[1]}"
+        self.titles[k] = now
+        return k
+
+    @staticmethod
+    def _label(now):
+        return f"{now[0]} – {now[1]}" if now else tr("(pozastaveno / nehraje hudba)")
+
+    def _watch_title(self):
+        while not self.stop_evt.is_set():
+            now = spotify_title.current_track()
+            if now is False:
+                now = None
+            if now != self.current:
+                self.current = now
+                self.q.put(("title", self._key(now)))
+                self.on_now_playing(self._label(now))
+            time.sleep(0.1)
+
+    def _consume(self):
+        import soxr
+        rs = soxr.ResampleStream(self.dev_rate, SR, 2, dtype="float32", quality="VHQ") \
+            if self.dev_rate != SR else None
+        last_data = time.monotonic()
+        while not self.stop_evt.is_set() or not self.q.empty():
+            try:
+                item = self.q.get(timeout=0.05)
+            except queue.Empty:
+                # Ve WASAPI loopbacku nechodí při tichu žádná data. Když hraje
+                # hudba (titulek je skladba), ticho doplníme, aby sedělo časování.
+                gap = time.monotonic() - last_data
+                if gap > 0.15 and self.current:
+                    self.splitter.feed(np.zeros((int(0.05 * SR), 2), np.float32))
+                continue
+            if isinstance(item, tuple):
+                self.splitter.title_changed(item[1])
+                continue
+            last_data = time.monotonic()
+            x = item
+            if x.shape[1] == 1:
+                x = np.repeat(x, 2, axis=1)
+            x = x[:, :2]
+            if rs is not None:
+                x = rs.resample_chunk(x)
+            lv = peak_db(x)
+            self.on_level(lv)
+            if not self.current and lv < -90:
+                continue  # pozastaveno: ticho nezaznamenávat (jinak by pauza rozdělila skladbu)
+            self.splitter.feed(x)
+
+    # ------------------------------------------------------------ ukládání
+    def _on_track(self, audio, key, partial):
+        self.saver_q.put((audio, key, partial))
+
+    def _saver(self):
+        while True:
+            item = self.saver_q.get()
+            if item is None:
+                break
+            audio, key, partial = item
+            try:
+                self._save(audio, key, partial)
+            except Exception as e:
+                self.log(tr("Chyba při ukládání: {e}", e=e))
+
+    def _save(self, audio, key, partial):
+        if key is None:
+            return  # reklama / ticho mezi skladbami
+        artist, title = self.titles.get(key, ("", key))
+        y, _, _ = trim_silence(audio)
+        dur = len(y) / SR
+        if partial and not self.save_partial:
+            self.log(tr("Vynechávám neúplnou skladbu: {title} ({dur} s)", title=title, dur=f"{dur:.0f}"))
+            return
+        if dur < self.min_length:
+            self.log(tr("Vynechávám krátký úsek ({dur} s): {title}", dur=f"{dur:.1f}", title=title))
+            return
+        name = safe_filename(f"{self.number:02d}. {title} - {artist}")
+        path = os.path.join(self.out_dir, name + ".flac")
+        write_flac(path, y, self.bits)
+        from mutagen.flac import FLAC
+        f = FLAC(path)
+        f["TITLE"], f["ARTIST"] = title, artist
+        f["ALBUMARTIST"] = artist
+        f["TRACKNUMBER"] = str(self.number)
+        if self.album: f["ALBUM"] = self.album
+        if self.year: f["DATE"] = self.year
+        if self.genre: f["GENRE"] = self.genre
+        f.save()
+        self.number += 1
+        self.log(tr("Uloženo: {name} ({dur})", name=os.path.basename(path), dur=f"{dur // 60:.0f}:{dur % 60:02.0f}"))
+        self.on_saved(path)

@@ -1,0 +1,50 @@
+# Re-Master
+
+Aplikace pro Windows 10/11. Nahoře má hlavičku s animovaným pruhem, který ukazuje, co se právě děje (záznam, mastering, vypalování). Vpravo nahoře se přepíná světlý a tmavý režim. Aplikace má tři záložky:
+
+1. **Záznam ze Spotify.** V reálném čase nahrává zvuk, který přehrává Spotify, stejně jako Audials. Skladby rozdělí podle názvu v okně Spotify a uloží je jako FLAC s tagy (interpret, název, číslo, album, rok, žánr).
+2. **Remaster.** Zvuk skladeb přizpůsobí zvolené referenční skladbě (Matchering), sjednotí hlasitost (LUFS) a ořízne ticho. Tagy i obaly zachová.
+3. **Vypálit CD.** Připraví audio CD s volitelnou mezerou před každou skladbou a s CD-TEXTem a vypálí ho přes ImgBurn.
+
+## Hotový instalátor (GitHub Actions)
+
+Repozitář obsahuje automatické sestavení `.github/workflows/build.yml`. Po každém nahrání změn do větve `main` sestaví GitHub na serveru s Windows:
+
+1. vypalovací modul **cdrdao 1.2.6** (v prostředí Cygwin),
+2. program **ReMaster.exe** (PyInstaller, se všemi knihovnami, bez nutnosti instalovat Python),
+3. instalátor **ReMaster-Setup-1.00.exe** (Inno Setup), který obsahuje aplikaci, cdrdao, licenci GPL a zdrojové kódy.
+
+Instalátor najdete na GitHubu v záložce **Actions** → poslední běh → **Artifacts** → `ReMaster-Setup`. Po vytvoření značky `v1.00` se navíc objeví v záložce **Releases**.
+
+## Ruční instalace ze zdrojových kódů
+
+1. Rozbalte složku kamkoli, například do `C:\ReMaster`.
+2. Spusťte **INSTALOVAT.bat**. Pokud chybí Python 3.11, nainstaluje ho přes winget. Pak je potřeba INSTALOVAT.bat spustit ještě jednou. Při první instalaci se stahují knihovny, což trvá několik minut.
+3. Aplikaci potom spouštějte souborem **SPUSTIT.bat**.
+4. Pokud chcete samostatný program `ReMaster.exe`, spusťte **VYTVORIT_EXE.bat**. Výsledek najdete ve složce `dist\ReMaster`.
+5. Pro vypalování nainstalujte **ImgBurn** (zdarma, https://www.imgburn.com). Při instalaci odmítněte případné nabídky dalších programů.
+
+## Záznam: jak získat celé skladby
+
+- Ve Spotify vypněte **Prolínání skladeb**, **Automix** a **Normalizaci hlasitosti**. Kvalitu streamování nastavte na **Velmi vysoká**.
+- Hlasitost ve Spotify i ve Windows nastavte na 100 %. Kontrolujte ukazatel úrovně.
+- Nejdřív klikněte na **Začít nahrávat** a teprve potom ve Spotify spusťte první skladbu. Když už skladba hraje, záznam z ní bude neúplný a ve výchozím nastavení se neuloží.
+- **Zdroj zvuku „Jen Spotify“** (Windows 11): nahrává se pouze zvuk aplikace Spotify. Video, upozornění ani jiné programy se do záznamu nedostanou a Spotify přitom normálně slyšíte. Pokud Spotify během záznamu zavřete a znovu spustíte, záznam zastavte a spusťte znovu.
+- **Zdroj zvuku „Vše, co hraje v počítači“** (i Windows 10): nahrává se celý zvuk počítače, takže během záznamu nepouštějte nic jiného.
+- Pozastavení skladbu nerozdělí. Reklamy (Spotify Free) se neukládají.
+- Předěl mezi skladbami se hledá v tichu poblíž změny názvu. Úlomky začátku další skladby proto nezůstávají na konci předchozí, jak se to stávalo v Audials.
+
+Záznam je určen pro soukromé účely. Podmínky služby Spotify nahrávání obsahu neumožňují, takže za jeho použití odpovídáte vy.
+
+## Remaster
+
+- Přidejte skladby a vyberte referenční skladbu. Výchozí hodnoty jsou −14 LUFS a špička nejvýš −0,5 dBFS. Výstup je FLAC 16 bit, tedy přímo pro CD.
+- Limiter se nepoužívá. Kdyby skladba po zesílení přebuzovala, bude raději o pár dB tišší a v protokolu se objeví upozornění. Je to šetrné k analogové technice.
+- Referenční skladba se jen ořízne a srovná na stejnou hlasitost, zvuk se jí nemění.
+
+## CD
+
+- Pořadí skladeb se načte z tagu čísla skladby. Měnit ho můžete tlačítky Nahoru a Dolů.
+- **Mezera před (s)** se nastavuje u každé skladby zvlášť. Hodnota 0 znamená plynulé navázání. První skladba má podle normy vždy 2 s.
+- CD-TEXT (album, interpret, názvy skladeb) se standardně zapisuje bez diakritiky, protože většina přehrávačů neumí české znaky.
+- **Jen připravit obraz** vytvoří `disc.cue` a soubory WAV, které lze vypálit i jiným programem.
