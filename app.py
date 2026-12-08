@@ -190,8 +190,9 @@ class RecordTab(QWidget):
         from PySide6.QtGui import QCursor
         guide = bubble_html(tr(
             "Doporučujeme placený tarif Spotify Premium – je bez reklam a jen v něm lze nastavit nejvyšší kvalitu zvuku. Ve Spotify vypněte <b>Prolínání skladeb</b>, <b>Automix</b> a <b>Normalizaci hlasitosti</b>, kvalitu nastavte na <b>Velmi vysoká</b>. Hlasitost Spotify nastavte na 100 %. Klikněte na <b>Začít nahrávat</b>, pak ve Spotify spusťte album od první skladby. S vybraným zdrojem <b>Jen aplikace Spotify</b> se nenahrají žádné jiné zvuky z jiných aplikací a operačního systému. Se zdrojem <b>Veškeré zvuky z počítače</b> během záznamu nepouštějte jiné zvuky, jinak budou součástí záznamu."), 380)
-        self.bhelp = QToolButton(); self.bhelp.setText("?  " + tr("Nápověda"))
-        self.bhelp.setObjectName("guideBtn"); self.bhelp.setCursor(Qt.WhatsThisCursor)
+        self.bhelp = QToolButton(); self.bhelp.setText("?")
+        self.bhelp.setObjectName("helpBtn"); self.bhelp.setFixedSize(20, 20)
+        self.bhelp.setCursor(Qt.WhatsThisCursor)
         self.bhelp.setToolTip(guide)
         self.bhelp.clicked.connect(lambda: QToolTip.showText(QCursor.pos(), guide, self.bhelp))
         btns.addWidget(self.bhelp)
@@ -803,6 +804,9 @@ class MediaWatcher(threading.Thread):
 
 
 # =================================================================== vzhled
+TAB_DIM = {"dark": "#8E8C85", "gray": "#5F5E5A", "light": "#888780"}
+
+
 def apply_theme(app, theme):
     app.setStyle("Fusion")
     pal = QPalette()
@@ -837,7 +841,15 @@ def apply_theme(app, theme):
                       f"QToolTip {{ padding: 6px; border: 1px solid {mid}; }}"
                       f"QToolButton#settingsBtn {{ padding: 5px 14px; border: 1px solid {mid}; border-radius: 6px; }}"
                       f"QToolButton#settingsBtn::menu-indicator {{ image: none; width: 0; }}"
-                      f"QTabBar::tab {{ padding: 6px 18px; }}"
+                      f"QTabWidget::pane {{ background: {win}; border: 1px solid {mid}; border-radius: 0; top: -1px; }}"
+                      f"QTabWidget > QWidget > QWidget {{ background: {win}; }}"
+                      f"QTabBar::tab {{ padding: 6px 18px; background: {btn}; border: 1px solid {mid}; border-bottom: none; "
+                      f"border-top-left-radius: 6px; border-top-right-radius: 6px; margin-right: 2px; margin-top: 3px; }}"
+                      f"QTabBar::tab:!selected {{ color: {TAB_DIM.get(theme, sub)}; }}"
+                      f"QTabBar::tab:selected {{ background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 {hl}, stop:0.1 {hl}, "
+                      f"stop:0.101 {win}, stop:1 {win}); border-bottom: none; "
+                      f"margin-top: 0; padding-top: 9px; padding-bottom: 7px; margin-bottom: -1px; font-weight: bold; }}"
+                      f"QTabBar::tab:!selected:hover {{ color: {text}; border-color: {hl}; }}"
                       f"QProgressBar {{ border: 1px solid {mid}; border-radius: 4px; text-align: center; height: 16px; }}"
                       f"QProgressBar::chunk {{ background: {hl}; border-radius: 3px; }}")
 
@@ -976,6 +988,7 @@ class Main(QMainWindow):
 
     def tab_changed(self, i):
         from banner import Banner
+        self.update_tab_icons()
         self.banner.set_mode(Banner.MODES[i])
         self.watcher.active = (i == 2)
         if i == 2:
@@ -987,8 +1000,9 @@ class Main(QMainWindow):
         """Ikony záložek podle motivu; při probíhající práci s oranžovou tečkou."""
         from banner import tab_icon
         color = self.TAB_ICON_COLOR.get(self.theme, "#D3D1C7")
+        cur = self.tabs.currentIndex()
         for i, kind in enumerate(("rec", "rm", "cd")):
-            self.tabs.setTabIcon(i, tab_icon(kind, color, self._tab_busy[kind]))
+            self.tabs.setTabIcon(i, tab_icon(kind, color if i == cur else TAB_DIM.get(self.theme, "#888780"), self._tab_busy[kind]))
 
     def tab_busy(self, tab, busy):
         """Probíhající proces: oranžová tečka u ikony záložky."""
@@ -1148,9 +1162,45 @@ class Main(QMainWindow):
         e.accept()
 
 
+def single_instance(app):
+    """Program běží jen jednou. Další spuštění jen přenese okno běžící instance do popředí.
+    Vrací False, když už program běží (tato instance se má ukončit)."""
+    import getpass
+    from PySide6.QtNetwork import QLocalServer, QLocalSocket
+    try:
+        user = getpass.getuser()
+    except Exception:
+        user = "user"
+    name = "Re-Master-" + "".join(ch for ch in user if ch.isalnum())
+    sock = QLocalSocket()
+    sock.connectToServer(name)
+    if sock.waitForConnected(500):
+        sock.write(b"show"); sock.flush(); sock.waitForBytesWritten(500)
+        sock.disconnectFromServer()
+        return False
+    QLocalServer.removeServer(name)  # zbytek po pádu programu
+    server = QLocalServer(app)
+    server.listen(name)
+
+    def activate():
+        conn = server.nextPendingConnection()
+        if conn is not None:
+            conn.disconnectFromServer()
+        w = getattr(app, "_main", None)
+        if w is not None:
+            if w.isMinimized():
+                w.showNormal()
+            w.show(); w.raise_(); w.activateWindow()
+    server.newConnection.connect(activate)
+    app._single = server
+    return True
+
+
 if __name__ == "__main__":
     app = QApplication(sys.argv)
     app.setApplicationName("Re-Master")
+    if not single_instance(app):
+        sys.exit(0)
     from PySide6.QtGui import QIcon
     for base in (getattr(sys, "_MEIPASS", ""), os.path.dirname(os.path.abspath(__file__))):
         for ico in (os.path.join(base, "remaster.ico"), os.path.join(base, "packaging", "remaster.ico")):

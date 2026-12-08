@@ -23,6 +23,9 @@ WizardStyle=modern
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
+WizardImageFile=wizard\large.bmp
+WizardSmallImageFile=wizard\small_rec.bmp
+WizardImageStretch=yes
 
 [Languages]
 Name: "czech"; MessagesFile: "compiler:Languages\Czech.isl"
@@ -38,6 +41,7 @@ Source: "..\notification\*.wav"; DestDir: "{app}\notification"; Flags: ignorever
 Source: "..\build\source\*"; DestDir: "{app}\source"; Flags: ignoreversion
 Source: "ReMaster-source.zip"; DestDir: "{app}\source"; Flags: ignoreversion
 Source: "LICENSE.txt"; DestDir: "{app}"; Flags: ignoreversion
+Source: "wizard\small_*.bmp"; Flags: dontcopy
 
 [Icons]
 Name: "{autoprograms}\Re-Master"; Filename: "{app}\ReMaster.exe"
@@ -45,3 +49,45 @@ Name: "{autodesktop}\Re-Master"; Filename: "{app}\ReMaster.exe"; Tasks: desktopi
 
 [Run]
 Filename: "{app}\ReMaster.exe"; Description: "{cm:LaunchProgram,Re-Master}"; Flags: nowait postinstall skipifsilent
+
+[Code]
+{ Hlavička průvodce: ikona programu s jedním nápisem podle fáze instalace
+  (recording -> mastering -> burning). }
+procedure InitializeWizard;
+var
+  Img: TBitmapImage;
+  H: Integer;
+begin
+  { obrázek na závěrečné stránce: zachovat poměr stran a vystředit svisle }
+  Img := WizardForm.WizardBitmapImage2;
+  H := Img.Width * 314 div 164;
+  if H < Img.Height then
+  begin
+    Img.Top := Img.Top + (Img.Height - H) div 2;
+    Img.Height := H;
+  end;
+  ExtractTemporaryFile('small_rec.bmp');
+  ExtractTemporaryFile('small_rm.bmp');
+  ExtractTemporaryFile('small_cd.bmp');
+  Img := WizardForm.WizardSmallBitmapImage;
+  Img.Stretch := True;
+  Img.Width := ScaleX(150);
+  Img.Height := ScaleY(55);
+  Img.Left := WizardForm.MainPanel.Width - Img.Width - ScaleX(6);
+  Img.Top := (WizardForm.MainPanel.Height - Img.Height) div 2;
+  WizardForm.PageNameLabel.Width := Img.Left - WizardForm.PageNameLabel.Left - ScaleX(8);
+  WizardForm.PageDescriptionLabel.Width := Img.Left - WizardForm.PageDescriptionLabel.Left - ScaleX(8);
+end;
+
+procedure CurPageChanged(CurPageID: Integer);
+var
+  Name: String;
+begin
+  if (CurPageID = wpSelectTasks) or (CurPageID = wpReady) then
+    Name := 'small_rm.bmp'
+  else if (CurPageID = wpPreparing) or (CurPageID = wpInstalling) or (CurPageID = wpFinished) then
+    Name := 'small_cd.bmp'
+  else
+    Name := 'small_rec.bmp';
+  WizardForm.WizardSmallBitmapImage.Bitmap.LoadFromFile(ExpandConstant('{tmp}\') + Name);
+end;
