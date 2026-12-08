@@ -32,8 +32,8 @@ EN = {
     "Formát FLAC:": "FLAC format:", "Zdroj zvuku:": "Audio source:",
     "Jen Spotify – jiné zvuky se nenahrají (Windows 11)": "Spotify only – no other sounds are recorded (Windows 11)",
     "Vše, co hraje v počítači": "Everything playing on the computer",
-    "Záznam vyžaduje Windows 11 (build 20348 nebo novější).":
-        "Recording requires Windows 11 (build 20348 or later).",
+    "Záznam jen z aplikace Spotify vyžaduje Windows 11. Ve Windows 10 použijte jako zdroj Veškeré zvuky z počítače.":
+        "Recording from the Spotify app only requires Windows 11. On Windows 10, use All sounds from the computer as the source.",
     "Ukládat i neúplné skladby (záznam spuštěn uprostřed / zastaven před koncem)":
         "Also save incomplete tracks (recording started mid-track / stopped before the end)",
     "Nehraje": "Not playing", "● Začít nahrávat": "● Start recording", "■ Zastavit": "■ Stop",

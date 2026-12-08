@@ -139,7 +139,7 @@ class RecordTab(QWidget):
         if not supported():
             self.source.model().item(0).setEnabled(False)
             self.source.setCurrentIndex(1)
-            self.source.setToolTip(bubble(tr("Záznam vyžaduje Windows 11 (build 20348 nebo novější).")))
+            self.source.setToolTip(bubble(tr("Záznam jen z aplikace Spotify vyžaduje Windows 11. Ve Windows 10 použijte jako zdroj Veškeré zvuky z počítače.")))
         else:
             self.source.setCurrentIndex(0 if self.s.value("rec/source", "spotify") == "spotify" else 1)
         form.addRow(tr("Zdroj zvuku:"), self.source)
