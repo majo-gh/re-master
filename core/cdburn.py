@@ -141,22 +141,52 @@ def find_cdrdao():
     return None
 
 
-def burn_cdrdao(work_dir, drive, speed="16x", simulate=False, log=print, progress=None, cdrdao=None):
-    """Vypálí disc.toc z pracovní složky programem cdrdao (Disc-At-Once, CD-TEXT)."""
+class BurnError(Exception):
+    """Chyba vypalování se srozumitelným vysvětlením pro uživatele."""
+
+    def __init__(self, title, message):
+        super().__init__(message)
+        self.title = title
+        self.message = message
+
+
+# (vzor ve výstupu cdrdao, klíč hlášení) – pořadí je důležité
+_CDRDAO_ERRORS = [
+    (("unit not ready", "no medium", "medium not present"), "nomedia"),
+    (("not empty", "not appendable", "disk is not empty"), "notblank"),
+    (("exceeds capacity", "too small", "not enough space", "capacity of"), "space"),
+    (("not writable", "not recordable", "no cd-r", "cannot write"), "badmedia"),
+    (("buffer under", "write data failed", "write error", "power calibration"), "write"),
+    (("cannot open", "access denied", "permission denied", "cannot setup device"), "access"),
+]
+
+
+def explain_cdrdao(output, drive):
+    low = output.lower()
+    for patterns, key in _CDRDAO_ERRORS:
+        if any(pt in low for pt in patterns):
+            break
+    else:
+        key = "generic"
+    d = drive.rstrip(":") + ":"
+    texts = {
+        "nomedia": (tr("Chybí disk"), tr("V mechanice {d} není disk. Vložte prázdné CD-R a spusťte vypalování znovu.", d=d)),
+        "notblank": (tr("Disk není prázdný"), tr("Disk v mechanice {d} už obsahuje data. Vložte prázdné CD-R, nebo smazané CD-RW.", d=d)),
+        "space": (tr("Nedostatek místa"), tr("Skladby se na vložený disk nevejdou. Použijte 80minutové CD-R, nebo odeberte některé skladby.")),
+        "badmedia": (tr("Nevhodný disk"), tr("Do mechaniky {d} je vložený disk, na který nelze zapsat audio CD. Použijte prázdné CD-R.", d=d)),
+        "write": (tr("Zápis se nezdařil"), tr("Při zápisu došlo k chybě. Zkuste nižší rychlost vypalování (např. 8x) a nové CD-R. Tento disk už nejspíš nepůjde použít.")),
+        "access": (tr("Mechanika není dostupná"), tr("Mechaniku {d} nelze otevřít. Zavřete ostatní programy, které s mechanikou pracují (přehrávač, jiný vypalovací program), případně spusťte Re-Master jako správce.", d=d)),
+        "generic": (tr("Vypalování se nezdařilo"), tr("Vypalování se nezdařilo. Podrobnosti najdete v protokolu pod tlačítky.")),
+    }
+    return BurnError(*texts[key])
+
+
+def _run_cdrdao(cmd, work_dir, log, progress=None):
     import re
-    cdrdao = cdrdao or find_cdrdao()
-    if not cdrdao:
-        raise FileNotFoundError(tr("Vestavěný vypalovací modul cdrdao nebyl nalezen."))
-    cmd = [cdrdao, "simulate" if simulate else "write", "--device", drive.rstrip(":"),
-           "--driver", "generic-mmc:0x10", "-n", "--eject"]
-    if speed and speed.upper() != "MAX":
-        cmd += ["--speed", speed.lower().rstrip("x")]
-    cmd.append("disc.toc")
-    log(tr("Spouštím cdrdao: {cmd}", cmd=" ".join(cmd[1:])))
     flags = 0x08000000 if sys.platform == "win32" else 0  # CREATE_NO_WINDOW
     p = subprocess.Popen(cmd, cwd=work_dir, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                          creationflags=flags)
-    buf = b""
+    buf, lines = b"", []
     rx = re.compile(r"Wrote (\d+) of (\d+) MB")
     while True:
         ch = p.stdout.read(1)
@@ -168,13 +198,82 @@ def burn_cdrdao(work_dir, drive, speed="16x", simulate=False, log=print, progres
             if not line:
                 continue
             m = rx.search(line)
-            if m and progress:
-                done, total = int(m.group(1)), max(1, int(m.group(2)))
-                progress(done / total, line)
-            elif not m:
+            if m:
+                if progress:
+                    progress(int(m.group(1)) / max(1, int(m.group(2))), line)
+            else:
+                lines.append(line)
                 log(line)
         else:
             buf += ch
-    rc = p.wait()
-    log(tr("Vypáleno bez chyb.") if rc == 0 else tr("cdrdao skončil s chybou (kód {code}).", code=rc))
-    return rc
+    return p.wait(), "\n".join(lines)
+
+
+def burn_cdrdao(work_dir, drive, speed="16x", simulate=False, verify=False, log=print,
+                progress=None, cdrdao=None):
+    """Vypálí disc.toc z pracovní složky programem cdrdao (Disc-At-Once, CD-TEXT).
+
+    Při chybě vyvolá BurnError se srozumitelným vysvětlením."""
+    cdrdao = cdrdao or find_cdrdao()
+    if not cdrdao:
+        raise BurnError(tr("Vypalování se nezdařilo"), tr("Vestavěný vypalovací modul cdrdao nebyl nalezen."))
+    dev = drive.rstrip(":")
+    cmd = [cdrdao, "simulate" if simulate else "write", "--device", dev,
+           "--driver", "generic-mmc:0x10", "-n"]
+    if not (verify and not simulate):
+        cmd.append("--eject")
+    if speed and speed.upper() != "MAX":
+        cmd += ["--speed", speed.lower().rstrip("x")]
+    cmd.append("disc.toc")
+    log(tr("Spouštím cdrdao: {cmd}", cmd=" ".join(cmd[1:])))
+    rc, out = _run_cdrdao(cmd, work_dir, log, progress)
+    if rc != 0:
+        raise explain_cdrdao(out, drive)
+    if verify and not simulate:
+        verify_disc(cdrdao, work_dir, drive, log)
+    log(tr("Zkušební zápis proběhl bez chyb.") if simulate else tr("Vypáleno bez chyb."))
+    return 0
+
+
+def _toc_tracks(text):
+    """Délky stop v rámcích (1/75 s) a názvy z TOC souboru cdrdao."""
+    import re
+    tracks, cur = [], None
+    for line in text.splitlines():
+        line = line.strip()
+        if line.startswith("TRACK AUDIO"):
+            cur = dict(frames=0, title="")
+            tracks.append(cur)
+        elif cur is not None:
+            m = re.match(r'(?:AUDIO)?FILE\s+"[^"]*"\s+\S+\s+(\d+):(\d+):(\d+)', line)
+            if m:
+                mm, ss, ff = map(int, m.groups())
+                cur["frames"] += (mm * 60 + ss) * 75 + ff
+            m = re.match(r'TITLE\s+"(.*)"', line)
+            if m and not cur["title"]:
+                cur["title"] = m.group(1)
+    return tracks
+
+
+def verify_disc(cdrdao, work_dir, drive, log):
+    """Kontrola po vypálení: načte z disku obsah (TOC) a CD-TEXT a porovná je s tím, co se mělo zapsat."""
+    import os
+    log(tr("Kontroluji vypálený disk…"))
+    out_toc = os.path.join(work_dir, "verify.toc")
+    if os.path.exists(out_toc):
+        os.remove(out_toc)
+    rc, out = _run_cdrdao([cdrdao, "read-toc", "--device", drive.rstrip(":"), "verify.toc"], work_dir, log)
+    from .drives import eject
+    eject(drive)
+    if rc != 0 or not os.path.exists(out_toc):
+        raise BurnError(tr("Kontrola se nezdařila"), tr("Vypálený disk se nepodařilo přečíst. Zkuste ho přehrát v přehrávači."))
+    with open(os.path.join(work_dir, "disc.toc"), encoding="utf-8") as f:
+        want = f.read()
+    with open(out_toc, encoding="utf-8", errors="replace") as f:
+        got = f.read()
+    wn = len([l for l in want.splitlines() if l.strip().startswith("TRACK AUDIO")])
+    gt = _toc_tracks(got)
+    if len(gt) != wn:
+        raise BurnError(tr("Kontrola se nezdařila"), tr("Na disku je {got} stop místo {want}.", got=len(gt), want=wn))
+    has_text = "CD_TEXT" in got
+    log(tr("Kontrola v pořádku: {n} stop{cdtext}.", n=wn, cdtext=tr(", CD-TEXT přečten") if has_text else ""))

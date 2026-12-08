@@ -159,24 +159,101 @@ EN = {
 }
 
 
+EN.update({
+    "Zastavuji po dokončení aktuální skladby…": "Stopping after the current track…",
+    "Jen aplikace Spotify": "Spotify app only",
+    "Veškeré zvuky z počítače": "All sounds from the computer",
+    "Tag": "Tag", "Žánr:": "Genre:",
+    "Postup: ve Spotify vypněte Prolínání skladeb, Automix a Normalizaci hlasitosti, kvalitu nastavte na Velmi vysoká. Hlasitost Spotify i Windows na 100 %. Klikněte na Začít nahrávat, pak ve Spotify spusťte album od první skladby. Se zdrojem „Jen aplikace Spotify“ se nenahraje nic jiného (video, upozornění). Se zdrojem „Veškeré zvuky z počítače“ během záznamu nepouštějte jiné zvuky.":
+        "How to: in Spotify turn off Crossfade, Automix and Normalize volume and set quality to Very high. Set Spotify and Windows volume to 100 %. Click Start recording, then play the album in Spotify from the first track. With the “Spotify app only” source nothing else is recorded (videos, notifications). With “All sounds from the computer” don't play other sounds while recording.",
+    "Automaticky oříznout ticho": "Trim silence automatically",
+    "Zastaveno – zpracováno {d} z {n} skladeb": "Stopped – {d} of {n} tracks processed",
+    "Zapsat bez diakritiky": "Write without accents",
+    "Zápis": "Writing",
+    "Vestavěná aplikace (CDRDAO)": "Built-in application (CDRDAO)",
+    "Externí aplikace ImgBurn": "External application ImgBurn",
+    " (není nainstalována)": " (not installed)",
+    "Test zápisu bez vypálení": "Test write without burning",
+    "💿 Vypálit Audio CD": "💿 Burn Audio CD",
+    "V mechanice {d} je prázdné {m} – {t} volného místa": "Blank {m} in drive {d} – {t} free",
+    "Znovu načíst mechaniky (např. po připojení externí vypalovačky)": "Reload drives (e.g. after connecting an external burner)",
+    "Skladeb: {n}   Celkem: {t} z {cap}": "Tracks: {n}   Total: {t} of {cap}",
+    "   ⚠ Nevejde se na CD!": "   ⚠ Doesn't fit on the CD!",
+    "Chybí disk": "No disc",
+    "V mechanice {d} není disk. Vložte prázdné CD-R a spusťte vypalování znovu.": "There's no disc in drive {d}. Insert a blank CD-R and start burning again.",
+    "Disk není prázdný": "Disc isn't blank",
+    "Disk v mechanice {d} už obsahuje data. Vložte prázdné CD-R, nebo smazané CD-RW.": "The disc in drive {d} already contains data. Insert a blank CD-R or an erased CD-RW.",
+    "Nevhodný disk": "Unsuitable disc",
+    "V mechanice {d} je {m}. Audio CD lze vypálit jen na CD-R nebo CD-RW.": "Drive {d} contains a {m}. An audio CD can only be burned to CD-R or CD-RW.",
+    "Nedostatek místa": "Not enough space",
+    "Skladby trvají {t}, ale na vložený disk se vejde jen {cap}. Odeberte některé skladby, nebo použijte 80minutové CD-R.":
+        "The tracks last {t} but the inserted disc only holds {cap}. Remove some tracks or use an 80-minute CD-R.",
+    "Nejdřív přidejte skladby.": "Add tracks first.",
+    "Vložte prázdné CD-R do mechaniky {d}": "Insert a blank CD-R into drive {d}",
+    "Mechanika nenalezena": "No drive found",
+    "Nebyla nalezena žádná vypalovací mechanika. Připojte ji a klikněte na tlačítko ⟳ vedle výběru mechaniky.":
+        "No CD writer was found. Connect it and click the ⟳ button next to the drive list.",
+    "Vybraná vypalovací aplikace není k dispozici.": "The selected burning application isn't available.",
+    "Disk v mechanice {d} není prázdný": "The disc in drive {d} isn't blank",
+    "Vypalování probíhá v okně ImgBurn.": "Burning runs in the ImgBurn window.",
+    "V mechanice {d} je {m} – pro audio CD vložte CD-R": "Drive {d} contains a {m} – insert a CD-R for an audio CD",
+    "Zkušební zápis…": "Test write…",
+    "Zkušební zápis proběhl bez chyb": "Test write finished without errors",
+    "Zkušební zápis proběhl bez chyb.": "Test write finished without errors.",
+    "Vypáleno bez chyb – vložte další prázdné CD-R": "Burned without errors – insert another blank CD-R",
+    "Vypalování se nezdařilo": "Burning failed",
+    "Vypalovací mechanika nebyla nalezena": "No CD writer found",
+    "Zkušební zápis – {p} %": "Test write – {p} %",
+    "Kontroluji vypálený disk…": "Verifying the burned disc…",
+    "Kontrola v pořádku: {n} stop{cdtext}.": "Verification OK: {n} tracks{cdtext}.",
+    ", CD-TEXT přečten": ", CD-TEXT read",
+    "Skladby se na vložený disk nevejdou. Použijte 80minutové CD-R, nebo odeberte některé skladby.":
+        "The tracks don't fit on the inserted disc. Use an 80-minute CD-R or remove some tracks.",
+    "Do mechaniky {d} je vložený disk, na který nelze zapsat audio CD. Použijte prázdné CD-R.":
+        "The disc in drive {d} can't hold an audio CD. Use a blank CD-R.",
+    "Zápis se nezdařil": "Write failed",
+    "Při zápisu došlo k chybě. Zkuste nižší rychlost vypalování (např. 8x) a nové CD-R. Tento disk už nejspíš nepůjde použít.":
+        "An error occurred while writing. Try a lower burning speed (e.g. 8x) and a new CD-R. This disc probably can't be used anymore.",
+    "Mechanika není dostupná": "Drive not available",
+    "Mechaniku {d} nelze otevřít. Zavřete ostatní programy, které s mechanikou pracují (přehrávač, jiný vypalovací program), případně spusťte Re-Master jako správce.":
+        "Drive {d} can't be opened. Close other programs using the drive (player, another burning program) or run Re-Master as administrator.",
+    "Vypalování se nezdařilo. Podrobnosti najdete v protokolu pod tlačítky.": "Burning failed. Details are in the log below the buttons.",
+    "Kontrola se nezdařila": "Verification failed",
+    "Vypálený disk se nepodařilo přečíst. Zkuste ho přehrát v přehrávači.": "The burned disc couldn't be read. Try playing it in a player.",
+    "Na disku je {got} stop místo {want}.": "The disc has {got} tracks instead of {want}.",
+})
+
+
 HELP = {
     "cs": {
-        "ascii": "Doporučujeme nechat zapnuté.\n\nCD-TEXT podle normy spolehlivě podporuje jen znaky bez "
-                 "diakritiky (ASCII). Většina CD přehrávačů a autorádií by české znaky jako č, ř, ž zobrazila "
-                 "chybně nebo vůbec.\n\nNázvy se na CD zapíší bez háčků a čárek, např. „Druha tvar“. "
-                 "Vaše soubory ani jejich tagy se nemění.",
-        "partial": "Doporučujeme nechat vypnuté.\n\nNeúplná skladba vznikne, když záznam spustíte, až skladba "
-                   "hraje, nebo ho zastavíte před jejím koncem. Takové skladby se standardně neukládají, aby se "
-                   "vám na CD nedostaly useknuté písně.\n\nZapněte, jen pokud chcete zachovat i část skladby.",
+        "ascii": "Doporučujeme nechat zapnuté. CD-TEXT podle normy spolehlivě podporuje jen znaky bez diakritiky, "
+                 "takže většina CD přehrávačů a autorádií by české znaky jako č, ř, ž zobrazila chybně nebo vůbec. "
+                 "Názvy se na CD zapíší bez háčků a čárek (např. „Druha tvar“), vaše soubory ani tagy se nemění.",
+        "partial": "Doporučujeme nechat vypnuté. Neúplná skladba vznikne, když záznam spustíte, až skladba hraje, "
+                   "nebo ho zastavíte před jejím koncem. Takové skladby se standardně neukládají, aby se na CD "
+                   "nedostaly useknuté písně. Zapněte, jen pokud chcete zachovat i část skladby.",
+        "trim": "Doporučujeme nechat zapnuté. Odstraní ticho a šum na začátku a na konci skladby. Nástup prvního "
+                "tónu zůstane zachovaný a konec dostane krátké doznění, aby nelupal. Mezery mezi skladbami pak "
+                "nastavíte přesně na záložce Vypalování.",
+        "simulate": "Mechanika projde celým vypalováním, ale laser na disk nic nezapíše. Hodí se k ověření, "
+                    "že vypalování s vaší mechanikou a diskem funguje. Disk zůstane prázdný a lze ho pak normálně vypálit.",
+        "verify": "Po vypálení aplikace přečte z disku seznam stop a CD-TEXT a porovná je s tím, co se mělo zapsat. "
+                  "Trvá to jen pár sekund a odhalí vadně vypálený disk.",
     },
     "en": {
-        "ascii": "We recommend keeping this on.\n\nBy the standard, CD-TEXT reliably supports only characters "
-                 "without accents (ASCII). Most CD players and car stereos would show accented letters wrongly "
-                 "or not at all.\n\nTitles are written to the CD without accents, e.g. “Druha tvar”. "
-                 "Your files and their tags aren't changed.",
-        "partial": "We recommend keeping this off.\n\nA track is incomplete when you start recording while it's "
-                   "already playing or stop before it ends. Such tracks aren't saved by default so cut-off "
-                   "songs don't end up on your CD.\n\nTurn it on only if you want to keep part of a track.",
+        "ascii": "We recommend keeping this on. By the standard, CD-TEXT reliably supports only characters without "
+                 "accents, so most CD players and car stereos would show accented letters wrongly or not at all. "
+                 "Titles are written without accents (e.g. “Druha tvar”); your files and tags aren't changed.",
+        "partial": "We recommend keeping this off. A track is incomplete when you start recording while it's already "
+                   "playing or stop before it ends. Such tracks aren't saved by default so cut-off songs don't end up "
+                   "on your CD. Turn it on only if you want to keep part of a track.",
+        "trim": "We recommend keeping this on. Removes silence and noise at the start and end of each track. The "
+                "first note's attack is kept and the end gets a short fade so it doesn't click. You then set the "
+                "exact gaps between tracks on the Burning tab.",
+        "simulate": "The drive goes through the whole burning process but the laser doesn't write anything. Use it "
+                    "to check that burning works with your drive and disc. The disc stays blank and can be burned normally.",
+        "verify": "After burning, the application reads the track list and CD-TEXT back from the disc and compares "
+                  "them with what should have been written. It only takes a few seconds and reveals a faulty disc.",
     },
 }
 

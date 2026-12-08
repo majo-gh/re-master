@@ -10,34 +10,36 @@ from core.i18n import tr
 
 THEMES = {
     "dark": dict(bg="#1f1f1f", track="#2C2C2A", teal="#5DCAA5", tealD="#1D9E75", coral="#F0997B",
-                 purple="#AFA9EC", dim="#5F5E5A", txt="#D3D1C7", burn="#3C3489", disc="#444441",
-                 sheen=QColor(255, 255, 255, 64)),
+                 coralD="#D85A30", purple="#AFA9EC", dim="#5F5E5A", txt="#D3D1C7", disc="#444441",
+                 ok="#5DCAA5", err="#F0997B", sheen=QColor(255, 255, 255, 64)),
     "light": dict(bg="#F1EFE8", track="#D3D1C7", teal="#1D9E75", tealD="#0F6E56", coral="#D85A30",
-                  purple="#534AB7", dim="#B4B2A9", txt="#444441", burn="#AFA9EC", disc="#D3D1C7",
-                  sheen=QColor(255, 255, 255, 204)),
+                  coralD="#993C1D", purple="#534AB7", dim="#B4B2A9", txt="#444441", disc="#D3D1C7",
+                  ok="#0F6E56", err="#993C1D", sheen=QColor(255, 255, 255, 204)),
 }
+
+TEXT_H = 22  # řádek se stavovým textem nad animací
 
 
 class Banner(QWidget):
+    """Animovaný pruh pod hlavičkou. Animuje se jen při práci, jinak ukazuje statický obrázek."""
     MODES = ("rec", "rm", "cd")
 
     def __init__(self, theme="dark"):
         super().__init__()
-        self.setFixedHeight(64)
+        self.setFixedHeight(84)
         self.mode = "rec"
         self.busy = {m: False for m in self.MODES}
         self.text = {"rec": tr("Připraveno k záznamu"), "rm": tr("Připraveno k remasteru"), "cd": tr("Vložte prázdné CD-R")}
-        self.frac = {m: None for m in self.MODES}  # skutečný průběh 0..1, None = animovaný
+        self.state = {m: "normal" for m in self.MODES}   # normal / done / error
+        self.frac = {m: None for m in self.MODES}
         self.set_theme(theme)
         self.t = 0.0
-        self.prog = 0.0
         self.burn_p = 0.0
         self.parts = []
         n = 40
         self.eq, self.eq_t, self.peaks = [0.2] * n, [0.2] * n, [0.0] * n
         self.timer = QTimer(self)
         self.timer.timeout.connect(self._tick)
-        self.timer.start(16)
 
     # ------------------------------------------------------------ API
     def set_theme(self, theme):
@@ -46,22 +48,36 @@ class Banner(QWidget):
 
     def set_mode(self, mode):
         self.mode = mode
+        self._update_timer()
         self.update()
 
     def set_busy(self, mode, busy):
         self.busy[mode] = busy
-        if not busy:
+        if busy:
+            self.state[mode] = "normal"
+        else:
             self.frac[mode] = None
+            self.parts.clear()
+        self._update_timer()
+        self.update()
 
-    def set_status(self, mode, text, frac=None):
+    def set_status(self, mode, text, frac=None, state="normal"):
         self.text[mode] = text
         self.frac[mode] = frac
+        self.state[mode] = state
+        self.update()
+
+    def _update_timer(self):
+        if self.busy[self.mode]:
+            if not self.timer.isActive():
+                self.timer.start(16)
+        else:
+            self.timer.stop()
 
     # ------------------------------------------------------------ kreslení
     def _tick(self):
         self.t += 1 / 60
-        if self.isVisible():
-            self.update()
+        self.update()
 
     def _rr(self, p, x, y, w, h, r, color):
         path = QPainterPath()
@@ -74,117 +90,124 @@ class Banner(QWidget):
         p.fillRect(self.rect(), self.c["bg"])
         busy = self.busy[self.mode]
         {"rec": self._rec, "rm": self._eq, "cd": self._cd}[self.mode](p, busy)
+        self._status(p)
         p.end()
 
-    def _font(self, p):
-        f = QFont(self.font()); f.setPixelSize(11); p.setFont(f)
+    def _status(self, p):
+        """Stavový text vpravo nahoře – stejně na všech záložkách."""
+        st = self.state[self.mode]
+        f = QFont(self.font()); f.setPixelSize(12)
+        f.setBold(st in ("done", "error"))
+        p.setFont(f)
+        col = self.c["ok"] if st == "done" else self.c["err"] if st == "error" else self.c["txt"]
+        p.setPen(col)
+        p.drawText(QRectF(10, 3, self.width() - 22, TEXT_H - 3), Qt.AlignRight | Qt.AlignVCenter,
+                   self.text[self.mode])
 
     def _rec(self, p, busy):
+        """Zvuková vlna s bublinami, které letí do šipky stahování."""
         c, W, t = self.c, self.width(), self.t
-        sp = 1.0 if busy else 0.25
-        wx = 110
-        pen = QPen(c["teal"] if busy else c["dim"], 2); p.setPen(pen)
+        top, H = TEXT_H, self.height() - TEXT_H
+        mid = top + H / 2
+        col = c["teal"] if busy else c["dim"]
+        ax = W - 46
+        wx = int(W * 0.55)
+        p.setPen(QPen(col, 2))
         path = QPainterPath()
         for x in range(wx):
-            a = 14 if busy else 5
-            y = 26 + math.sin(x * 0.18 - t * 4 * sp) * a * math.sin(x * 0.03 + t) * (x / wx)
+            if busy:
+                y = mid + math.sin(x * 0.18 - t * 4) * 14 * math.sin(x * 0.03 + t) * (x / wx)
+            else:
+                y = mid + math.sin(x * 0.18) * 9 * math.sin(x * 0.03 + 1.2) * (x / wx)
             (path.lineTo if x else path.moveTo)(x + 12, y)
         p.drawPath(path)
-        if random.random() < (0.7 if busy else 0.12):
-            self.parts.append([wx + 14, 26 + (random.random() - 0.5) * 16, 2 + random.random() * 2])
-        bx = wx + 30
-        bw = W - bx - 70
-        self._rr(p, bx, 20, bw, 12, 6, c["track"])
-        frac = self.frac["rec"]
-        self.prog = frac if frac is not None else (self.prog + 0.0025 * sp * 3) % 1
-        fw = max(12, bw * self.prog)
-        self._rr(p, bx, 20, fw, 12, 6, c["teal"] if busy else c["dim"])
-        p.save()
-        clip = QPainterPath(); clip.addRoundedRect(QRectF(bx, 20, fw, 12), 6, 6); p.setClipPath(clip)
-        p.setPen(QPen(c["tealD"] if busy else c["track"], 4))
-        o = (t * 30 * sp) % 14
-        s = -20
-        while s < bw:
-            p.drawLine(QPointF(bx + s + o, 34), QPointF(bx + s + o + 10, 18)); s += 14
-        p.restore()
-        p.setPen(Qt.NoPen); p.setBrush(c["teal"] if busy else c["dim"])
-        for part in list(self.parts):
-            part[0] += part[2] * (1.5 if busy else 0.6)
-            part[1] += (26 - part[1]) * 0.05
-            p.drawEllipse(QPointF(part[0], part[1]), 2, 2)
-            if part[0] > bx + fw:
-                self.parts.remove(part)
-        ax = W - 46
-        bob = math.sin(t * 6 * sp) * 3
-        pen = QPen(c["teal"] if busy else c["dim"], 2.5); pen.setCapStyle(Qt.RoundCap); p.setPen(pen)
-        p.drawLine(QPointF(ax, 14 + bob), QPointF(ax, 34 + bob))
-        p.drawLine(QPointF(ax - 7, 27 + bob), QPointF(ax, 34 + bob))
-        p.drawLine(QPointF(ax, 34 + bob), QPointF(ax + 7, 27 + bob))
-        p.drawLine(QPointF(ax - 11, 40), QPointF(ax + 11, 40))
-        self._font(p); p.setPen(c["txt"])
-        p.drawText(QPointF(bx, 52), self.text["rec"])
+        p.setPen(Qt.NoPen); p.setBrush(col)
+        if busy:
+            if random.random() < 0.7:
+                self.parts.append([wx + 14, mid + (random.random() - 0.5) * 18, 2 + random.random() * 2.5])
+            for part in list(self.parts):
+                part[0] += part[2] * 1.6
+                part[1] += (mid - part[1]) * 0.04
+                p.drawEllipse(QPointF(part[0], part[1]), 2.2, 2.2)
+                if part[0] > ax - 14:
+                    self.parts.remove(part)
+        else:
+            for i, x in enumerate(range(wx + 24, ax - 24, 26)):  # statické bubliny
+                p.drawEllipse(QPointF(x, mid + (4 if i % 2 else -4)), 2.2, 2.2)
+        bob = math.sin(t * 6) * 3 if busy else 0
+        pen = QPen(col, 2.5); pen.setCapStyle(Qt.RoundCap); p.setPen(pen)
+        y0, y1 = mid - 12 + bob, mid + 6 + bob
+        p.drawLine(QPointF(ax, y0), QPointF(ax, y1))
+        p.drawLine(QPointF(ax - 7, y1 - 7), QPointF(ax, y1))
+        p.drawLine(QPointF(ax, y1), QPointF(ax + 7, y1 - 7))
+        p.drawLine(QPointF(ax - 11, mid + 13), QPointF(ax + 11, mid + 13))
 
     def _eq(self, p, busy):
-        c, W, H = self.c, self.width(), self.height()
+        c, W = self.c, self.width()
+        top, H = TEXT_H + 2, self.height() - TEXT_H - 2
         n, gap = len(self.eq), 4
         bw = (W - 24 - gap * (n - 1)) / n
         p.setPen(Qt.NoPen)
+        span = H - 8
         for i in range(n):
-            if random.random() < (0.25 if busy else 0.05):
-                base = math.exp(-((i - n * 0.3) / (n * 0.35)) ** 2)
-                self.eq_t[i] = (min(1, 0.15 + base * 0.7 + random.random() * 0.35) if busy
-                                else 0.08 + base * 0.25 + random.random() * 0.1)
-            self.eq[i] += (self.eq_t[i] - self.eq[i]) * (0.25 if busy else 0.08)
-            self.peaks[i] = max(self.peaks[i] - 0.006, self.eq[i])
-            h = self.eq[i] * (H - 14)
+            base = math.exp(-((i - n * 0.3) / (n * 0.35)) ** 2)
+            if busy:
+                if random.random() < 0.25:
+                    self.eq_t[i] = min(1, 0.15 + base * 0.7 + random.random() * 0.35)
+                self.eq[i] += (self.eq_t[i] - self.eq[i]) * 0.25
+                self.peaks[i] = max(self.peaks[i] - 0.006, self.eq[i])
+                lvl, pk = self.eq[i], self.peaks[i]
+            else:
+                lvl = 0.12 + base * 0.45
+                pk = lvl + 0.06
+            h = lvl * span
             x = 12 + i * (bw + gap)
+            bottom = top + H - 4
             for s in range(int(h / 5)):
-                f = s * 5 / (H - 14)
-                col = c["coral"] if f > 0.75 else c["purple"] if f > 0.5 else (c["teal"] if busy else c["dim"])
-                p.fillRect(QRectF(x, H - 6 - s * 5 - 4, bw, 3.5), col)
-            p.fillRect(QRectF(x, H - 6 - self.peaks[i] * (H - 14) - 2, bw, 2), c["coral"] if busy else c["dim"])
-        if self.text["rm"]:
-            self._font(p)
-            fm = p.fontMetrics()
-            tw = fm.horizontalAdvance(self.text["rm"]) + 12
-            self._rr(p, W - tw - 10, 6, tw, 18, 4, c["bg"])
-            p.setPen(c["txt"])
-            p.drawText(QPointF(W - tw - 4, 19), self.text["rm"])
+                f = s * 5 / span
+                col = (c["coral"] if f > 0.75 else c["purple"] if f > 0.5 else c["teal"]) if busy else c["dim"]
+                p.fillRect(QRectF(x, bottom - s * 5 - 4, bw, 3.5), col)
+            p.fillRect(QRectF(x, bottom - pk * span - 2, bw, 2), c["coral"] if busy else c["dim"])
 
     def _cd(self, p, busy):
+        """Disk, laser zapisuje od středu k okraji; vpravo ukazatel po stopách. Oranžová jako šipky v hlavičce."""
         c, W, t = self.c, self.width(), self.t
-        sp = 1.0 if busy else 0.2
-        cx, cy, R, r0 = 44, 32, 27, 7
+        cy = TEXT_H + (self.height() - TEXT_H) / 2
+        cx, R, r0 = 44, 26, 7
         frac = self.frac["cd"]
-        self.burn_p = frac if frac is not None else (self.burn_p + 0.0012 * sp * 3) % 1
-        rb = r0 + 3 + (R - r0 - 3) * self.burn_p
+        if busy:
+            self.burn_p = frac if frac is not None else (self.burn_p + 0.0036) % 1
+        prog = self.burn_p if busy else 0.0
+        rb = r0 + 3 + (R - r0 - 3) * prog
+        burned = QColor(c["coral"]); burned.setAlpha(190)
         p.setPen(Qt.NoPen)
         p.setBrush(c["disc"]); p.drawEllipse(QPointF(cx, cy), R, R)
-        p.setBrush(c["burn"] if busy else c["track"]); p.drawEllipse(QPointF(cx, cy), rb, rb)
-        p.save(); p.translate(cx, cy); p.rotate(math.degrees(t * 8 * sp))
-        pen = QPen(c["sheen"], 3); p.setPen(pen); p.setBrush(Qt.NoBrush)
+        if busy:
+            p.setBrush(burned); p.drawEllipse(QPointF(cx, cy), rb, rb)
+        p.save(); p.translate(cx, cy); p.rotate(math.degrees(t * 8) if busy else 25)
+        p.setPen(QPen(c["sheen"], 3)); p.setBrush(Qt.NoBrush)
         for rad, a0, a1 in ((R - 6, -0.4, 0.4), (R - 12, 2.7, 3.4)):
             p.drawArc(QRectF(-rad, -rad, 2 * rad, 2 * rad), int(-math.degrees(a1) * 16), int(math.degrees(a1 - a0) * 16))
         p.restore()
         p.setPen(Qt.NoPen); p.setBrush(c["bg"]); p.drawEllipse(QPointF(cx, cy), r0, r0)
         p.setPen(QPen(c["dim"], 1)); p.setBrush(Qt.NoBrush); p.drawEllipse(QPointF(cx, cy), R, R)
+        # krátký laser: paprsek + hlavička, v krajní poloze nezasahuje do ukazatele
         lx = cx + rb
         lc = c["coral"] if busy else c["dim"]
-        p.setPen(QPen(lc, 2 if busy else 1)); p.drawLine(QPointF(lx, cy), QPointF(lx + 40, cy - 16))
+        p.setPen(QPen(lc, 2 if busy else 1)); p.drawLine(QPointF(lx, cy), QPointF(lx + 9, cy - 8))
         p.setPen(Qt.NoPen); p.setBrush(lc)
-        rad = 3 + math.sin(t * 20) if busy else 2
+        rad = (3 + math.sin(t * 20)) if busy else 2
         p.drawEllipse(QPointF(lx, cy), rad, rad)
-        p.drawRect(QRectF(lx + 38, cy - 22, 22, 10))
-        bx, trk = 130, 10
-        bw = W - bx - 20
-        self._font(p); p.setPen(c["txt"]); p.drawText(QPointF(bx, 22), self.text["cd"])
+        p.drawRoundedRect(QRectF(lx + 7, cy - 13, 10, 6), 1.5, 1.5)
+        bx, trk = 110, 10
+        bw = W - bx - 16
         sw = (bw - (trk - 1) * 4) / trk
         for i in range(trk):
             x = bx + i * (sw + 4)
-            f = max(0.0, min(1.0, self.burn_p * trk - i))
-            self._rr(p, x, 32, sw, 10, 3, c["track"])
+            f = max(0.0, min(1.0, prog * trk - i))
+            self._rr(p, x, cy - 5, sw, 10, 3, c["track"])
             if f > 0:
-                self._rr(p, x, 32, sw * f, 10, 3, c["purple"] if busy else c["dim"])
+                self._rr(p, x, cy - 5, sw * f, 10, 3, c["coral"])
 
 
 class Logo(QWidget):
