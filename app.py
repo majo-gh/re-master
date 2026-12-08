@@ -777,6 +777,9 @@ def apply_theme(app, theme):
     if theme == "dark":
         base, win, text, mid, btn = "#191919", "#232323", "#E6E4DD", "#5F5E5A", "#2C2C2A"
         hl, hltext = "#1D9E75", "#FFFFFF"
+    elif theme == "gray":
+        base, win, text, mid, btn = "#E6E5E0", "#D3D1CB", "#2C2C2A", "#8E8C85", "#C2C0B9"
+        hl, hltext = "#0F6E56", "#FFFFFF"
     else:
         base, win, text, mid, btn = "#FFFFFF", "#F7F6F2", "#2C2C2A", "#B4B2A9", "#ECEAE3"
         hl, hltext = "#1D9E75", "#FFFFFF"

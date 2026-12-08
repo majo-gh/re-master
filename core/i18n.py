@@ -226,7 +226,7 @@ EN.update({
 
 
 EN.update({
-    "Vzhled a jazyk": "Appearance and language", "Tmavý": "Dark", "Světlý": "Light",
+    "Vzhled a jazyk": "Appearance and language", "Tmavý": "Dark", "Šedý": "Gray", "Světlý": "Light",
     "Režim zobrazení:": "Display mode:", "Jazyk:": "Language:",
     "Jen aplikace Spotify: nahrává se pouze zvuk Spotify, ostatní zvuky počítače se do záznamu nedostanou (Windows 11). Veškeré zvuky z počítače: nahrává se vše, co počítač přehrává, proto během záznamu nepouštějte jiné zvuky.":
         "Spotify app only: only Spotify's audio is recorded, other computer sounds don't get into the recording (Windows 11). All sounds from the computer: everything the computer plays is recorded, so don't play other sounds while recording.",

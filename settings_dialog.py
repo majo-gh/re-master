@@ -21,9 +21,9 @@ class SettingsDialog(QDialog):
 
         # --- vzhled a jazyk
         g = QGroupBox(tr("Vzhled a jazyk")); f = QFormLayout(g)
-        self.dark = QRadioButton(tr("Tmavý")); self.light = QRadioButton(tr("Světlý"))
-        (self.dark if main.theme == "dark" else self.light).setChecked(True)
-        row = QHBoxLayout(); row.addWidget(self.dark); row.addWidget(self.light); row.addStretch(1)
+        self.dark = QRadioButton(tr("Tmavý")); self.gray = QRadioButton(tr("Šedý")); self.light = QRadioButton(tr("Světlý"))
+        {"dark": self.dark, "gray": self.gray}.get(main.theme, self.light).setChecked(True)
+        row = QHBoxLayout(); row.addWidget(self.dark); row.addWidget(self.gray); row.addWidget(self.light); row.addStretch(1)
         f.addRow(tr("Režim zobrazení:"), row)
         self.lang = QComboBox(); self.lang.addItem("Čeština", "cs"); self.lang.addItem("English", "en")
         self.lang.setCurrentIndex(0 if main.lang == "cs" else 1); self.lang.setFixedWidth(160)
@@ -144,4 +144,4 @@ class SettingsDialog(QDialog):
         for ev, c in self.snd.items():
             self.s.setValue(f"notify/{ev}", c.currentData() if c.currentData() != CUSTOM else "")
         self.accept()
-        self.main.apply_settings(theme="dark" if self.dark.isChecked() else "light", lang=self.lang.currentData())
+        self.main.apply_settings(theme="dark" if self.dark.isChecked() else "gray" if self.gray.isChecked() else "light", lang=self.lang.currentData())
