@@ -42,10 +42,12 @@ class SettingsDialog(QDialog):
         else:
             self.source.setCurrentIndex(0 if self.s.value("rec/source", "spotify") == "spotify" else 1)
         f.addRow(tr("Zdroj zvuku:"), self.source)
-        note = QLabel(tr("Jen aplikace Spotify: nahrává se pouze zvuk Spotify, ostatní zvuky počítače se do záznamu nedostanou (Windows 11). "
-                         "Veškeré zvuky z počítače: nahrává se vše, co počítač přehrává, proto během záznamu nepouštějte jiné zvuky."))
+        lines = [tr("<b>Jen aplikace Spotify</b> - nahrává se pouze zvuk z aplikace Spotify, ostatní zvuky z počítače a ostatních aplikací se do záznamu nedostanou."),
+                 tr("<b>Veškeré zvuky z počítače</b> - nahrává se vše, co v počítači přehrajete. Proto během záznamu nepouštějte jiné zvuky či aplikace.")]
         if not supported():
-            note.setText(note.text() + " " + tr("Záznam jen z aplikace Spotify vyžaduje Windows 11. Ve Windows 10 použijte jako zdroj Veškeré zvuky z počítače."))
+            lines.append(tr("Volba <b>Jen aplikace Spotify</b> je dostupná pouze pro operační systém Windows 11."))
+        note = QLabel("<br>".join(lines))
+        note.setTextFormat(Qt.RichText)
         note.setWordWrap(True); note.setStyleSheet("color: #888780;")
         f.addRow(note)
         lay.addWidget(g)

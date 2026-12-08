@@ -231,6 +231,12 @@ EN.update({
     "Jen aplikace Spotify: nahrává se pouze zvuk Spotify, ostatní zvuky počítače se do záznamu nedostanou (Windows 11). Veškeré zvuky z počítače: nahrává se vše, co počítač přehrává, proto během záznamu nepouštějte jiné zvuky.":
         "Spotify app only: only Spotify's audio is recorded, other computer sounds don't get into the recording (Windows 11). All sounds from the computer: everything the computer plays is recorded, so don't play other sounds while recording.",
     "Zvuková oznámení": "Sound notifications",
+    "<b>Jen aplikace Spotify</b> - nahrává se pouze zvuk z aplikace Spotify, ostatní zvuky z počítače a ostatních aplikací se do záznamu nedostanou.":
+        "<b>Spotify app only</b> - records only the audio from the Spotify app; other sounds from the computer and other applications don't get into the recording.",
+    "<b>Veškeré zvuky z počítače</b> - nahrává se vše, co v počítači přehrajete. Proto během záznamu nepouštějte jiné zvuky či aplikace.":
+        "<b>All sounds from the computer</b> - records everything you play on the computer. So don't play other sounds or applications while recording.",
+    "Volba <b>Jen aplikace Spotify</b> je dostupná pouze pro operační systém Windows 11.":
+        "The <b>Spotify app only</b> option is only available on Windows 11.",
     "Záznam dokončen:": "Recording finished:", "Remastering dokončen:": "Remastering finished:",
     "Vypalování dokončeno:": "Burning finished:", "Chyba:": "Error:",
     "Vlastní zvuk musí být ve formátu WAV.": "A custom sound must be a WAV file.",
