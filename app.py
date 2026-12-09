@@ -705,14 +705,43 @@ def list_keys(view, on_delete, on_insert, page=None):
 
     view._list_keys = _ListKeys(view, do_delete, do_insert)
     view.installEventFilter(view._list_keys)
-    on_insert = do_insert
     if page is not None:
-        from PySide6.QtGui import QShortcut, QKeySequence
-        for seq in (QKeySequence(Qt.Key_Insert), QKeySequence(Qt.KeypadModifier | Qt.Key_Insert)):
-            sc = QShortcut(seq, page)
-            sc.setContext(Qt.WidgetWithChildrenShortcut)
-            sc.activated.connect(on_insert)
-            page._ins_shortcuts = getattr(page, "_ins_shortcuts", []) + [sc]
+        _InsertKey.register(page, do_insert)
+
+
+class _InsertKey(QObject):
+    """Klávesa Insert pro celou záložku. Zachytává se na úrovni aplikace (ne přes QShortcut),
+    aby fungovala vždy: ať má fokus tlačítko, pole, seznam, nebo nic, a i na numerické klávesnici."""
+    _inst = None
+
+    def __init__(self):
+        super().__init__(QApplication.instance())
+        self.pages = []
+
+    @classmethod
+    def register(cls, page, fn):
+        if cls._inst is None:
+            cls._inst = cls()
+            QApplication.instance().installEventFilter(cls._inst)
+        cls._inst.pages.append((page, fn))
+
+    def eventFilter(self, obj, e):
+        from PySide6.QtCore import QEvent
+        if e.type() != QEvent.KeyPress or e.key() != Qt.Key_Insert or (e.modifiers() & ~Qt.KeypadModifier):
+            return False
+        if QApplication.activeModalWidget() is not None or QApplication.activePopupWidget() is not None:
+            return False
+        fw = QApplication.focusWidget()
+        for page, fn in self.pages:
+            try:
+                if not page.isVisible():
+                    continue
+                if fw is None or fw is page or page.isAncestorOf(fw) or fw.window() is page.window():
+                    QTimer.singleShot(0, fn)
+                    return True
+            except RuntimeError:          # záložka už neexistuje (např. po změně jazyka)
+                continue
+        return False
 
 
 def compact_rows(table):
