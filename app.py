@@ -251,8 +251,24 @@ class RecordTab(QWidget):
         bus.saved.connect(self._add_saved)
         self.log = LogBox("rec")
         lay.addWidget(self.log, 1)
-        bus.level.connect(lambda d: self.meter.setValue(int(max(-60, min(0, d)))))
+        # ukazatel hlasitosti s balistikou: rychlý náběh, pomalý pokles, překreslení 25× za sekundu –
+        # jinak by skákal s každým blokem zvuku a blikal
+        self._lvl_in, self._lvl_shown = -60.0, -60.0
+        bus.level.connect(self._level_in)
+        self._lvl_timer = QTimer(self); self._lvl_timer.timeout.connect(self._level_tick); self._lvl_timer.start(40)
         bus.now.connect(self.now.setText)
+
+    def _level_in(self, d):
+        self._lvl_in = max(self._lvl_in, float(max(-60.0, min(0.0, d))))   # špička od posledního překreslení
+
+    def _level_tick(self):
+        new, shown = self._lvl_in, self._lvl_shown
+        shown = new if new > shown else max(new, shown - 1.2)   # pokles asi 30 dB za sekundu
+        self._lvl_in = -60.0
+        if int(round(shown)) != int(round(self._lvl_shown)) or shown == -60.0:
+            if self.meter.value() != int(round(shown)):
+                self.meter.setValue(int(round(shown)))
+        self._lvl_shown = shown
 
     def _add_saved(self, path):
         if path and os.path.exists(path):
