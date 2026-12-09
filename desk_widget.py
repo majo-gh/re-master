@@ -100,8 +100,8 @@ class DeskWidget(QWidget):
         body = shape()
         # jemný rozmazaný stín: vrstvy od širokých a slabých po úzké, mírně posunuté dolů
         p.setPen(Qt.NoPen)
-        for i in range(12, 0, -1):
-            p.fillPath(shape(i * 0.9).translated(0, 3), QColor(0, 0, 0, 7))
+        for i in range(8, 0, -1):
+            p.fillPath(shape(i * 0.9).translated(0, 2), QColor(0, 0, 0, 4))
         p.fillPath(body, panel)
         p.setPen(QPen(edge, 1)); p.setBrush(Qt.NoBrush); p.drawPath(body)
 
