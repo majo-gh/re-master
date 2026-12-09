@@ -77,6 +77,9 @@ class SettingsDialog(QDialog):
         self.chain = QCheckBox(tr("Přidávat zpracované soubory do dalších záložek"))
         self.chain.setChecked(self.s.value("flow/chain", "true") == "true")
         tf.addRow("", ui.with_help(self.chain, "chain"))
+        self.rec_all = QCheckBox(tr("Přidávat nahrané soubory do dalších záložek"))
+        self.rec_all.setChecked(self.s.value("flow/rec_all", "false") == "true")
+        tf.addRow("", ui.with_help(self.rec_all, "rec_all"))
         sp = QWidget(); sp.setFixedHeight(10); f.addRow(sp)       # malá mezera nad oblastí Záložky
         f.addRow(tg)
         # --- samostatná oblast: miniaplikace na ploše
@@ -340,6 +343,7 @@ class SettingsDialog(QDialog):
         self.s.setValue("upd/days", self.upd.currentData())
         self.s.setValue("ui/hide_banner", "true" if self.hide_banner.isChecked() else "false")
         self.s.setValue("flow/chain", "true" if self.chain.isChecked() else "false")
+        self.s.setValue("flow/rec_all", "true" if self.rec_all.isChecked() else "false")
         self.s.setValue("ui/tray", "true" if self.tray.isChecked() else "false")
         self.s.setValue("ui/hide_logs", "true" if self.hide_logs.isChecked() else "false")
         self.s.setValue("ui/tabs_pos", "left" if self.tabs_left.isChecked() else "bottom" if self.tabs_bottom.isChecked() else "top")

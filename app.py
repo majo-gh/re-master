@@ -2667,10 +2667,11 @@ class Main(QMainWindow):
         # se skrytým záhlavím se jeho stavové zprávy zapisují do protokolu záložky
         self._last_status = {}
         self.bus.status.connect(self.status_to_log)
-        self.bus.saved.connect(lambda p: self.chain_on() and self.rm.add_recorded(p))
+        self.bus.saved.connect(self._recorded)
         for t in (self.rec, self.rm, self.tag, self.cd):
             self.bus.deleted.connect(t.forget)
-        self.bus.dropped.connect(self.rm.forget)
+        for t in (self.rm, self.tag, self.cd):      # odebrané v Záznamu se nikam dál nepředávají
+            self.bus.dropped.connect(t.forget)
         self.bus.remastered.connect(lambda ps: self.chain_on() and self.tag.add_remastered(ps))
         self.bus.alert.connect(self.on_alert)
         self.bus.notify.connect(self.notify)
@@ -2868,6 +2869,15 @@ class Main(QMainWindow):
                 if r >= 0 and self.cd.table.item(r, 3):
                     self.cd.table.item(r, 3).setText(f"{t.get('gap', 2.0):g}")
         self.cd.update_total()
+
+    def _recorded(self, path):
+        """Nově nahraná skladba: podle Nastavení hned do všech záložek, nebo jen do Remasteringu."""
+        if self.settings.value("flow/rec_all", "false") == "true":
+            self.rm.add_recorded(path)
+            self.tag.add_paths([path])
+            self.cd.add_paths([path])
+        elif self.chain_on():
+            self.rm.add_recorded(path)
 
     def chain_on(self):
         """Mají se hotové soubory samy přidávat do další záložky?"""
