@@ -26,6 +26,7 @@ ACCENTS = {
     "orange": dict(dark=("#F2A65A", "#D9822B"), gray=("#A8560F", "#7E3F08"), light=("#D9822B", "#A8560F")),
     "blue":   dict(dark=("#6FA8F0", "#2F7FD8"), gray=("#1F5FA8", "#164580"), light=("#2F7FD8", "#1F5FA8")),
     "purple": dict(dark=("#B39BF0", "#7A5AD8"), gray=("#5A3FB0", "#432E88"), light=("#7A5AD8", "#5A3FB0")),
+    "salmon": dict(dark=("#F4A08A", "#E07A64"), gray=("#B5503A", "#8A3A28"), light=("#E0705A", "#B5503A")),
     "brown":  dict(dark=("#C9A07A", "#9A6B45"), gray=("#6B4429", "#4F311D"), light=("#8B5E3C", "#6B4429")),
 }
 

@@ -39,7 +39,7 @@ EN = {
     "vypaluje vestavěná aplikace CDRDAO": "burned by the built-in CDRDAO", "vypaluje ImgBurn": "burned by ImgBurn",
     "vypaluje Windows (IMAPI2)": "burned by Windows (IMAPI2)",
     "Pořadí skladeb změníte přetažením myší.": "Drag tracks with the mouse to change their order.",
-    "Barva:": "Color:", "Zelená": "Green", "Oranžová": "Orange", "Modrá": "Blue", "Fialová": "Purple", "Hnědá": "Brown",
+    "Barva:": "Color:", "Zelená": "Green", "Oranžová": "Orange", "Modrá": "Blue", "Fialová": "Purple", "Hnědá": "Brown", "Lososová": "Salmon",
     "Zkontrolovat ticho": "Check silence", "Kontroluji ticho {i}/{n}: {name}": "Checking silence {i}/{n}: {name}", "Zastavit přehrávání": "Stop playback", "Přehrát": "Play",
     "Vyberte v seznamu skladbu, kterou chcete přehrát.": "Select the track you want to play.",
     "Skladbu nelze přehrát: {e}": "Can't play the track: {e}", "Přehrávám: {name}": "Playing: {name}",

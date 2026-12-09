@@ -38,7 +38,7 @@ class SettingsDialog(QDialog):
         from banner import ACCENTS, ui_accent
         self.accent = QComboBox(); self.accent.setFixedWidth(160)
         for key, name in (("green", tr("Zelená")), ("orange", tr("Oranžová")), ("blue", tr("Modrá")),
-                          ("purple", tr("Fialová")), ("brown", tr("Hnědá"))):
+                          ("purple", tr("Fialová")), ("salmon", tr("Lososová")), ("brown", tr("Hnědá"))):
             pm = QPixmap(28, 28); pm.fill(Qt.transparent)
             p = QPainter(pm); p.setRenderHint(QPainter.Antialiasing); p.setPen(Qt.NoPen)
             p.setBrush(QColor(ui_accent("light", key))); p.drawRoundedRect(3, 3, 22, 22, 6, 6); p.end()
