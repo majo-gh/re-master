@@ -16,7 +16,7 @@ from PySide6.QtWidgets import (
 from core.audio_utils import fmt_time
 from core.i18n import tr, set_lang, help_text
 
-VERSION = "1.15"
+VERSION = "1.16"
 
 AUDIO_EXT = (".flac", ".wav", ".mp3", ".ogg", ".m4a", ".aiff", ".aif")
 
