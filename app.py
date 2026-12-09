@@ -691,8 +691,8 @@ class SideTabBar(QTabBar):
         f = QFont(self.font()); f.setBold(True)
         tw = QFontMetrics(f).horizontalAdvance(self.tabText(i)) if self.tabText(i) else 0
         icon = self.iconSize().width() if not self.tabIcon(i).isNull() else 0
-        w = 14 + icon + (8 if icon and tw else 0) + tw + 18
-        return QSize(max(w, 44), fm.height() + 20)
+        w = 10 + icon + (7 if icon and tw else 0) + tw + 12
+        return QSize(max(w, 36), fm.height() + 12)
 
     def paintEvent(self, e):
         if not self.west():
@@ -713,12 +713,12 @@ class SideTabBar(QTabBar):
                 p.setClipPath(tab)
                 p.fillRect(QRectF(r.left(), r.top(), 3.5, r.height()), QColor(accent()))
                 p.restore()
-            x = r.left() + 14
+            x = r.left() + 10
             ic = self.tabIcon(i)
             if not ic.isNull():
                 s = self.iconSize()
                 ic.paint(p, x, r.center().y() - s.height() // 2, s.width(), s.height())
-                x += s.width() + 8
+                x += s.width() + 7
             if self.tabText(i):
                 f = QFont(self.font()); f.setBold(i == self.currentIndex()); p.setFont(f)
                 p.setPen(self.palette().color(QPalette.WindowText) if i == self.currentIndex()
@@ -2062,21 +2062,21 @@ def apply_theme(app, theme, accent_name="green"):
                       f"QTabWidget[south=\"true\"]::pane {{ top: 0; bottom: -1px; }}"
                       f"QTabWidget > QWidget > QWidget {{ background: {win}; }}"
                       # záložky nahoře
-                      f"QTabBar::tab:top {{ padding: 6px 18px; background: {btn}; border: 1px solid {mid}; border-bottom: none; "
-                      f"border-top-left-radius: 6px; border-top-right-radius: 6px; margin-right: 2px; margin-top: 3px; }}"
+                      f"QTabBar::tab:top {{ padding: 3px 12px; background: {btn}; border: 1px solid {mid}; border-bottom: none; "
+                      f"border-top-left-radius: 6px; border-top-right-radius: 6px; margin-right: 2px; margin-top: 2px; }}"
                       f"QTabBar::tab:!selected {{ color: {TAB_DIM.get(theme, sub)}; }}"
                       f"QTabBar::tab:top:selected {{ background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 {hl}, stop:0.1 {hl}, "
                       f"stop:0.101 {win}, stop:1 {win}); border-bottom: none; "
-                      f"margin-top: 0; padding-top: 9px; padding-bottom: 7px; margin-bottom: -1px; font-weight: bold; }}"
+                      f"margin-top: 0; padding-top: 5px; padding-bottom: 4px; margin-bottom: -1px; font-weight: bold; }}"
                       # záložky dole (zrcadlově k záložkám nahoře)
-                      f"QTabBar::tab:bottom {{ padding: 6px 18px; background: {btn}; border: 1px solid {mid}; border-top: none; "
-                      f"border-bottom-left-radius: 6px; border-bottom-right-radius: 6px; margin-right: 2px; margin-bottom: 3px; }}"
+                      f"QTabBar::tab:bottom {{ padding: 3px 12px; background: {btn}; border: 1px solid {mid}; border-top: none; "
+                      f"border-bottom-left-radius: 6px; border-bottom-right-radius: 6px; margin-right: 2px; margin-bottom: 2px; }}"
                       f"QTabBar::tab:bottom:selected {{ background: qlineargradient(x1:0, y1:1, x2:0, y2:0, stop:0 {hl}, stop:0.1 {hl}, "
                       f"stop:0.101 {win}, stop:1 {win}); border-top: none; "
-                      f"margin-bottom: 0; padding-bottom: 9px; padding-top: 7px; margin-top: -1px; font-weight: bold; }}"
+                      f"margin-bottom: 0; padding-bottom: 5px; padding-top: 4px; margin-top: -1px; font-weight: bold; }}"
                       # záložky vlevo (svisle pod sebou, text vodorovně)
                       f"QTabBar::tab:left {{ background: {btn}; border: 1px solid {mid}; border-right: none; "
-                      f"border-top-left-radius: 6px; border-bottom-left-radius: 6px; margin-bottom: 2px; margin-left: 3px; }}"
+                      f"border-top-left-radius: 6px; border-bottom-left-radius: 6px; margin-bottom: 2px; margin-left: 2px; }}"
                       f"QTabBar::tab:left:selected {{ background: {win}; margin-left: 0; margin-right: -1px; font-weight: bold; }}"
                       f"QTabBar::tab:!selected:hover {{ color: {text}; border-color: {hl}; }}"
                       f"QProgressBar {{ border: 1px solid {mid}; border-radius: 4px; text-align: center; height: 16px; }}"
