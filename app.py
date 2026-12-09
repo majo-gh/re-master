@@ -321,7 +321,7 @@ class RemasterTab(QWidget):
         self.cancel = threading.Event()
         lay = QVBoxLayout(self)
         h = QHBoxLayout()
-        self.files = QListWidget(); self.files.setSelectionMode(QAbstractItemView.ExtendedSelection)
+        self.files = FileTable()
         list_keys(self.files, lambda: self.remove(), lambda: self.add_files())
         h.addWidget(self.files, 1)
         side = QVBoxLayout()
@@ -338,7 +338,7 @@ class RemasterTab(QWidget):
         lay.addLayout(h, 3)
         self.player = None
         self.checking = False
-        self.files.itemDoubleClicked.connect(lambda it: self.play(it.text()))
+        self.files.itemDoubleClicked2.connect(lambda it: self.play(it.text()))
         self._play_ui(False)
 
         form = QFormLayout()
@@ -409,8 +409,8 @@ class RemasterTab(QWidget):
                 self.out.setText(os.path.join(d, "remastered"))
 
     def remove(self):
-        for it in self.files.selectedItems():
-            self.files.takeItem(self.files.row(it))
+        for r in sorted({it.row() for it in self.files.selectedItems()}, reverse=True):
+            self.files.takeItem(r)
 
     # --- poslech vybrané skladby
     def _play_ui(self, playing):
@@ -708,6 +708,78 @@ def tab_layout(tabs, west, theme="light"):
     tabs.setProperty("west", "true" if west else "false")
     tabs.style().unpolish(tabs); tabs.style().polish(tabs)
     bar.update()
+
+
+class _PathItem(QTableWidgetItem):
+    """Buňka s názvem skladby; text() vrací celou cestu k souboru (jako položka dřívějšího seznamu)."""
+
+    def __init__(self, path):
+        super().__init__(os.path.splitext(os.path.basename(path))[0])
+        self.path = path
+        self.setToolTip(path)
+
+    def text(self):
+        return self.path
+
+
+class FileTable(QTableWidget):
+    """Seznam souborů vzhledem stejný jako tabulky na záložkách Tagy a Vypalování
+    (záhlaví sloupců, mřížka, nízké řádky). Navenek se chová jako dřívější QListWidget."""
+    itemDoubleClicked2 = Signal(object)
+
+    def __init__(self):
+        super().__init__(0, 3)
+        self.setHorizontalHeaderLabels([tr("Název"), tr("Délka"), tr("Soubor")])
+        hh = self.horizontalHeader()
+        hh.setSectionResizeMode(0, QHeaderView.Stretch)
+        hh.setSectionResizeMode(1, QHeaderView.ResizeToContents)
+        hh.setSectionResizeMode(2, QHeaderView.Stretch)
+        self.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.setSelectionMode(QAbstractItemView.ExtendedSelection)
+        self.setEditTriggers(QAbstractItemView.NoEditTriggers)
+        self.setIconSize(QSize(12, 12))           # malá ikonka výsledku kontroly ticha – řádek zůstane nízký
+        compact_rows(self)
+        self.cellDoubleClicked.connect(lambda r, c: self.itemDoubleClicked2.emit(self.item(r)))
+
+    # --- rozhraní jako QListWidget (položka = buňka s názvem, text() = cesta)
+    def count(self):
+        return self.rowCount()
+
+    def item(self, row, col=None):
+        return super().item(row, 0 if col is None else col)
+
+    def addItem(self, path):
+        import soundfile as sf
+        r = self.rowCount(); self.insertRow(r)
+        self.setItem(r, 0, _PathItem(path))
+        try:
+            dur = sf.info(path).duration
+        except Exception:
+            try:
+                from mutagen import File
+                dur = File(path).info.length
+            except Exception:
+                dur = None
+        d = QTableWidgetItem("" if dur is None else f"{int(dur // 60)}:{int(dur % 60):02d}")
+        d.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        self.setItem(r, 1, d)
+        self.setItem(r, 2, QTableWidgetItem(path))
+
+    def currentItem(self):
+        r = self.currentRow()
+        return self.item(r) if r >= 0 else None
+
+    def selectedItems(self):
+        return [self.item(r) for r in sorted({i.row() for i in self.selectedIndexes()})]
+
+    def row(self, it):
+        return it.row()
+
+    def takeItem(self, row):
+        self.removeRow(row)
+
+    def clear(self):
+        self.setRowCount(0)
 
 
 class MovableTable(QTableWidget):
