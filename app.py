@@ -982,7 +982,10 @@ def ok_icon():
     return QIcon(pm)
 
 
-def warn_icon():
+ABORT_RED = "#D93B2B"    # přerušení zápisu – červený vykřičník ve všech vzhledech
+
+
+def warn_icon(color="#EF9F27"):
     """Malý oranžový vykřičník pro skladby s nalezeným problémem."""
     from PySide6.QtGui import QPixmap, QPainter, QIcon, QFont
     icon = QIcon()
@@ -990,7 +993,7 @@ def warn_icon():
         k = size / 32
         pm = QPixmap(size, size); pm.fill(Qt.transparent)
         p = QPainter(pm); p.setRenderHint(QPainter.Antialiasing)
-        p.setPen(Qt.NoPen); p.setBrush(QColor("#EF9F27")); p.drawEllipse(3 * k, 3 * k, 26 * k, 26 * k)
+        p.setPen(Qt.NoPen); p.setBrush(QColor(color)); p.drawEllipse(3 * k, 3 * k, 26 * k, 26 * k)
         f = QFont(); f.setPixelSize(int(20 * k)); f.setBold(True); p.setFont(f); p.setPen(QColor("#FFFFFF"))
         p.drawText(pm.rect(), Qt.AlignCenter, "!")
         p.end()
@@ -1632,7 +1635,7 @@ class CdTab(QWidget):
         msg = (tr("Přerušit zkušební zápis?") if sim else
                tr("Přerušit zápis? Rozpracované médium CD-R/DVD±R bude nejspíš nepoužitelné."))
         box = QMessageBox(QMessageBox.NoIcon, tr("Přerušit zápis"), msg, QMessageBox.Yes | QMessageBox.No, self)
-        box.setIconPixmap(warn_icon().pixmap(48, 48))     # stejný oranžový vykřičník jako na tlačítku
+        box.setIconPixmap(warn_icon(ABORT_RED).pixmap(48, 48))     # stejný červený vykřičník jako na tlačítku
         box.setDefaultButton(QMessageBox.No)
         if box.exec() != QMessageBox.Yes:
             return
@@ -1982,7 +1985,7 @@ class CdTab(QWidget):
         if busy:
             self.bar.setRange(0, 1000); self.bar.setValue(0)
         if busy and getattr(self, "_burning_disc", False):
-            self.bburn.setText(tr("Přerušit zápis")); self.bburn.setIcon(warn_icon()); self.bburn.setEnabled(True)
+            self.bburn.setText(tr("Přerušit zápis")); self.bburn.setIcon(warn_icon(ABORT_RED)); self.bburn.setEnabled(True)
         else:
             self.bburn.setEnabled(not busy)
             self.bburn.setText(tr("Vypálit MP3 disk") if self.is_mp3() else tr("Vypálit Audio CD"))
