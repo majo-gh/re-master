@@ -683,7 +683,7 @@ class RemasterTab(QWidget):
         btns = QHBoxLayout()
         self.go = QPushButton(tr("Remasterovat")); self.go.clicked.connect(self.run)
         self.bstop = QPushButton(tr("■ Zastavit").lstrip("●■ ")); self.bstop.setEnabled(False); self.bstop.clicked.connect(self.stop)
-        btns.addWidget(self.go, 1); btns.addWidget(self.bstop)
+        btns.addWidget(self.go, 1); btns.addWidget(self.bstop, 1)   # obě stejně široká jako na záložce Záznam
         lay.addLayout(btns)
         self.bar = ProgressBar(); lay.addWidget(self.bar)
         self.log = LogBox("rm")
@@ -1513,7 +1513,7 @@ class TagTab(QWidget):
         btns = QHBoxLayout()
         self.bsave = QPushButton(tr("Uložit tagy")); self.bsave.clicked.connect(self.run)
         self.bclear = QPushButton(tr("Smazat tagy…")); self.bclear.clicked.connect(self.clear_tags)
-        btns.addWidget(self.bsave, 3); btns.addWidget(self.bclear, 1)
+        btns.addWidget(self.bsave, 1); btns.addWidget(self.bclear, 1)   # obě stejně široká jako na záložce Záznam
         lay.addLayout(btns)
         self.bar = ProgressBar(); lay.addWidget(self.bar)
         self.log = LogBox("tag")
