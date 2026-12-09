@@ -184,6 +184,7 @@ T = {
     'Žánr (tag):': 'Genre (Tag):',
     'Číslovat od:': 'Nummerieren ab:',
     'Nejkratší skladba:': 'Kürzester Titel:',
+    'Nabídka': 'Menü',
     'neměnit': 'nicht ändern',
     'Přehrávač': 'Player',
     'Prvních 6 s': 'Erste 6 s',
@@ -478,7 +479,7 @@ T = {
 
 HELP = {
     'autostop': 'Die Aufnahme stoppt von selbst, wenn für die angegebene Anzahl Sekunden kein Ton zu hören ist – etwa wenn ein Album oder eine Playlist zu Ende ist. Der letzte Titel wird vollständig gespeichert, die Stille an seinem Ende wird abgeschnitten. Die Stille wird erst ab dem ersten Ton gezählt, Sie können also in Ruhe zuerst die Aufnahme und dann die Wiedergabe starten. Achtung: Eine Pause, die länger als die angegebene Zeit dauert, beendet die Aufnahme ebenfalls.',
-    'icons_only': 'Die Registerkarten des Hauptfensters und die Schaltfläche *Einstellungen* zeigen nur ein Symbol ohne Namen. Der Name erscheint, wenn Sie mit der Maus darüberfahren. Die Registerkarten in den *Einstellungen* behalten ihre Namen.',
+    'icons_only': 'Die Registerkarten des Hauptfensters zeigen nur ein Symbol ohne Namen. Der Name erscheint, wenn Sie mit der Maus darüberfahren. Die Registerkarten in den *Einstellungen* behalten ihre Namen.',
     'format': '*FLAC 16 bit (CD)* – verlustfreies Format in Audio-CD-Qualität (16 Bit, 44,1 kHz). Erfasst alles, was Spotify in der Qualität *Sehr hoch* (Ogg Vorbis 320 kb/s) und *Verlustfrei 16 Bit* abspielt. Die beste Wahl für Remastering und das Brennen von CDs. Dieses Format wird empfohlen.\n\n*FLAC 24 bit* – verlustfrei, 24 Bit, 44,1 kHz. Sinnvoll nur mit Spotify Premium in der Qualität *Verlustfrei*, die FLAC bis 24 Bit / 44,1 kHz bietet. Die Dateien sind etwa um die Hälfte größer, auf eine Audio-CD werden ohnehin 16 Bit geschrieben.\n\n*MP3 320 kb/s* – verlustbehaftetes Format, 44,1 kHz, für Player und Telefone. Für weiteres Remastering empfehlen wir es nicht, da der Klang ein zweites Mal komprimiert würde.',
     'hide_logs': 'Blendet das Protokollfeld auf allen Registerkarten aus. Unten auf den Registerkarten bleibt dann nur der Fortschrittsbalken. Fehlermeldungen werden weiterhin in einem Dialogfenster angezeigt.',
     'drive': 'Das Brennlaufwerk, die Brennmethode und den Arbeitsordner zum Vorbereiten der Dateien ändern Sie in den *Einstellungen* auf der Registerkarte *Brennen*.',

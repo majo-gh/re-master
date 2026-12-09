@@ -184,6 +184,7 @@ T = {
     'Žánr (tag):': 'Žáner (tag):',
     'Číslovat od:': 'Číslovať od:',
     'Nejkratší skladba:': 'Najkratšia skladba:',
+    'Nabídka': 'Ponuka',
     'neměnit': 'nemeniť',
     'Přehrávač': 'Prehrávač',
     'Prvních 6 s': 'Prvých 6 s',
@@ -478,7 +479,7 @@ T = {
 
 HELP = {
     'autostop': 'Záznam sa sám zastaví, keď po zadaný počet sekúnd nehrá žiadny zvuk – napríklad keď dohrá album alebo playlist. Posledná skladba sa uloží celá a ticho na jej konci sa oreže. Ticho sa začne počítať až od prvého zvuku, takže môžete v pokoji spustiť záznam a až potom prehrávanie. Pozor, pauza dlhšia ako zadaný čas záznam tiež ukončí.',
-    'icons_only': 'Karty hlavného okna a tlačidlo *Nastavenia* ukážu len ikonu bez názvu. Názov sa zobrazí po prejdení myšou. Karty v *Nastaveniach* zostávajú s názvami.',
+    'icons_only': 'Karty hlavného okna ukážu len ikonu bez názvu. Názov sa zobrazí po prejdení myšou. Karty v *Nastaveniach* zostávajú s názvami.',
     'format': '*FLAC 16 bit (CD)* – bezstratový formát v kvalite audio CD (16 bit, 44,1 kHz). Zachytí všetko, čo Spotify prehrá v kvalite *Veľmi vysoká* (Ogg Vorbis 320 kb/s) aj *Bezstratová 16 bit*. Najlepšia voľba na remastering a napálenie CD. Tento formát je odporúčaný.\n\n*FLAC 24 bit* – bezstratový, 24 bit, 44,1 kHz. Má zmysel len so Spotify Premium v kvalite *Bezstratová*, ktorá ponúka FLAC až 24 bit / 44,1 kHz. Súbory sú asi o polovicu väčšie, na audio CD sa aj tak zapíše 16 bit.\n\n*MP3 320 kb/s* – stratový formát, 44,1 kHz, pre prehrávače a telefóny. Na ďalší remastering ho neodporúčame, pretože by sa zvuk komprimoval druhýkrát.',
     'hide_logs': 'Skryje pole s protokolom na všetkých kartách. Dole na kartách potom zostane len pruh s priebehom. Upozornenia na chyby sa naďalej zobrazujú v dialógovom okne.',
     'drive': 'Napaľovaciu mechaniku, spôsob napaľovania a pracovný priečinok na prípravu súborov zmeníte v *Nastaveniach* na karte *Napaľovanie*.',

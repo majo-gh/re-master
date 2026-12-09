@@ -143,6 +143,7 @@ EN = {
     "Cílová složka:": "Output folder:", "Cílová složka": "Output folder",
     "Album (tag):": "Album (tag):", "Rok:": "Year:", "Žánr (tag):": "Genre (tag):",
     "Číslovat od:": "Number from:", "Nejkratší skladba:": "Shortest track:",
+    'Nabídka': 'Menu',
     'neměnit': "don't change",
     'Přehrávač': 'Player', 'Prvních 6 s': 'First 6 s', 'Posledních 6 s': 'Last 6 s', 'Přehraje začátek skladby – kontrola ticha na začátku': 'Plays the start of the track – check for silence at the start', 'Přehraje konec skladby – kontrola ticha na konci': 'Plays the end of the track – check for silence at the end', 'Pozastavit': 'Pause',
     'Přidávat nahrané soubory do dalších záložek': 'Add recorded files to the other tabs',
@@ -396,7 +397,7 @@ EN.update({
 
 HELP = {
     "cs": {
-        "icons_only": "Záložky hlavního okna a tlačítko *Nastavení* ukážou jen ikonu bez názvu. Název se zobrazí po najetí myší. Záložky v *Nastavení* zůstávají s názvy.",
+        "icons_only": "Záložky hlavního okna ukážou jen ikonu bez názvu. Název se zobrazí po najetí myší. Záložky v *Nastavení* zůstávají s názvy.",
         "format": "*FLAC 16 bit (CD)* – bezeztrátový formát v kvalitě audio CD (16 bit, 44,1 kHz). Zachytí vše, co Spotify přehraje v kvalitě *Velmi vysoká* (Ogg Vorbis 320 kb/s) i *Bezeztrátová 16 bit*. Nejlepší volba pro remastering a vypálení CD. Tento formát je doporučený.\n\n*FLAC 24 bit* – bezeztrátový, 24 bit, 44,1 kHz. Má smysl jen se Spotify Premium v kvalitě *Bezeztrátová*, která nabízí FLAC až 24 bit / 44,1 kHz. Soubory jsou asi o polovinu větší, na audio CD se stejně zapíše 16 bit.\n\n*MP3 320 kb/s* – ztrátový formát, 44,1 kHz, pro přehrávače a telefony. Pro další remastering ho nedoporučujeme, protože by se zvuk komprimoval podruhé.",
         "hide_logs": "Skryje pole s protokolem na všech záložkách. Dole na záložkách pak zůstane jen pruh s průběhem. Upozornění na chyby se dál zobrazují v dialogovém okně.",
         "drive": "Vypalovací mechaniku, způsob vypalování a pracovní složku pro přípravu souborů změníte v *Nastavení* na záložce *Vypalování*.",
@@ -424,7 +425,7 @@ HELP = {
         "verify": "Po vypálení aplikace přečte z disku seznam stop a CD-TEXT a porovná je s tím, co mělo být zapsáno.",
     },
     "en": {
-        "icons_only": "The main window tabs and the *Settings* button show only an icon without a name. The name appears when you hover over it. The tabs in *Settings* keep their names.",
+        "icons_only": "The main window tabs show only an icon without a name. The name appears when you hover over it. The tabs in *Settings* keep their names.",
         "format": "*FLAC 16 bit (CD)* – lossless format in audio CD quality (16-bit, 44.1 kHz). It captures everything Spotify plays at *Very high* quality (Ogg Vorbis 320 kbps) and *Lossless 16-bit*. The best choice for remastering and burning a CD. This format is recommended.\n\n*FLAC 24 bit* – lossless, 24-bit, 44.1 kHz. Only worth it with Spotify Premium at *Lossless* quality, which offers FLAC up to 24-bit / 44.1 kHz. Files are about half as large again; an audio CD gets 16-bit anyway.\n\n*MP3 320 kb/s* – lossy format, 44.1 kHz, for players and phones. Not recommended for further remastering, as the sound would be compressed a second time.",
         "hide_logs": "Hides the log on all tabs. Only the progress bar then stays at the bottom of the tabs. Error messages are still shown in a dialog.",
         "drive": "You change the burner drive, the burning method and the working folder for preparing files in *Settings* on the *Burning* tab.",

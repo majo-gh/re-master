@@ -184,6 +184,7 @@ T = {
     'Žánr (tag):': 'Gatunek (tag):',
     'Číslovat od:': 'Numeruj od:',
     'Nejkratší skladba:': 'Najkrótszy utwór:',
+    'Nabídka': 'Menu',
     'neměnit': 'nie zmieniaj',
     'Přehrávač': 'Odtwarzacz',
     'Prvních 6 s': 'Pierwsze 6 s',
@@ -478,7 +479,7 @@ T = {
 
 HELP = {
     'autostop': 'Nagrywanie zatrzyma się samo, gdy przez podaną liczbę sekund nie gra żaden dźwięk – na przykład gdy skończy się album lub playlista. Ostatni utwór zostanie zapisany w całości, a cisza na jego końcu zostanie przycięta. Cisza jest liczona dopiero od pierwszego dźwięku, więc możesz spokojnie najpierw uruchomić nagrywanie, a dopiero potem odtwarzanie. Uwaga: pauza dłuższa niż podany czas również zakończy nagrywanie.',
-    'icons_only': 'Karty głównego okna i przycisk *Ustawienia* pokażą tylko ikonę bez nazwy. Nazwa pojawi się po najechaniu myszą. Karty w *Ustawieniach* pozostają z nazwami.',
+    'icons_only': 'Karty głównego okna pokażą tylko ikonę bez nazwy. Nazwa pojawi się po najechaniu myszą. Karty w *Ustawieniach* pozostają z nazwami.',
     'format': '*FLAC 16 bit (CD)* – format bezstratny w jakości audio CD (16 bit, 44,1 kHz). Rejestruje wszystko, co Spotify odtwarza w jakości *Bardzo wysoka* (Ogg Vorbis 320 kb/s) oraz *Bezstratna 16 bit*. Najlepszy wybór do remasteringu i nagrania CD. Ten format jest zalecany.\n\n*FLAC 24 bit* – bezstratny, 24 bit, 44,1 kHz. Ma sens tylko ze Spotify Premium w jakości *Bezstratna*, która oferuje FLAC do 24 bit / 44,1 kHz. Pliki są mniej więcej o połowę większe, a na audio CD i tak zapisze się 16 bit.\n\n*MP3 320 kb/s* – format stratny, 44,1 kHz, do odtwarzaczy i telefonów. Nie zalecamy go do dalszego remasteringu, ponieważ dźwięk zostałby skompresowany po raz drugi.',
     'hide_logs': 'Ukrywa pole dziennika na wszystkich kartach. Na dole kart pozostanie wtedy tylko pasek postępu. Powiadomienia o błędach nadal wyświetlają się w oknie dialogowym.',
     'drive': 'Nagrywarkę, sposób nagrywania i folder roboczy do przygotowania plików zmienisz w *Ustawieniach* na karcie *Wypalanie*.',

@@ -475,9 +475,9 @@ class Header(QWidget):
         lay.addWidget(self.steps, 0, Qt.AlignVCenter)
         lay.addStretch(1)
         self.btn = QToolButton()
-        self.btn.setText(" " + tr("Nastavení"))
         self.btn.setObjectName("settingsBtn")
-        self.btn.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
+        self.btn.setToolButtonStyle(Qt.ToolButtonIconOnly)      # jen ikona nabídky (☰), název v popisku
+        self.btn.setToolTip(tr("Nabídka"))
         from PySide6.QtCore import QSize
         self.btn.setIconSize(QSize(18, 18))
         self.btn.setPopupMode(QToolButton.InstantPopup)
@@ -503,14 +503,12 @@ class Header(QWidget):
         lay.addWidget(self.btn)
 
     def set_icons_only(self, on):
-        """Tlačítko Nastavení jen s ikonou ozubeného kola (název v popisku)."""
-        self.btn.setToolButtonStyle(Qt.ToolButtonIconOnly if on else Qt.ToolButtonTextBesideIcon)
-        self.btn.setToolTip(tr("Nastavení") if on else "")
+        """Tlačítko nabídky má vždy jen ikonu – volba Jen ikony se týká záložek."""
 
     def set_theme(self, theme, accent=None):
         self.logo.set_theme(theme, accent)
         self.steps.set_theme(theme)
-        self.btn.setIcon(tab_icon("gear", accent_colors(theme, accent or getattr(self, "_accent", "green"))[0]))
+        self.btn.setIcon(tab_icon("menu", accent_colors(theme, accent or getattr(self, "_accent", "green"))[0]))
         if accent:
             self._accent = accent
 
@@ -582,6 +580,9 @@ def tab_icon(kind, color, busy=False, size=18):
         path.lineTo(4, 15.5); path.closeSubpath(); p.drawPath(path)
         p.drawLine(QPointF(11, 2.5), QPointF(11, 6)); p.drawLine(QPointF(11, 6), QPointF(14.5, 6))
         p.drawEllipse(QPointF(9.2, 10.7), 3, 3); p.setBrush(col); p.drawEllipse(QPointF(9.2, 10.7), 0.8, 0.8)
+    elif kind == "menu":                         # tři vodorovné čárky – nabídka
+        for y in (4.5, 9, 13.5):
+            p.drawLine(QPointF(3, y), QPointF(15, y))
     elif kind == "gear":
         n, ro, ri = 8, 7.6, 5.7
         path = QPainterPath()

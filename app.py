@@ -2628,10 +2628,10 @@ def apply_theme(app, theme, accent_name="green"):
                       f"QMenu::item:disabled {{ color: {mid}; }}"
                       f"QMenu::separator {{ height: 1px; background: {mid}; margin: 5px 6px; }}"
 
-                      f"QToolButton#settingsBtn {{ padding: 5px 14px; border: 1px solid {mid}; border-radius: 6px; }}"
+                      f"QToolButton#settingsBtn {{ padding: 7px; border: 1px solid {mid}; border-radius: 6px; }}"
                       f"QToolButton#settingsBtn::menu-indicator {{ image: none; width: 0; }}"
                       f"QToolButton#settingsBtn:hover {{ border-color: {hl}; background: {mix(win, hl, 0.10)}; }}"
-                      f"QToolButton#settingsBtn:pressed {{ border: 2px solid {hl}; background: {mix(win, hl, 0.22)}; padding: 4px 13px; }}"
+                      f"QToolButton#settingsBtn:pressed {{ border: 2px solid {hl}; background: {mix(win, hl, 0.22)}; padding: 6px; }}"
                       f"QTabWidget::pane {{ background: {win}; border: 1px solid {mid}; border-radius: 0; top: -1px; }}"
                       f"QTabWidget[west=\"true\"]::pane {{ top: 0; left: -1px; }}"
                       f"QTabWidget[south=\"true\"]::pane {{ top: 0; bottom: -1px; }}"
