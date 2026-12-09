@@ -551,6 +551,16 @@ def tab_icon(kind, color, busy=False, size=18):
         p.drawPath(path)
     elif kind == "stop":
         p.drawRoundedRect(QRectF(4, 4, 10, 10), 1.5, 1.5)
+    elif kind == "playstart":                    # |▷ – přehrát začátek
+        p.drawLine(QPointF(3.5, 3.5), QPointF(3.5, 14.5))
+        path = QPainterPath(QPointF(7, 3.5)); path.lineTo(15.5, 9); path.lineTo(7, 14.5); path.closeSubpath()
+        p.drawPath(path)
+    elif kind == "playend":                      # ▷| – přehrát konec
+        path = QPainterPath(QPointF(3, 3.5)); path.lineTo(11.5, 9); path.lineTo(3, 14.5); path.closeSubpath()
+        p.drawPath(path)
+        p.drawLine(QPointF(14.5, 3.5), QPointF(14.5, 14.5))
+    elif kind == "pause":                        # dva plné sloupky – pozastavení
+        p.setBrush(col); p.drawRoundedRect(QRectF(4.5, 4, 3.4, 10), 1, 1); p.drawRoundedRect(QRectF(10.1, 4, 3.4, 10), 1, 1)
     elif kind == "record":                       # plné kolečko – nahrávání
         p.setBrush(col); p.drawEllipse(QPointF(9, 9), 5.2, 5.2)
     elif kind == "stopfill":                     # plný čtverec – zastavení

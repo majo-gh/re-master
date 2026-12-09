@@ -229,6 +229,115 @@ def trash_files(parent, paths):
     return gone, failed
 
 
+class PlayerDialog(QWidget):
+    """Malý přehrávač: posuvník, přehrát/pozastavit a poslech prvních / posledních 6 sekund
+    (kontrola ticha na začátku a konci skladby). Jedno okno pro celou aplikaci."""
+    _inst = None
+    CLIP = 6000          # ms
+
+    @classmethod
+    def open(cls, path, parent=None):
+        if cls._inst is None:
+            cls._inst = cls(parent.window() if parent else None)
+        cls._inst.load(path)
+        cls._inst.show(); cls._inst.raise_(); cls._inst.activateWindow()
+        return cls._inst
+
+    def __init__(self, parent=None):
+        from PySide6.QtWidgets import QSlider
+        from PySide6.QtMultimedia import QMediaPlayer, QAudioOutput
+        super().__init__(parent, Qt.Dialog)
+        self.setWindowTitle(tr("Přehrávač"))
+        self.setMinimumWidth(460)
+        self.player = QMediaPlayer(self); self.out = QAudioOutput(self); self.player.setAudioOutput(self.out)
+        self.stop_at = None          # ms – konec ukázky prvních 6 s
+        lay = QVBoxLayout(self); lay.setSpacing(10)
+        self.name = QLabel(); self.name.setStyleSheet("font-size: 14px; font-weight: bold;")
+        self.name.setWordWrap(True)
+        lay.addWidget(self.name)
+        self.slider = QSlider(Qt.Horizontal); self.slider.setRange(0, 0)
+        self.time = QLabel("0:00 / 0:00"); self.time.setMinimumWidth(90); self.time.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        row = QHBoxLayout(); row.addWidget(self.slider, 1); row.addWidget(self.time)
+        lay.addLayout(row)
+        self.bplay = QPushButton(); self.bplay.clicked.connect(self.toggle)
+        self.bfirst = QPushButton(tr("Prvních 6 s")); self.bfirst.clicked.connect(self.play_first)
+        self.blast = QPushButton(tr("Posledních 6 s")); self.blast.clicked.connect(self.play_last)
+        self.bfirst.setToolTip(tr("Přehraje začátek skladby – kontrola ticha na začátku"))
+        self.blast.setToolTip(tr("Přehraje konec skladby – kontrola ticha na konci"))
+        brow = QHBoxLayout(); brow.addWidget(self.bfirst, 1); brow.addWidget(self.bplay, 2); brow.addWidget(self.blast, 1)
+        lay.addLayout(brow)
+        self._dragging = False
+        self.slider.sliderPressed.connect(lambda: setattr(self, "_dragging", True))
+        self.slider.sliderReleased.connect(self._seek_released)
+        self.player.durationChanged.connect(self._duration)
+        self.player.positionChanged.connect(self._position)
+        self.player.playbackStateChanged.connect(lambda *_: self._ui())
+        self._style()
+        self._ui()
+
+    def _style(self):
+        pal = self.palette()
+        groove = pal.color(QPalette.Button).name(); mid = pal.color(QPalette.Mid).name(); acc = accent()
+        self.slider.setStyleSheet(
+            f"QSlider::groove:horizontal {{ height: 6px; background: {groove}; border: 1px solid {mid}; border-radius: 3px; }}"
+            f"QSlider::sub-page:horizontal {{ background: {acc}; border-radius: 3px; }}"
+            f"QSlider::handle:horizontal {{ background: {acc}; width: 14px; margin: -5px 0; border-radius: 7px; }}")
+        from banner import tab_icon
+        self.bfirst.setIcon(tab_icon("playstart", icon_color()))
+        self.blast.setIcon(tab_icon("playend", icon_color()))
+
+    def load(self, path):
+        self.player.stop(); self.stop_at = None
+        self.path = path
+        self.name.setText(os.path.splitext(os.path.basename(path))[0])
+        self.setToolTip(path)
+        self._style()
+        self.player.setSource(QUrl.fromLocalFile(path))
+        self.player.play()
+
+    def toggle(self):
+        from PySide6.QtMultimedia import QMediaPlayer
+        self.stop_at = None
+        if self.player.playbackState() == QMediaPlayer.PlayingState:
+            self.player.pause()
+        else:
+            self.player.play()
+
+    def play_first(self):
+        self.stop_at = self.CLIP
+        self.player.setPosition(0); self.player.play()
+
+    def play_last(self):
+        self.stop_at = None
+        self.player.setPosition(max(0, self.player.duration() - self.CLIP)); self.player.play()
+
+    def _seek_released(self):
+        self._dragging = False
+        self.player.setPosition(self.slider.value())
+
+    def _duration(self, d):
+        self.slider.setRange(0, max(0, d)); self._position(self.player.position())
+
+    def _position(self, pos):
+        if self.stop_at is not None and pos >= self.stop_at:
+            self.stop_at = None; self.player.pause()
+        if not self._dragging:
+            self.slider.setValue(pos)
+        f = lambda ms: f"{int(ms // 60000)}:{int(ms // 1000 % 60):02d}"
+        self.time.setText(f"{f(pos)} / {f(self.player.duration())}")
+
+    def _ui(self):
+        from PySide6.QtMultimedia import QMediaPlayer
+        from banner import tab_icon
+        playing = self.player.playbackState() == QMediaPlayer.PlayingState
+        self.bplay.setText(tr("Pozastavit") if playing else tr("Přehrát"))
+        self.bplay.setIcon(tab_icon("pause" if playing else "play", icon_color()))
+
+    def closeEvent(self, e):
+        self.player.stop()
+        super().closeEvent(e)
+
+
 def files_menu(parent, view, pos, paths, remove, delete, play=None, extra=()):
     """Nabídka pravým tlačítkem nad seznamem skladeb – stejná na všech záložkách."""
     from PySide6.QtWidgets import QMenu
@@ -239,7 +348,7 @@ def files_menu(parent, view, pos, paths, remove, delete, play=None, extra=()):
         a = menu.addAction(text, fn); a.setEnabled(enabled)
     if extra:
         menu.addSeparator()
-    menu.addAction(tr("Přehrát"), play or (lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(paths[0]))))
+    menu.addAction(tr("Přehrát"), play or (lambda: PlayerDialog.open(paths[0], parent)))
     menu.addAction(tr("Otevřít složku"), lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(os.path.dirname(paths[0]))))
     menu.addSeparator()
     menu.addAction(tr("Odebrat ze seznamu") + "\tDelete", remove)
@@ -560,8 +669,7 @@ class RemasterTab(QWidget):
 
     def _files_menu(self, pos):
         paths = self._sel_paths()
-        files_menu(self, self.files, pos, paths, self.remove, self.delete_files,
-                   play=lambda: self.play(paths[0]))
+        files_menu(self, self.files, pos, paths, self.remove, self.delete_files)
 
     def delete_files(self):
         res = trash_files(self, self._sel_paths())
