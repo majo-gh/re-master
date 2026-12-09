@@ -549,6 +549,27 @@ def tab_icon(kind, color, busy=False, size=18):
         p.drawPath(path)
     elif kind == "stop":
         p.drawRoundedRect(QRectF(4, 4, 10, 10), 1.5, 1.5)
+    elif kind == "record":                       # plné kolečko – nahrávání
+        p.setBrush(col); p.drawEllipse(QPointF(9, 9), 5.2, 5.2)
+    elif kind == "stopfill":                     # plný čtverec – zastavení
+        p.setBrush(col); p.drawRoundedRect(QRectF(4.5, 4.5, 9, 9), 1.5, 1.5)
+    elif kind == "save":                         # disketa
+        path = QPainterPath(QPointF(3, 3)); path.lineTo(12.5, 3); path.lineTo(15, 5.5); path.lineTo(15, 15)
+        path.lineTo(3, 15); path.closeSubpath(); p.drawPath(path)
+        p.drawRect(QRectF(6, 3, 5.5, 3.8))
+        p.drawRoundedRect(QRectF(5.5, 9.5, 7, 5.5), 0.8, 0.8)
+    elif kind == "trash":                        # koš
+        p.drawLine(QPointF(3, 5), QPointF(15, 5))
+        p.drawLine(QPointF(7, 5), QPointF(7.5, 3)); p.drawLine(QPointF(7.5, 3), QPointF(10.5, 3))
+        p.drawLine(QPointF(10.5, 3), QPointF(11, 5))
+        path = QPainterPath(QPointF(4.5, 5)); path.lineTo(5.5, 15.5); path.lineTo(12.5, 15.5); path.lineTo(13.5, 5)
+        p.drawPath(path)
+        p.drawLine(QPointF(7.6, 8), QPointF(7.9, 13)); p.drawLine(QPointF(10.4, 8), QPointF(10.1, 13))
+    elif kind == "image":                        # soubor obrazu CD: list s ohnutým rohem a malým diskem
+        path = QPainterPath(QPointF(4, 2.5)); path.lineTo(11, 2.5); path.lineTo(14.5, 6); path.lineTo(14.5, 15.5)
+        path.lineTo(4, 15.5); path.closeSubpath(); p.drawPath(path)
+        p.drawLine(QPointF(11, 2.5), QPointF(11, 6)); p.drawLine(QPointF(11, 6), QPointF(14.5, 6))
+        p.drawEllipse(QPointF(9.2, 10.7), 3, 3); p.setBrush(col); p.drawEllipse(QPointF(9.2, 10.7), 0.8, 0.8)
     elif kind == "gear":
         n, ro, ri = 8, 7.6, 5.7
         path = QPainterPath()

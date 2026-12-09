@@ -234,7 +234,7 @@ class RecordTab(QWidget):
         self.meter = ProgressBar(); self.meter.setRange(-60, 0); self.meter.setFormat("%v dBFS")
         self.meter.setValue(-60)
         btns = QHBoxLayout()
-        self.bstart = QPushButton(tr("● Začít nahrávat")); self.bstop = QPushButton(tr("■ Zastavit"))
+        self.bstart = QPushButton(tr("● Začít nahrávat").lstrip("●■ ")); self.bstop = QPushButton(tr("■ Zastavit").lstrip("●■ "))
         self.bstop.setEnabled(False)
         self.bstart.clicked.connect(self.start); self.bstop.clicked.connect(self.stop)
         btns.addWidget(self.bstart); btns.addWidget(self.bstop)
@@ -391,7 +391,7 @@ class RemasterTab(QWidget):
         self.status = QLabel(""); lay.addWidget(self.status)
         btns = QHBoxLayout()
         self.go = QPushButton(tr("Remasterovat")); self.go.clicked.connect(self.run)
-        self.bstop = QPushButton(tr("■ Zastavit")); self.bstop.setEnabled(False); self.bstop.clicked.connect(self.stop)
+        self.bstop = QPushButton(tr("■ Zastavit").lstrip("●■ ")); self.bstop.setEnabled(False); self.bstop.clicked.connect(self.stop)
         btns.addWidget(self.go, 1); btns.addWidget(self.bstop)
         lay.addLayout(btns)
         self.bar = ProgressBar(); lay.addWidget(self.bar)
@@ -2302,6 +2302,11 @@ class Main(QMainWindow):
         # jednobarevná ikona disku u tlačítka vypalování (stejný styl jako ikony záložek)
         if not (self.cd.burning and getattr(self.cd, "_burning_disc", False)):
             self.cd.bburn.setIcon(tab_icon("cd", color))
+        # ikony hlavních tlačítek – barva podle vzhledu (nečinné tlačítko ji Qt samo ztlumí)
+        for btn, kind in ((self.rec.bstart, "record"), (self.rec.bstop, "stopfill"), (self.rm.go, "rm"),
+                          (self.rm.bstop, "stopfill"), (self.tag.bsave, "save"), (self.tag.bclear, "trash"),
+                          (self.cd.bimg, "image")):
+            btn.setIcon(tab_icon(kind, color))
         pl = self.rm.player
         self.rm._play_ui(bool(pl) and pl.playbackState() == pl.PlaybackState.PlayingState)
 
