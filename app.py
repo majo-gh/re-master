@@ -38,6 +38,7 @@ class Bus(QObject):
     remastered = Signal(list)               # hotové remasterované skladby
     capacity = Signal(object)               # zaplnění vloženého disku (pro záhlaví)
     silence_stop = Signal()                 # záznam má skončit po nastavené délce ticha
+    deleted = Signal(list)                  # nahrané skladby smazané z disku
 
 
 def run_bg(fn, bus, tab, busy=True):
@@ -260,6 +261,10 @@ class RecordTab(QWidget):
             lambda it: QDesktopServices.openUrl(QUrl.fromLocalFile(it.text())))
         list_keys(self.files, lambda: [self.files.takeItem(r) for r in
                                        sorted({i.row() for i in self.files.selectedItems()}, reverse=True)], lambda: None)
+        # nabídka pravým tlačítkem a Shift+Delete: smazat nahrané skladby i z disku (do Koše)
+        self.files.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.files.customContextMenuRequested.connect(self._files_menu)
+        self.files._list_keys.shift_delete = self.delete_files
         lay.addWidget(self.files, 3)
         bus.saved.connect(self._add_saved)
         self.log = LogBox("rec")
@@ -283,6 +288,58 @@ class RecordTab(QWidget):
             if self.meter.value() != int(round(shown)):
                 self.meter.setValue(int(round(shown)))
         self._lvl_shown = shown
+
+    def _sel_paths(self):
+        return [it.text() for it in self.files.selectedItems()]
+
+    def _files_menu(self, pos):
+        from PySide6.QtWidgets import QMenu
+        if self.files.itemAt(pos) is None:
+            return
+        paths = self._sel_paths()
+        menu = QMenu(self)
+        menu.addAction(tr("Přehrát"), lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(paths[0])))
+        menu.addAction(tr("Otevřít složku"),
+                       lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(os.path.dirname(paths[0]))))
+        menu.addSeparator()
+        menu.addAction(tr("Odebrat ze seznamu") + "\tDelete",
+                       lambda: [self.files.takeItem(r) for r in sorted({i.row() for i in self.files.selectedItems()}, reverse=True)])
+        menu.addAction(tr("Smazat z disku…") + "\tShift+Delete", self.delete_files)
+        self._menu = menu
+        menu.popup(self.files.viewport().mapToGlobal(pos))
+
+    def delete_files(self):
+        """Smaže označené nahrané skladby z disku – do Koše, takže je jde obnovit."""
+        from PySide6.QtCore import QFile
+        rows = sorted({i.row() for i in self.files.selectedIndexes()}, reverse=True)
+        if not rows:
+            return
+        paths = [self.files.item(r).text() for r in rows]
+        q = (tr("Smazat skladbu z disku?") + "\n\n" + os.path.splitext(os.path.basename(paths[0]))[0]
+             if len(paths) == 1 else tr("Smazat {n} skladeb z disku?", n=len(paths)))
+        box = QMessageBox(QMessageBox.Question, tr("Smazat z disku"), q, QMessageBox.Yes | QMessageBox.No, self)
+        box.setInformativeText(tr("Soubory se přesunou do Koše, odkud je lze obnovit."))
+        box.button(QMessageBox.Yes).setText(tr("Smazat")); box.button(QMessageBox.No).setText(tr("Zrušit"))
+        box.setDefaultButton(QMessageBox.No)
+        if box.exec() != QMessageBox.Yes:
+            return
+        gone, failed = [], []
+        for r, p in zip(rows, paths):
+            ok = True
+            if os.path.exists(p):
+                res = QFile.moveToTrash(p)
+                ok = res[0] if isinstance(res, tuple) else bool(res)   # podle verze PySide6 bool nebo (bool, cesta)
+            if ok:
+                self.files.takeItem(r)
+                gone.append(p)
+            else:
+                failed.append(os.path.basename(p))
+        if gone:
+            self.bus.log.emit("rec", tr("Smazáno do Koše: {n} skladeb", n=len(gone)))
+            self.bus.deleted.emit(gone)
+        if failed:
+            QMessageBox.warning(self, tr("Smazat z disku"),
+                                tr("Některé soubory nelze smazat:\n{files}", files="\n".join(failed)))
 
     def _add_saved(self, path):
         if path and os.path.exists(path):
@@ -441,6 +498,13 @@ class RemasterTab(QWidget):
         for p in sorted(paths):
             if p.lower().endswith(AUDIO_EXT) and p not in have:
                 self.files.addItem(p)
+
+    def forget(self, paths):
+        """Skladby smazané na záložce Záznam zmizí i odsud."""
+        gone = set(paths)
+        for r in reversed(range(self.files.count())):
+            if self.files.item(r).text() in gone:
+                self.files.takeItem(r)
 
     def add_recorded(self, path):
         """Nově nahraná skladba ze záložky Záznam."""
@@ -701,12 +765,17 @@ class _ListKeys(QObject):
     def __init__(self, view, on_delete, on_insert):
         super().__init__(view)
         self.keys = {Qt.Key_Delete: on_delete}
+        self.shift_delete = None      # volitelně Shift+Delete (smazat i z disku)
 
     def eventFilter(self, obj, e):
         from PySide6.QtCore import QEvent
-        if (e.type() == QEvent.KeyPress and e.key() in self.keys
-                and not (e.modifiers() & ~Qt.KeypadModifier)):
-            QTimer.singleShot(0, self.keys[e.key()])     # dialog až po zpracování klávesy
+        if e.type() != QEvent.KeyPress:
+            return False
+        mods = e.modifiers() & ~Qt.KeypadModifier
+        fn = (self.keys.get(e.key()) if not mods else
+              self.shift_delete if (mods == Qt.ShiftModifier and e.key() == Qt.Key_Delete) else None)
+        if fn:
+            QTimer.singleShot(0, fn)     # dialog až po zpracování klávesy
             return True
         return False
 
@@ -2406,6 +2475,7 @@ class Main(QMainWindow):
         self._last_status = {}
         self.bus.status.connect(self.status_to_log)
         self.bus.saved.connect(lambda p: self.chain_on() and self.rm.add_recorded(p))
+        self.bus.deleted.connect(self.rm.forget)
         self.bus.remastered.connect(lambda ps: self.chain_on() and self.tag.add_remastered(ps))
         self.bus.alert.connect(self.on_alert)
         self.bus.notify.connect(self.notify)
