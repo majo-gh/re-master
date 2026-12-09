@@ -1032,6 +1032,19 @@ class _InsertKey(QObject):
         return False
 
 
+def fit_small_columns(table, samples, pad=12):
+    """Úzké sloupce s pevnou šířkou: název i obsah se vejdou a mají stejný okraj vlevo i vpravo,
+    takže název je přesně uprostřed (ResizeToContents ho v některých písmech tlačil doleva)."""
+    hh = table.horizontalHeader()
+    fm = QFontMetrics(hh.font()); bold = QFont(hh.font()); bold.setBold(True); fmb = QFontMetrics(bold)
+    for c, sample in samples.items():
+        it = table.horizontalHeaderItem(c)
+        head = it.text() if it else ""
+        w = max(fmb.horizontalAdvance(head), fm.horizontalAdvance(sample)) + 2 * pad
+        hh.setSectionResizeMode(c, QHeaderView.Fixed)
+        table.setColumnWidth(c, w)
+
+
 def compact_rows(table):
     """Nízké řádky tabulky – jen o kousek vyšší než text."""
     vh = table.verticalHeader()
@@ -1133,8 +1146,8 @@ class FileTable(QTableWidget):
         self.setHorizontalHeaderLabels([tr("Název"), tr("Délka"), tr("Soubor")])
         hh = self.horizontalHeader()
         hh.setSectionResizeMode(0, QHeaderView.Stretch)
-        hh.setSectionResizeMode(1, QHeaderView.ResizeToContents)
         hh.setSectionResizeMode(2, QHeaderView.Stretch)
+        fit_small_columns(self, {1: "88:88"})
         self.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.setSelectionMode(QAbstractItemView.ExtendedSelection)
         self.setEditTriggers(QAbstractItemView.NoEditTriggers)
@@ -1396,8 +1409,7 @@ class TagTab(QWidget):
         compact_rows(self.table)   # kompaktní řádky
         self.table.setToolTip(tr("Pořadí skladeb změníte přetažením myší."))
         hh = self.table.horizontalHeader()
-        for c in (self.C_NO, self.C_YEAR, self.C_COVER):
-            hh.setSectionResizeMode(c, QHeaderView.ResizeToContents)
+        fit_small_columns(self.table, {self.C_NO: "999", self.C_YEAR: "8888", self.C_COVER: "✓"})
         hh.setSectionResizeMode(self.C_TITLE, QHeaderView.Stretch)
         hh.setSectionResizeMode(self.C_FILE, QHeaderView.Stretch)
         for c, w in ((self.C_ARTIST, 110), (self.C_ALBUM, 110), (self.C_GENRE, 70)):
@@ -1899,6 +1911,7 @@ class CdTab(QWidget):
         self.table.setHorizontalHeaderLabels([tr(c) for c in self.COLS])
         self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
         self.table.horizontalHeader().setSectionResizeMode(4, QHeaderView.Stretch)
+        fit_small_columns(self.table, {2: "88:88", 3: "10"})
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
         compact_rows(self.table)   # kompaktní řádky
         self.table.itemChanged.connect(lambda *_: self.update_total())
