@@ -12,9 +12,9 @@ Repozitář obsahuje automatické sestavení `.github/workflows/build.yml`. Po k
 
 1. vypalovací modul **cdrdao 1.2.6** (v prostředí Cygwin),
 2. program **ReMaster.exe** (PyInstaller, se všemi knihovnami, bez nutnosti instalovat Python),
-3. instalátor **ReMaster-Setup-1.00.exe** (Inno Setup), který obsahuje aplikaci, cdrdao, licenci GPL a zdrojové kódy.
+3. instalátor **ReMaster-Setup-1.15.exe** (Inno Setup), který obsahuje aplikaci, cdrdao, licenci GPL a zdrojové kódy.
 
-Instalátor najdete na GitHubu v záložce **Actions** → poslední běh → **Artifacts** → `ReMaster-Setup`. Po vytvoření značky `v1.00` se navíc objeví v záložce **Releases**.
+Instalátor najdete na GitHubu v záložce **Actions** → poslední běh → **Artifacts** → `ReMaster-Setup`. Po vytvoření značky `v1.15` se navíc objeví v záložce **Releases**.
 
 ## Ruční instalace ze zdrojových kódů
 

@@ -1,5 +1,5 @@
 ﻿; Instalátor Re-Master (Inno Setup 6)
-#define AppVersion "1.00"
+#define AppVersion "1.15"
 
 [Setup]
 AppId={{8F2C6A41-3B7E-4D19-A6C2-5E0B9D7F1A23}
