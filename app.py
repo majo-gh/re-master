@@ -39,6 +39,7 @@ class Bus(QObject):
     capacity = Signal(object)               # zaplnění vloženého disku (pro záhlaví)
     silence_stop = Signal()                 # záznam má skončit po nastavené délce ticha
     deleted = Signal(list)                  # nahrané skladby smazané z disku
+    dropped = Signal(list)                  # nahrané skladby odebrané ze seznamu – nepředávat dál
 
 
 def run_bg(fn, bus, tab, busy=True):
@@ -259,8 +260,7 @@ class RecordTab(QWidget):
         self.files = FileTable()
         self.files.itemDoubleClicked2.connect(
             lambda it: QDesktopServices.openUrl(QUrl.fromLocalFile(it.text())))
-        list_keys(self.files, lambda: [self.files.takeItem(r) for r in
-                                       sorted({i.row() for i in self.files.selectedItems()}, reverse=True)], lambda: None)
+        list_keys(self.files, self.remove_files, lambda: None)
         # nabídka pravým tlačítkem a Shift+Delete: smazat nahrané skladby i z disku (do Koše)
         self.files.setContextMenuPolicy(Qt.CustomContextMenu)
         self.files.customContextMenuRequested.connect(self._files_menu)
@@ -302,11 +302,19 @@ class RecordTab(QWidget):
         menu.addAction(tr("Otevřít složku"),
                        lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(os.path.dirname(paths[0]))))
         menu.addSeparator()
-        menu.addAction(tr("Odebrat ze seznamu") + "\tDelete",
-                       lambda: [self.files.takeItem(r) for r in sorted({i.row() for i in self.files.selectedItems()}, reverse=True)])
+        menu.addAction(tr("Odebrat ze seznamu") + "\tDelete", self.remove_files)
         menu.addAction(tr("Smazat z disku…") + "\tShift+Delete", self.delete_files)
         self._menu = menu
         menu.popup(self.files.viewport().mapToGlobal(pos))
+
+    def remove_files(self):
+        """Odebere označené skladby ze seznamu. Už předané do Remasteringu odtud zmizí také."""
+        rows = sorted({i.row() for i in self.files.selectedIndexes()}, reverse=True)
+        paths = [self.files.item(r).text() for r in rows]
+        for r in rows:
+            self.files.takeItem(r)
+        if paths:
+            self.bus.dropped.emit(paths)
 
     def delete_files(self):
         """Smaže označené nahrané skladby z disku – do Koše, takže je jde obnovit."""
@@ -424,6 +432,7 @@ class RecordTab(QWidget):
 class RemasterTab(QWidget):
     def __init__(self, bus, settings):
         super().__init__()
+        self.gone = set()     # skladby odebrané ze seznamu – nezpracovat a nepředat dál
         self.bus, self.s = bus, settings
         self.cancel = threading.Event()
         lay = QVBoxLayout(self)
@@ -433,7 +442,7 @@ class RemasterTab(QWidget):
         h.addWidget(self.files, 1)
         side = QVBoxLayout()
         for text, fn in ((tr("Přidat soubory…"), self.add_files), (tr("Přidat složku…"), self.add_folder),
-                         (tr("Smazat vybrané"), self.remove), (tr("Smazat vše"), self.files.clear)):
+                         (tr("Smazat vybrané"), self.remove), (tr("Smazat vše"), self.clear_all)):
             b = QPushButton(text); b.clicked.connect(fn); side.addWidget(b)
         side.addSpacing(10)
         self.bplay = QPushButton(); self.bplay.clicked.connect(self.toggle_play)
@@ -500,11 +509,16 @@ class RemasterTab(QWidget):
                 self.files.addItem(p)
 
     def forget(self, paths):
-        """Skladby smazané na záložce Záznam zmizí i odsud."""
+        """Skladby odebrané nebo smazané na záložce Záznam zmizí i odsud."""
         gone = set(paths)
         for r in reversed(range(self.files.count())):
             if self.files.item(r).text() in gone:
                 self.files.takeItem(r)
+        self.gone.update(gone)
+
+    def clear_all(self):
+        self.gone.update(self.files.item(i).text() for i in range(self.files.count()))
+        self.files.clear()
 
     def add_recorded(self, path):
         """Nově nahraná skladba ze záložky Záznam."""
@@ -528,6 +542,7 @@ class RemasterTab(QWidget):
 
     def remove(self):
         for r in sorted({it.row() for it in self.files.selectedItems()}, reverse=True):
+            self.gone.add(self.files.item(r).text())     # odebraná během remasteringu se už nezpracuje ani nepředá
             self.files.takeItem(r)
 
     # --- poslech vybrané skladby
@@ -672,6 +687,8 @@ class RemasterTab(QWidget):
         bus, cancel = self.bus, self.cancel
         self.result = (0, len(files), False)
         self.produced = []
+        self.gone = set()
+        gone = self.gone
 
         norm = lambda p: os.path.normcase(os.path.abspath(p))
         sources = {norm(f) for f in files}
@@ -695,6 +712,8 @@ class RemasterTab(QWidget):
             for i, f in enumerate(files, 1):
                 if cancel.is_set():
                     break
+                if f in gone:
+                    continue        # mezitím odebraná ze seznamu
                 name = os.path.basename(f)
                 bus.progress.emit("rm", i, len(files), name)
                 base = target(name)
@@ -706,7 +725,7 @@ class RemasterTab(QWidget):
                     if r["quieter_by"]:
                         msg += tr(" – ztišeno o {db} dB kvůli špičkám", db=r['quieter_by'])
                     bus.log.emit("rm", msg)
-                    self.produced.append(dst)
+                    self.produced.append((f, dst))
                     done += 1
                 except Exception as e:
                     bus.log.emit("rm", tr("{name}: CHYBA – {e}", name=name, e=e))
@@ -726,8 +745,11 @@ class RemasterTab(QWidget):
                else tr("Hotovo: {n} skladeb", n=done))
         self.status.setText(txt)
         self.bus.status.emit("rm", txt, None, "normal" if stopped else "done")
-        if getattr(self, "produced", None):
-            self.bus.remastered.emit(list(self.produced))
+        # dál jdou jen skladby, které v seznamu zůstaly (odebrané během remasteringu ne)
+        have = {self.files.item(i).text() for i in range(self.files.count())}
+        out = [dst for src, dst in getattr(self, "produced", []) if src in have and os.path.isfile(dst)]
+        if out:
+            self.bus.remastered.emit(out)
         if not stopped:
             self.bus.notify.emit("rm")
 
@@ -1550,9 +1572,14 @@ class TagTab(QWidget):
     def finished(self):
         res = self.result or {}
         self.bsave.setEnabled(True); self.bclear.setEnabled(True)
-        for r, p in res.get("paths", {}).items():
-            if r < self.table.rowCount():
-                old = self._path(r)
+        # řádky se mohly během ukládání odebrat – párujeme podle původní cesty, ne podle čísla řádku
+        row_of = {self._path(r): r for r in range(self.table.rowCount())}
+        live = {}
+        for i, p in res.get("paths", {}).items():
+            old = res["old"][i]
+            r = row_of.get(old)
+            if r is not None:
+                live[i] = p
                 m = self.meta.pop(old, {})
                 if m.get("cover") is not None:
                     m["has_cover"] = bool(m["cover"]); m["cover"] = None
@@ -1566,8 +1593,8 @@ class TagTab(QWidget):
         self.bar.setValue(n)
         self.bus.status.emit("tag", txt, None, "done" if ok == n else "error")
         self.bus.log.emit("tag", txt)
-        if self.to_cd and res.get("paths") and (self.chain is None or self.chain()):
-            pairs = [(res["old"][r], p) for r, p in sorted(res["paths"].items())]
+        if self.to_cd and live and (self.chain is None or self.chain()):
+            pairs = [(res["old"][i], p) for i, p in sorted(live.items())]   # odebrané skladby se nepředají
             # CD-TEXT: album a interpret jen když jsou všechny skladby z jednoho alba
             albums = {self.table.item(r, self.C_ALBUM).text().strip() for r in range(self.table.rowCount())}
             aas = {self.meta.get(self._path(r), {}).get("albumartist", "") for r in range(self.table.rowCount())}
@@ -2476,6 +2503,7 @@ class Main(QMainWindow):
         self.bus.status.connect(self.status_to_log)
         self.bus.saved.connect(lambda p: self.chain_on() and self.rm.add_recorded(p))
         self.bus.deleted.connect(self.rm.forget)
+        self.bus.dropped.connect(self.rm.forget)
         self.bus.remastered.connect(lambda ps: self.chain_on() and self.tag.add_remastered(ps))
         self.bus.alert.connect(self.on_alert)
         self.bus.notify.connect(self.notify)
