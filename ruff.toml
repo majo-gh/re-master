@@ -1,0 +1,11 @@
+# Lint pro kontrolu v GitHub Actions (.github/workflows/checks.yml).
+# Zatím jen chyby, které znamenají skutečnou chybu v programu
+# (syntaxe, nedefinovaná jména, překryté definice, nepoužité proměnné).
+target-version = "py311"
+line-length = 160
+extend-exclude = ["web"]
+
+[lint]
+select = ["E9", "F"]
+# nepoužité importy: zapnout, až budou z kódu odstraněné
+ignore = ["F401"]
