@@ -52,6 +52,15 @@ class SettingsDialog(QDialog):
             self.lang.addItem(name, code)
         self.lang.setCurrentIndex(max(0, self.lang.findData(main.lang))); self.lang.setFixedWidth(160)
         f.addRow(tr("Jazyk:"), self.lang)
+        self.meter_h = QRadioButton(tr("Vodorovná")); self.meter_l = QRadioButton(tr("Svislá vlevo"))
+        self.meter_v = QRadioButton(tr("Svislá vpravo"))
+        {"horizontal": self.meter_h, "left": self.meter_l}.get(self.s.value("rec/meter", "vertical"), self.meter_v).setChecked(True)
+        mrow = QHBoxLayout(); mrow.addWidget(self.meter_h); mrow.addWidget(self.meter_l); mrow.addWidget(self.meter_v); mrow.addStretch(1)
+        from PySide6.QtWidgets import QButtonGroup
+        self._meter_grp = QButtonGroup(self)
+        for b in (self.meter_h, self.meter_l, self.meter_v):
+            self._meter_grp.addButton(b)
+        f.addRow(tr("Pozice úrovně záznamu:"), mrow)
         self.hide_banner = QCheckBox(tr("Skrýt záhlaví s animací"))
         self.hide_banner.setChecked(self.s.value("ui/hide_banner", "false") == "true")
         f.addRow("", self.hide_banner)
@@ -332,6 +341,7 @@ class SettingsDialog(QDialog):
 
     def save(self):
         self.s.setValue("rec/source", self.source.currentData())
+        self.s.setValue("rec/meter", "horizontal" if self.meter_h.isChecked() else "left" if self.meter_l.isChecked() else "vertical")
         if self.app.currentData():
             self.s.setValue("rec/app", self.app.currentData())
         self.s.setValue("cd/burner", self.burner.currentData())

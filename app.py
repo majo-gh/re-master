@@ -143,6 +143,17 @@ class ProgressBar(QProgressBar):
         p.setPen(self.palette().color(self.palette().ColorRole.Text)); p.drawText(r, Qt.AlignCenter, txt)
         p.end()
 
+class VMeter(QProgressBar):
+    """Svislý ukazatel úrovně (dBFS): plní se zdola, bez číselné hodnoty."""
+
+    def __init__(self, *a):
+        super().__init__(*a)
+        self.setOrientation(Qt.Vertical)
+        super().setTextVisible(False)
+        self.setFixedWidth(ProgressBar().sizeHint().height())   # stejná tloušťka jako původní vodorovný ukazatel
+        self.setMinimumHeight(110)
+
+
 def bubble_html(text, width=300):
     """Jako bubble(), ale text už obsahuje HTML (např. tučné písmo)."""
     return f"<table width='{width}' cellpadding='2'><tr><td>{text}</td></tr></table>"
@@ -411,7 +422,9 @@ class RecordTab(QWidget):
         self.now = QLabel(tr("Nehraje"))
         self.now.setStyleSheet("font-size: 15px; font-weight: bold;")
         lay.addWidget(self.now)
-        self.meter = ProgressBar(); self.meter.setRange(-60, 0); self.meter.setFormat("%v dBFS")
+        self.meter = VMeter(); self.meter.setRange(-60, 0)
+        # vodorovný ukazatel (původní podoba) – podle Nastavení se zobrazí jeden z nich
+        self.hmeter = ProgressBar(); self.hmeter.setRange(-60, 0); self.hmeter.setFormat("%v dBFS"); self.hmeter.setValue(-60)
         self.meter.setValue(-60)
         btns = QHBoxLayout()
         self.bstart = QPushButton(tr("● Začít nahrávat").lstrip("●■ ")); self.bstop = QPushButton(tr("■ Zastavit").lstrip("●■ "))
@@ -420,7 +433,7 @@ class RecordTab(QWidget):
         btns.addWidget(self.bstart); btns.addWidget(self.bstop)
         lay.addLayout(btns)
         lay.addStretch(0)
-        lay.addWidget(self.meter)
+        lay.addWidget(self.hmeter)
         # nahrané skladby – stejná tabulka jako na ostatních záložkách
         self.files = FileTable()
         self.files.itemDoubleClicked2.connect(
@@ -437,10 +450,12 @@ class RecordTab(QWidget):
         side.addStretch(1)
         side_w = QWidget(); side_w.setLayout(side); side_w.setFixedWidth(160)   # jako na ostatních záložkách
         h.addWidget(side_w)
-        lay.addLayout(h, 3)
         bus.saved.connect(self._add_saved)
         self.log = LogBox("rec")
-        lay.addWidget(self.log, 1)
+        # ukazatel úrovně svisle vlevo nebo vpravo podél seznamu i protokolu, tloušťkou jako dřív vodorovný
+        left = QVBoxLayout(); left.addLayout(h, 3); left.addWidget(self.log, 1)
+        self._outer = QHBoxLayout(); self._outer.addLayout(left, 1); self._outer.addWidget(self.meter)
+        lay.addLayout(self._outer, 4)
         # ukazatel hlasitosti s balistikou: rychlý náběh, pomalý pokles, překreslení 25× za sekundu –
         # jinak by skákal s každým blokem zvuku a blikal
         self._lvl_in, self._lvl_shown = -60.0, -60.0
@@ -448,6 +463,7 @@ class RecordTab(QWidget):
         self._lvl_timer = QTimer(self); self._lvl_timer.timeout.connect(self._level_tick); self._lvl_timer.start(40)
         bus.now.connect(self.now.setText)
         bus.silence_stop.connect(lambda: self.stop(complete=True))
+        self.set_meter_mode()
 
     def _level_in(self, d):
         self._lvl_in = max(self._lvl_in, float(max(-60.0, min(0.0, d))))   # špička od posledního překreslení
@@ -458,8 +474,16 @@ class RecordTab(QWidget):
         self._lvl_in = -60.0
         if int(round(shown)) != int(round(self._lvl_shown)) or shown == -60.0:
             if self.meter.value() != int(round(shown)):
-                self.meter.setValue(int(round(shown)))
+                self.meter.setValue(int(round(shown))); self.hmeter.setValue(int(round(shown)))
         self._lvl_shown = shown
+
+    def set_meter_mode(self):
+        """Ukazatel úrovně vodorovně nad seznamem, nebo svisle vlevo / vpravo podél seznamu (Nastavení › Záznam)."""
+        mode = self.s.value("rec/meter", "vertical")
+        vertical = mode != "horizontal"
+        self._outer.removeWidget(self.meter)
+        self._outer.insertWidget(0 if mode == "left" else self._outer.count(), self.meter)
+        self.meter.setVisible(vertical); self.hmeter.setVisible(not vertical)
 
     def _sel_paths(self):
         return [it.text() for it in self.files.selectedItems()]
@@ -3032,6 +3056,7 @@ class Main(QMainWindow):
         return self.settings.value("flow/chain", "true") == "true"
 
     def apply_settings(self, theme, lang, accent_name=None):
+        self.rec.set_meter_mode()
         self.update_tray()
         self.update_pulse()
         self.update_bars()
