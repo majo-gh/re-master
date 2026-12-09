@@ -95,10 +95,18 @@ def burn(stage, letter, label="", speed="MAX", log=print):
     fsi.Root.AddTree(stage, False)
     image = fsi.CreateResultImage()
     log(tr("Vypaluji – průběh hlásí mechanika až na konci, vyčkejte prosím…"))
+    from . import cdburn
+    if cdburn.ABORT["cancel"]:
+        raise BurnError(tr("Zápis přerušen"), tr("Zápis byl přerušen."))
+    cdburn.ABORT["imapi"] = fmt
     try:
         fmt.Write(image.ImageStream)
     except Exception as e:
+        if cdburn.ABORT["cancel"]:
+            raise BurnError(tr("Zápis přerušen"), tr("Zápis byl přerušen."))
         raise BurnError(tr("Vypalování se nezdařilo."), tr("Mechanika vrátila chybu: {e}", e=e))
+    finally:
+        cdburn.ABORT["imapi"] = None
     try:
         rec.EjectMedia()
     except Exception:

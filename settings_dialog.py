@@ -2,7 +2,7 @@
 import os
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QGroupBox,
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QLineEdit, QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QGroupBox,
                                QHBoxLayout, QLabel, QPushButton, QRadioButton, QVBoxLayout, QWidget)
 
 from core.i18n import tr
@@ -20,6 +20,9 @@ class SettingsDialog(QDialog):
         lay = QVBoxLayout(self)
         from PySide6.QtWidgets import QTabWidget
         self.tabs = QTabWidget()
+        import sys as _sys
+        _ui = _sys.modules[type(main).__module__]
+        self.tabs.setTabBar(_ui.SideTabBar())
         lay.addWidget(self.tabs)
 
         # --- vzhled a jazyk
@@ -30,21 +33,48 @@ class SettingsDialog(QDialog):
         {"dark": self.dark, "gray": self.gray}.get(main.theme, self.light).setChecked(True)
         row = QHBoxLayout(); row.addWidget(self.dark); row.addWidget(self.gray); row.addWidget(self.light); row.addStretch(1)
         f.addRow(tr("Režim zobrazení:"), row)
+        # barevný motiv (barva zvýraznění a animací)
+        from PySide6.QtGui import QPixmap, QPainter, QIcon, QColor
+        from banner import ACCENTS, ui_accent
+        self.accent = QComboBox(); self.accent.setFixedWidth(160)
+        for key, name in (("green", tr("Zelená")), ("orange", tr("Oranžová")), ("blue", tr("Modrá")),
+                          ("purple", tr("Fialová")), ("brown", tr("Hnědá"))):
+            pm = QPixmap(28, 28); pm.fill(Qt.transparent)
+            p = QPainter(pm); p.setRenderHint(QPainter.Antialiasing); p.setPen(Qt.NoPen)
+            p.setBrush(QColor(ui_accent("light", key))); p.drawRoundedRect(3, 3, 22, 22, 6, 6); p.end()
+            pm.setDevicePixelRatio(2)
+            self.accent.addItem(QIcon(pm), name, key)
+        self.accent.setCurrentIndex(max(0, self.accent.findData(getattr(main, "accent_name", "green"))))
+        f.addRow(tr("Barva:"), self.accent)
         self.lang = QComboBox(); self.lang.addItem("Čeština", "cs"); self.lang.addItem("English", "en")
         self.lang.setCurrentIndex(0 if main.lang == "cs" else 1); self.lang.setFixedWidth(160)
         f.addRow(tr("Jazyk:"), self.lang)
         self.hide_banner = QCheckBox(tr("Skrýt záhlaví s animací"))
         self.hide_banner.setChecked(self.s.value("ui/hide_banner", "false") == "true")
         f.addRow("", self.hide_banner)
+        self.hide_logs = QCheckBox(tr("Nezobrazovat protokoly"))
+        self.hide_logs.setChecked(self.s.value("ui/hide_logs", "false") == "true")
+        f.addRow("", ui.with_help(self.hide_logs, "hide_logs"))
         self.tray = QCheckBox(tr("Při zavření minimalizovat do oznamovací oblasti"))
         self.tray.setChecked(self.s.value("ui/tray", "false") == "true")
         f.addRow("", ui.with_help(self.tray, "tray"))
+        # --- samostatná oblast: volby týkající se záložek
+        tg = QGroupBox(tr("Záložky")); tf = QFormLayout(tg)
+        self.tabs_top = QRadioButton(tr("Vodorovně")); self.tabs_left = QRadioButton(tr("Svisle"))
+        (self.tabs_left if self.s.value("ui/tabs_pos", "top") == "left" else self.tabs_top).setChecked(True)
+        self.icons_only = QCheckBox(tr("Jen ikony"))
+        self.icons_only.setChecked(self.s.value("ui/icons_only", "false") == "true")
+        trow = QHBoxLayout(); trow.addWidget(self.tabs_top); trow.addWidget(self.tabs_left); trow.addSpacing(18)
+        trow.addLayout(ui.with_help(self.icons_only, "icons_only")); trow.addStretch(1)
+        tf.addRow(tr("Zobrazení:"), trow)
         self.remember = QCheckBox(tr("Pamatovat si přidané soubory v záložkách"))
         self.remember.setChecked(self.s.value("ui/remember_files", "true") == "true")
-        f.addRow("", ui.with_help(self.remember, "remember"))
+        tf.addRow("", ui.with_help(self.remember, "remember"))
         self.chain = QCheckBox(tr("Přidávat zpracované soubory do dalších záložek"))
         self.chain.setChecked(self.s.value("flow/chain", "true") == "true")
-        f.addRow("", ui.with_help(self.chain, "chain"))
+        tf.addRow("", ui.with_help(self.chain, "chain"))
+        sp = QWidget(); sp.setFixedHeight(10); f.addRow(sp)       # malá mezera nad oblastí Záložky
+        f.addRow(tg)
         self._page(g, title)
 
         # --- záznam
@@ -105,6 +135,19 @@ class SettingsDialog(QDialog):
         # --- vypalování
         from core.cdburn import find_cdrdao, find_imgburn
         g = QWidget(); f = QFormLayout(g); title = tr("Vypalování")
+        from PySide6.QtWidgets import QToolButton
+        self.drive = QComboBox()
+        rb = QToolButton(); rb.setText("⟳"); rb.setObjectName("refreshBtn"); rb.setFixedSize(28, 26)
+        rb.setToolTip(ui.bubble(tr("Znovu načíst mechaniky (např. po připojení externí vypalovačky).")))
+        rb.clicked.connect(self.load_drives)
+        drow = QHBoxLayout(); drow.addWidget(self.drive, 1); drow.addWidget(rb)
+        f.addRow(tr("Mechanika:"), drow)
+        self.load_drives()
+        self.work = QLineEdit(main.cd.work_dir())
+        f.addRow(tr("Pracovní složka:"), ui.folder_row(self.work, self, tr("Pracovní složka pro přípravu souborů k vypálení")))
+        wh = QLabel(tr("Sem se před vypálením dočasně ukládají připravené soubory (obraz CD nebo MP3). Potřebuje volné místo zhruba jako obsah disku."))
+        wh.setWordWrap(True); wh.setStyleSheet("color: #888780;")
+        f.addRow("", wh)
         self.burner = QComboBox()
         self.burner.addItem(tr("Vestavěná aplikace (CDRDAO)"), "cdrdao")
         self.burner.addItem(tr("Externí aplikace ImgBurn") + ("" if find_imgburn() else tr(" (není nainstalována)")), "imgburn")
@@ -117,6 +160,7 @@ class SettingsDialog(QDialog):
         if i < 0 or not self.burner.model().item(i).isEnabled():
             i = 0 if find_cdrdao() or not find_imgburn() else 1
         self.burner.setCurrentIndex(i)
+        gap = QWidget(); gap.setFixedHeight(14); f.addRow(gap)     # odsazení od mechaniky a pracovní složky
         f.addRow(tr("Vypalovat pomocí:"), self.burner)
         desc = QLabel(
             "<b>" + tr("Vestavěná aplikace (CDRDAO)") + "</b> – " +
@@ -125,7 +169,7 @@ class SettingsDialog(QDialog):
             "<b>" + tr("Externí aplikace ImgBurn") + "</b> – " +
             tr("samostatný program zdarma, který je potřeba nainstalovat. Vypaluje ve vlastním okně podle připraveného obrazu CD. "
                "Hodí se jako záloha, pokud by vestavěná aplikace s vaší mechanikou nefungovala.") +
-            ' <a style="color:#1D9E75;" href="https://www.imgburn.com/index.php?act=download">' + tr("Stáhnout ImgBurn") + "</a>")
+            f' <a style="color:{ui.accent()};" href="https://www.imgburn.com/index.php?act=download">' + tr("Stáhnout ImgBurn") + "</a>")
         desc.setTextFormat(Qt.RichText); desc.setOpenExternalLinks(True)
         desc.setWordWrap(True); desc.setStyleSheet("color: #888780;")
         f.addRow(desc)
@@ -194,6 +238,24 @@ class SettingsDialog(QDialog):
                 l.setMinimumHeight(l.heightForWidth(l.minimumWidth()))
         self.adjustSize()
 
+    def showEvent(self, e):
+        import sys as _sys
+        _ui = _sys.modules[type(self.main).__module__]
+        _ui.tab_layout(self.tabs, self.s.value("ui/tabs_pos", "top") == "left", self.main.theme)
+        super().showEvent(e)
+
+    def load_drives(self):
+        from core.drives import list_drives
+        cur = self.drive.currentData() or self.s.value("cd/drive", "") or self.main.cd.drive.currentData()
+        self.drive.clear()
+        drives = list_drives()
+        for dv in drives:
+            self.drive.addItem(dv["label"], dv["letter"])
+        if not drives:
+            self.drive.addItem(tr("(mechanika nenalezena)"), "")
+        i = self.drive.findData(cur) if cur else -1
+        self.drive.setCurrentIndex(max(i, 0))
+
     def _page(self, w, title):
         """Jedna záložka nastavení: obsah nahoře, zbytek volný."""
         page = QWidget(); v = QVBoxLayout(page); v.setContentsMargins(14, 14, 14, 14)
@@ -241,12 +303,20 @@ class SettingsDialog(QDialog):
         if self.app.currentData():
             self.s.setValue("rec/app", self.app.currentData())
         self.s.setValue("cd/burner", self.burner.currentData())
+        if self.drive.currentData():
+            self.s.setValue("cd/drive", self.drive.currentData())
+        if self.work.text().strip():
+            self.s.setValue("cd/work", self.work.text().strip())
         self.s.setValue("upd/days", self.upd.currentData())
         self.s.setValue("ui/hide_banner", "true" if self.hide_banner.isChecked() else "false")
         self.s.setValue("flow/chain", "true" if self.chain.isChecked() else "false")
         self.s.setValue("ui/tray", "true" if self.tray.isChecked() else "false")
+        self.s.setValue("ui/hide_logs", "true" if self.hide_logs.isChecked() else "false")
+        self.s.setValue("ui/tabs_pos", "left" if self.tabs_left.isChecked() else "top")
+        self.s.setValue("ui/icons_only", "true" if self.icons_only.isChecked() else "false")
         self.s.setValue("ui/remember_files", "true" if self.remember.isChecked() else "false")
         for ev, c in self.snd.items():
             self.s.setValue(f"notify/{ev}", c.currentData() if c.currentData() != CUSTOM else "")
         self.accept()
-        self.main.apply_settings(theme="dark" if self.dark.isChecked() else "gray" if self.gray.isChecked() else "light", lang=self.lang.currentData())
+        self.main.apply_settings(theme="dark" if self.dark.isChecked() else "gray" if self.gray.isChecked() else "light",
+                                 lang=self.lang.currentData(), accent_name=self.accent.currentData())

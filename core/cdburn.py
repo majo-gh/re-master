@@ -119,7 +119,15 @@ def burn(cue, drive, speed="16x", verify=False, imgburn=None, log=print):
            "/SPEED", speed, "/VERIFY", "YES" if verify else "NO",
            "/EJECT", "YES", "/WAITFORMEDIA", "/START", "/CLOSESUCCESS"]
     log(tr("Spouštím ImgBurn: {cmd}", cmd=" ".join(f'"{c}"' if " " in c else c for c in cmd)))
-    r = subprocess.run(cmd)
+    if ABORT["cancel"]:
+        raise BurnError(tr("Zápis přerušen"), tr("Zápis byl přerušen."))
+    p = subprocess.Popen(cmd)
+    ABORT["proc"] = p
+    p.wait()
+    ABORT["proc"] = None
+    if ABORT["cancel"]:
+        raise BurnError(tr("Zápis přerušen"), tr("Zápis byl přerušen."))
+    r = p
     codes = {0: "Vypalování proběhlo bez chyb.", 1: "Vypalování nezačalo (mechanika není připravena?).",
              2: "Vypalování selhalo.", 3: "Kontrola (verify) selhala."}
     log(tr(codes[r.returncode]) if r.returncode in codes else tr("ImgBurn skončil s kódem {code}.", code=r.returncode))
@@ -181,11 +189,33 @@ def explain_cdrdao(output, drive):
     return BurnError(*texts[key])
 
 
+# přerušení zápisu: běžící proces (cdrdao / ImgBurn) nebo zápis přes Windows (IMAPI2)
+ABORT = {"cancel": False, "proc": None, "imapi": None}
+
+
+def abort():
+    """Přeruší právě probíhající zápis."""
+    ABORT["cancel"] = True
+    p = ABORT.get("proc")
+    if p is not None and p.poll() is None:
+        try:
+            p.terminate()
+        except Exception:
+            pass
+    fmt = ABORT.get("imapi")
+    if fmt is not None:
+        try:
+            fmt.CancelWrite()
+        except Exception:
+            pass
+
+
 def _run_cdrdao(cmd, work_dir, log, progress=None):
     import re
     flags = 0x08000000 if sys.platform == "win32" else 0  # CREATE_NO_WINDOW
     p = subprocess.Popen(cmd, cwd=work_dir, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                          creationflags=flags)
+    ABORT["proc"] = p
     buf, lines = b"", []
     rx = re.compile(r"Wrote (\d+) of (\d+) MB")
     while True:
@@ -226,7 +256,12 @@ def burn_cdrdao(work_dir, drive, speed="16x", simulate=False, verify=False, log=
         cmd += ["--speed", speed.lower().rstrip("x")]
     cmd.append("disc.toc")
     log(tr("Spouštím cdrdao: {cmd}", cmd=" ".join(cmd[1:])))
+    if ABORT["cancel"]:
+        raise BurnError(tr("Zápis přerušen"), tr("Zápis byl přerušen."))
     rc, out = _run_cdrdao(cmd, work_dir, log, progress)
+    ABORT["proc"] = None
+    if ABORT["cancel"]:
+        raise BurnError(tr("Zápis přerušen"), tr("Zápis byl přerušen."))
     if rc != 0:
         raise explain_cdrdao(out, drive)
     if verify and not simulate:

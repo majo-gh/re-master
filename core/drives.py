@@ -70,6 +70,7 @@ def media_status(letter, data=False):
 
     Vrací dict(state, media, seconds): state je 'none' (žádný disk), 'blank'
     (prázdné CD-R/CD-RW), 'notblank' (zapsané CD), 'unsupported' (DVD/BD…)
+    'loading' (disk se právě načítá), 'upsidedown' (vložen obráceně)
     nebo 'unknown'. seconds = kapacita prázdného CD v sekundách.
     data=True: MP3 disk – vhodná jsou i DVD a BD; bytes = volné místo v bajtech, kind = CD/DVD/BD."""
     if sys.platform != "win32":
@@ -83,7 +84,12 @@ def media_status(letter, data=False):
         fmt.Recorder = rec
         try:
             mtype = int(fmt.CurrentPhysicalMediaType)
-        except Exception:
+        except Exception as e:
+            hr = (getattr(e, "hresult", 0) or (e.args[0] if e.args and isinstance(e.args[0], int) else 0)) & 0xFFFFFFFF
+            if hr in (0xC0AA0205, 0xC0AA0206, 0xC0AA0207):    # médium se načítá / mechanika je zaneprázdněná
+                return dict(state="loading", media="", seconds=0)
+            if hr == 0xC0AA0204:                                 # disk je vložen obráceně
+                return dict(state="upsidedown", media="", seconds=0)
             return dict(state="none", media="", seconds=0)
         media = MEDIA_NAMES.get(mtype, "?")
         if mtype == 0:

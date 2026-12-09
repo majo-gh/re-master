@@ -20,6 +20,27 @@ THEMES = {
                   ok="#0F6E56", err="#993C1D", sheen=QColor(255, 255, 255, 204)),
 }
 
+# barevné motivy: (hlavní, tmavší) odstín pro tmavý / šedý / světlý vzhled
+ACCENTS = {
+    "green":  dict(dark=("#5DCAA5", "#1D9E75"), gray=("#0F6E56", "#085041"), light=("#1D9E75", "#0F6E56")),
+    "orange": dict(dark=("#F2A65A", "#D9822B"), gray=("#A8560F", "#7E3F08"), light=("#D9822B", "#A8560F")),
+    "blue":   dict(dark=("#6FA8F0", "#2F7FD8"), gray=("#1F5FA8", "#164580"), light=("#2F7FD8", "#1F5FA8")),
+    "purple": dict(dark=("#B39BF0", "#7A5AD8"), gray=("#5A3FB0", "#432E88"), light=("#7A5AD8", "#5A3FB0")),
+    "brown":  dict(dark=("#C9A07A", "#9A6B45"), gray=("#6B4429", "#4F311D"), light=("#8B5E3C", "#6B4429")),
+}
+
+
+def accent_colors(theme, accent):
+    """(hlavní, tmavší) barva motivu pro daný vzhled."""
+    return ACCENTS.get(accent, ACCENTS["green"])[theme]
+
+
+def ui_accent(theme, accent):
+    """Barva zvýraznění ovládacích prvků (výběr, záložky, otazníky…)."""
+    main, dark = accent_colors(theme, accent)
+    return dark if theme == "dark" else main
+
+
 TEXT_H = 22  # řádek se stavovým textem nad animací
 
 
@@ -27,9 +48,10 @@ class Banner(QWidget):
     """Animovaný pruh pod hlavičkou. Animuje se jen při práci, jinak ukazuje statický obrázek."""
     MODES = ("rec", "rm", "tag", "cd")
 
-    def __init__(self, theme="dark"):
+    def __init__(self, theme="dark", accent="green"):
         super().__init__()
         self.setFixedHeight(84)
+        self.accent = accent
         self.mode = "rec"
         self.busy = {m: False for m in self.MODES}
         self.text = {"rec": tr("Připraveno k záznamu"), "rm": tr("Připraveno k remasteru"),
@@ -47,8 +69,12 @@ class Banner(QWidget):
         self.timer.timeout.connect(self._tick)
 
     # ------------------------------------------------------------ API
-    def set_theme(self, theme):
+    def set_theme(self, theme, accent=None):
+        if accent:
+            self.accent = accent
         self.c = {k: (v if isinstance(v, QColor) else QColor(v)) for k, v in THEMES[theme].items()}
+        main, dark = accent_colors(theme, self.accent)
+        self.c["teal"], self.c["tealD"], self.c["ok"] = QColor(main), QColor(dark), QColor(dark if theme != "dark" else main)
         self.update()
 
     def set_mode(self, mode):
@@ -305,13 +331,17 @@ class Logo(QWidget):
         self.pulse_t += 0.033
         self.update()
 
-    def set_theme(self, theme):
+    def set_theme(self, theme, accent=None):
         self.theme = theme
+        if accent:
+            self.accent = accent
         self.update()
 
     def paintEvent(self, _):
         c = THEMES[self.theme]
-        teal, coral, purple = QColor(c["teal"]), QColor(c["coral"]), QColor(c["purple"])
+        # značka a „Re“ v barvě motivu; tečka a pomlčka zůstávají oranžové
+        teal = QColor(accent_colors(self.theme, getattr(self, "accent", "green"))[0])
+        coral, purple = QColor(c["coral"]), QColor(c["purple"])
         text = QColor("#F1EFE8" if self.theme == "dark" else "#2C2C2A")
         p = QPainter(self)
         p.setRenderHint(QPainter.Antialiasing)
@@ -348,12 +378,19 @@ class Logo(QWidget):
         else:
             p.setBrush(coral)
             p.drawEllipse(dot, 4, 4)
+        # malý nápis „audio“ zarovnaný s horní hranou značky
+        fa = QFont(self.font()); fa.setPixelSize(11); fa.setWeight(QFont.DemiBold)
+        fa.setLetterSpacing(QFont.AbsoluteSpacing, 1.6)
+        p.setFont(fa)
+        p.setPen(QColor("#B4B2A9") if self.theme == "dark" else QColor("#5F5E5A"))
+        top = cy - R                                      # horní hrana značky
+        p.drawText(QPointF(56, top + p.fontMetrics().capHeight()), "audio")
         # nápis
         f = QFont(self.font()); f.setPixelSize(27); f.setWeight(QFont.Bold)
         f.setLetterSpacing(QFont.AbsoluteSpacing, -0.3)
         p.setFont(f)
         fm = p.fontMetrics()
-        x, base = 54, 32
+        x, base = 54, 35
         for part, col in (("Re", teal), ("-", coral), ("Master", text)):
             p.setPen(col)
             p.drawText(QPointF(x, base), part)
@@ -362,7 +399,7 @@ class Logo(QWidget):
         pen = QPen(purple, 1.6); pen.setCapStyle(Qt.RoundCap); p.setPen(pen)
         path = QPainterPath()
         for i in range(int(x - 56)):
-            y = base + 7 + math.sin(i * 0.28) * 2.2 * (0.4 + 0.6 * math.sin(i * 0.035) ** 2)
+            y = base + 6 + math.sin(i * 0.28) * 2.2 * (0.4 + 0.6 * math.sin(i * 0.035) ** 2)
             (path.lineTo if i else path.moveTo)(56 + i, y)
         p.drawPath(path)
         p.end()
@@ -462,8 +499,13 @@ class Header(QWidget):
         self.btn.setMenu(menu)
         lay.addWidget(self.btn)
 
-    def set_theme(self, theme):
-        self.logo.set_theme(theme)
+    def set_icons_only(self, on):
+        """Tlačítko Nastavení jen s ikonou ozubeného kola (název v popisku)."""
+        self.btn.setToolButtonStyle(Qt.ToolButtonIconOnly if on else Qt.ToolButtonTextBesideIcon)
+        self.btn.setToolTip(tr("Nastavení") if on else "")
+
+    def set_theme(self, theme, accent=None):
+        self.logo.set_theme(theme, accent)
         self.steps.set_theme(theme)
         self.btn.setIcon(tab_icon("gear", "#F1EFE8" if theme == "dark" else "#2C2C2A"))
 
@@ -499,6 +541,11 @@ def tab_icon(kind, color, busy=False, size=18):
         p.drawEllipse(QPointF(6.2, 9), 1.3, 1.3)
         p.drawLine(QPointF(9.5, 7.2), QPointF(13.8, 7.2))
         p.drawLine(QPointF(9.5, 10.8), QPointF(12.5, 10.8))
+    elif kind == "play":
+        path = QPainterPath(QPointF(5, 3.5)); path.lineTo(15, 9); path.lineTo(5, 14.5); path.closeSubpath()
+        p.drawPath(path)
+    elif kind == "stop":
+        p.drawRoundedRect(QRectF(4, 4, 10, 10), 1.5, 1.5)
     elif kind == "gear":
         n, ro, ri = 8, 7.6, 5.7
         path = QPainterPath()
