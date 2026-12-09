@@ -3,7 +3,7 @@ import os
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QLineEdit, QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QGroupBox,
-                               QHBoxLayout, QLabel, QPushButton, QRadioButton, QVBoxLayout, QWidget)
+                               QHBoxLayout, QLabel, QPushButton, QRadioButton, QSlider, QVBoxLayout, QWidget)
 
 from core.i18n import tr
 from core import sounds
@@ -75,6 +75,28 @@ class SettingsDialog(QDialog):
         tf.addRow("", ui.with_help(self.chain, "chain"))
         sp = QWidget(); sp.setFixedHeight(10); f.addRow(sp)       # malá mezera nad oblastí Záložky
         f.addRow(tg)
+        # --- samostatná oblast: miniaplikace na ploše
+        mg = QGroupBox(tr("Miniaplikace")); mf = QFormLayout(mg)
+        self.w_min = QCheckBox(tr("Při minimalizaci zobrazit miniaplikaci"))
+        self.w_min.setChecked(self.s.value("widget/on_min", "false") == "true")
+        mf.addRow("", ui.with_help(self.w_min, "widget"))
+        self.w_full = QRadioButton(tr("S popisem")); self.w_compact = QRadioButton(tr("Kompaktní"))
+        (self.w_compact if self.s.value("widget/compact", "false") == "true" else self.w_full).setChecked(True)
+        wrow = QHBoxLayout(); wrow.addWidget(self.w_full); wrow.addWidget(self.w_compact); wrow.addStretch(1)
+        mf.addRow(tr("Podoba:"), wrow)
+        self.w_op = QSlider(Qt.Horizontal); self.w_op.setRange(0, 70); self.w_op.setSingleStep(5); self.w_op.setPageStep(10)
+        self.w_op.setFixedWidth(200)
+        self.w_op.setValue(int(self.s.value("widget/transparency", 0)))
+        self.w_op_lbl = QLabel(); self.w_op_lbl.setMinimumWidth(40)
+        self.w_op.valueChanged.connect(lambda v: self.w_op_lbl.setText(f"{v} %"))
+        self.w_op_lbl.setText(f"{self.w_op.value()} %")
+        orow = QHBoxLayout(); orow.addWidget(self.w_op); orow.addWidget(self.w_op_lbl); orow.addStretch(1)
+        mf.addRow(tr("Průhlednost:"), orow)
+        self.w_top = QCheckBox(tr("Zobrazit navrchu"))
+        self.w_top.setChecked(self.s.value("widget/top", "true") == "true")
+        mf.addRow("", ui.with_help(self.w_top, "widget_top"))
+        sp = QWidget(); sp.setFixedHeight(10); f.addRow(sp)
+        f.addRow(mg)
         self._page(g, title)
 
         # --- záznam
@@ -314,6 +336,10 @@ class SettingsDialog(QDialog):
         self.s.setValue("ui/hide_logs", "true" if self.hide_logs.isChecked() else "false")
         self.s.setValue("ui/tabs_pos", "left" if self.tabs_left.isChecked() else "top")
         self.s.setValue("ui/icons_only", "true" if self.icons_only.isChecked() else "false")
+        self.s.setValue("widget/on_min", "true" if self.w_min.isChecked() else "false")
+        self.s.setValue("widget/compact", "true" if self.w_compact.isChecked() else "false")
+        self.s.setValue("widget/transparency", self.w_op.value())
+        self.s.setValue("widget/top", "true" if self.w_top.isChecked() else "false")
         self.s.setValue("ui/remember_files", "true" if self.remember.isChecked() else "false")
         for ev, c in self.snd.items():
             self.s.setValue(f"notify/{ev}", c.currentData() if c.currentData() != CUSTOM else "")
