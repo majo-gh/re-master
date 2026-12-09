@@ -327,7 +327,7 @@ class RemasterTab(QWidget):
         side = QVBoxLayout()
         for text, fn in ((tr("Přidat soubory…"), self.add_files), (tr("Přidat složku…"), self.add_folder),
                          (tr("Smazat vybrané"), self.remove), (tr("Smazat vše"), self.files.clear)):
-            b = QPushButton(text); b.clicked.connect(fn); side.addWidget(b); key_tip(b, text)
+            b = QPushButton(text); b.clicked.connect(fn); side.addWidget(b)
         side.addSpacing(10)
         self.bplay = QPushButton(); self.bplay.clicked.connect(self.toggle_play)
         side.addWidget(self.bplay)
@@ -639,14 +639,6 @@ class _ListKeys(QObject):
         return False
 
 
-def key_tip(button, text):
-    """Popisek s klávesovou zkratkou u tlačítek Přidat soubory / Smazat vybrané."""
-    if text == tr("Přidat soubory…"):
-        button.setToolTip(tr("Klávesa Insert"))
-    elif text == tr("Smazat vybrané"):
-        button.setToolTip(tr("Klávesa Delete"))
-
-
 def list_keys(view, on_delete, on_insert):
     """Klávesa Delete smaže označené skladby, Insert otevře přidání souborů.
     Při úpravě buňky (editor má vlastní fokus) Delete maže jen text."""
@@ -922,7 +914,7 @@ class TagTab(QWidget):
                          (tr("▲ Nahoru"), lambda: self.move(-1)), (tr("▼ Dolů"), lambda: self.move(1)),
                          (tr("Smazat vybrané"), self.remove), (tr("Smazat vše"), lambda: self.table.setRowCount(0)),
                          (tr("Očíslovat podle pořadí"), self.renumber)):
-            b = QPushButton(text); b.clicked.connect(fn); side.addWidget(b); key_tip(b, text)
+            b = QPushButton(text); b.clicked.connect(fn); side.addWidget(b)
         side.addStretch(1)
         side_w = QWidget(); side_w.setLayout(side); side.setContentsMargins(0, 0, 0, 0)
         side_w.setFixedWidth(160)
@@ -1337,7 +1329,7 @@ class CdTab(QWidget):
         for text, fn in ((tr("Přidat soubory…"), self.add_files), (tr("Přidat složku…"), self.add_folder),
                          (tr("▲ Nahoru"), lambda: self.move(-1)), (tr("▼ Dolů"), lambda: self.move(1)),
                          (tr("Smazat vybrané"), self.remove), (tr("Smazat vše"), lambda: (self.table.setRowCount(0), self.update_total()))):
-            b = QPushButton(text); b.clicked.connect(fn); side.addWidget(b); key_tip(b, text)
+            b = QPushButton(text); b.clicked.connect(fn); side.addWidget(b)
         side.addSpacing(10)
         self.gap_all = QDoubleSpinBox(); self.gap_all.setRange(0, 10); self.gap_all.setValue(2); self.gap_all.setSuffix(" s")
         gl = QLabel(tr("Mezera pro všechny:")); side.addWidget(gl); side.addWidget(self.gap_all)

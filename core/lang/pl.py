@@ -436,8 +436,6 @@ T = {
     'Zvonek': 'Dzwonek',
     'Jemný tón': 'Delikatny ton',
     'Chyba': 'Błąd',
-    'Klávesa Insert': 'Klawisz Insert',
-    'Klávesa Delete': 'Klawisz Delete',
 }
 
 HELP = {
