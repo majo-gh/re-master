@@ -4,7 +4,7 @@ import sys
 import threading
 import traceback
 
-from PySide6.QtCore import QObject, Qt, Signal, QSettings, QSize, QRect
+from PySide6.QtCore import QObject, Qt, Signal, QSettings, QSize, QRect, QTimer
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QIcon, QPalette
 from PySide6.QtWidgets import (
     QApplication, QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog, QFormLayout,
@@ -322,11 +322,12 @@ class RemasterTab(QWidget):
         lay = QVBoxLayout(self)
         h = QHBoxLayout()
         self.files = QListWidget(); self.files.setSelectionMode(QAbstractItemView.ExtendedSelection)
+        list_keys(self.files, lambda: self.remove(), lambda: self.add_files())
         h.addWidget(self.files, 1)
         side = QVBoxLayout()
         for text, fn in ((tr("Přidat soubory…"), self.add_files), (tr("Přidat složku…"), self.add_folder),
                          (tr("Smazat vybrané"), self.remove), (tr("Smazat vše"), self.files.clear)):
-            b = QPushButton(text); b.clicked.connect(fn); side.addWidget(b)
+            b = QPushButton(text); b.clicked.connect(fn); side.addWidget(b); key_tip(b, text)
         side.addSpacing(10)
         self.bplay = QPushButton(); self.bplay.clicked.connect(self.toggle_play)
         side.addWidget(self.bplay)
@@ -625,6 +626,34 @@ class CoverBox(QLabel):
         p.end()
 
 
+class _ListKeys(QObject):
+    def __init__(self, view, on_delete, on_insert):
+        super().__init__(view)
+        self.keys = {Qt.Key_Delete: on_delete, Qt.Key_Insert: on_insert}
+
+    def eventFilter(self, obj, e):
+        from PySide6.QtCore import QEvent
+        if e.type() == QEvent.KeyPress and e.key() in self.keys and not e.modifiers():
+            QTimer.singleShot(0, self.keys[e.key()])     # dialog až po zpracování klávesy
+            return True
+        return False
+
+
+def key_tip(button, text):
+    """Popisek s klávesovou zkratkou u tlačítek Přidat soubory / Smazat vybrané."""
+    if text == tr("Přidat soubory…"):
+        button.setToolTip(tr("Klávesa Insert"))
+    elif text == tr("Smazat vybrané"):
+        button.setToolTip(tr("Klávesa Delete"))
+
+
+def list_keys(view, on_delete, on_insert):
+    """Klávesa Delete smaže označené skladby, Insert otevře přidání souborů.
+    Při úpravě buňky (editor má vlastní fokus) Delete maže jen text."""
+    view._list_keys = _ListKeys(view, on_delete, on_insert)
+    view.installEventFilter(view._list_keys)
+
+
 def compact_rows(table):
     """Nízké řádky tabulky – jen o kousek vyšší než text."""
     vh = table.verticalHeader()
@@ -886,13 +915,14 @@ class TagTab(QWidget):
             self.table.setColumnWidth(c, w)
         self.table.verticalHeader().setVisible(False)
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
+        list_keys(self.table, lambda: self.remove(), lambda: self.add_files())
         h.addWidget(self.table, 1)
         side = QVBoxLayout()
         for text, fn in ((tr("Přidat soubory…"), self.add_files), (tr("Přidat složku…"), self.add_folder),
                          (tr("▲ Nahoru"), lambda: self.move(-1)), (tr("▼ Dolů"), lambda: self.move(1)),
                          (tr("Smazat vybrané"), self.remove), (tr("Smazat vše"), lambda: self.table.setRowCount(0)),
                          (tr("Očíslovat podle pořadí"), self.renumber)):
-            b = QPushButton(text); b.clicked.connect(fn); side.addWidget(b)
+            b = QPushButton(text); b.clicked.connect(fn); side.addWidget(b); key_tip(b, text)
         side.addStretch(1)
         side_w = QWidget(); side_w.setLayout(side); side.setContentsMargins(0, 0, 0, 0)
         side_w.setFixedWidth(160)
@@ -1301,12 +1331,13 @@ class CdTab(QWidget):
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
         compact_rows(self.table)   # kompaktní řádky
         self.table.itemChanged.connect(lambda *_: self.update_total())
+        list_keys(self.table, lambda: self.remove(), lambda: self.add_files())
         h.addWidget(self.table, 1)
         side = QVBoxLayout()
         for text, fn in ((tr("Přidat soubory…"), self.add_files), (tr("Přidat složku…"), self.add_folder),
                          (tr("▲ Nahoru"), lambda: self.move(-1)), (tr("▼ Dolů"), lambda: self.move(1)),
                          (tr("Smazat vybrané"), self.remove), (tr("Smazat vše"), lambda: (self.table.setRowCount(0), self.update_total()))):
-            b = QPushButton(text); b.clicked.connect(fn); side.addWidget(b)
+            b = QPushButton(text); b.clicked.connect(fn); side.addWidget(b); key_tip(b, text)
         side.addSpacing(10)
         self.gap_all = QDoubleSpinBox(); self.gap_all.setRange(0, 10); self.gap_all.setValue(2); self.gap_all.setSuffix(" s")
         gl = QLabel(tr("Mezera pro všechny:")); side.addWidget(gl); side.addWidget(self.gap_all)

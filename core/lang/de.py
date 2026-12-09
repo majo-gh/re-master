@@ -436,6 +436,8 @@ T = {
     'Zvonek': 'Glocke',
     'Jemný tón': 'Sanfter Ton',
     'Chyba': 'Fehler',
+    'Klávesa Insert': 'Taste Einfg',
+    'Klávesa Delete': 'Taste Entf',
 }
 
 HELP = {
