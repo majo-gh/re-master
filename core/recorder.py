@@ -16,11 +16,14 @@ from .audio_utils import SR, write_audio, trim_silence, safe_filename, peak_db, 
 from .splitter import TrackSplitter
 from . import spotify_title
 
+SILENCE_DB = -60.0      # tišší zvuk se pro automatické zastavení počítá jako ticho
+
 
 class Recorder:
     def __init__(self, out_dir, album="", year="", genre="", bits=16,
                  save_partial=False, min_length=30.0, start_number=1, source="spotify", app="", fmt=None,
-                 log=print, on_level=None, on_now_playing=None, on_saved=None, on_progress=None):
+                 log=print, on_level=None, on_now_playing=None, on_saved=None, on_progress=None,
+                 stop_after_silence=0, on_silence_stop=None):
         self.out_dir = out_dir
         self.album, self.year, self.genre = album, year, genre
         self.bits = bits
@@ -36,6 +39,12 @@ class Recorder:
         self.on_now_playing = on_now_playing or (lambda s: None)
         self.on_saved = on_saved or (lambda path: None)
         self.on_progress = on_progress or (lambda frac: None)
+        # automatické zastavení: po kolika sekundách souvislého ticha (0 = vypnuto)
+        self.stop_after_silence = float(stop_after_silence or 0)
+        self.on_silence_stop = on_silence_stop or (lambda: None)
+        self._heard = False           # ticho se počítá až od prvního zvuku (záznam se spouští před Play)
+        self._last_sound = 0.0
+        self._silence_fired = False
         self.q = queue.Queue()
         self.stop_evt = threading.Event()
         self.threads = []
@@ -115,7 +124,8 @@ class Recorder:
             t.start()
             self.threads.append(t)
 
-    def stop(self):
+    def stop(self, complete=False):
+        """complete=True: záznam skončil sám (po tichu), poslední skladba dohrála celá."""
         self.stop_evt.set()
         try:
             if self.capture:
@@ -126,7 +136,7 @@ class Recorder:
             pass
         for t in self.threads[:2]:
             t.join(timeout=5)
-        self.splitter.finish()
+        self.splitter.finish(last_complete=complete)
         self.saver_q.put(None)
         self.threads[2].join(timeout=120)
         self.log(tr("Záznam ukončen."))
@@ -176,6 +186,7 @@ class Recorder:
             if self.dev_rate != SR else None
         last_data = time.monotonic()
         while not self.stop_evt.is_set() or not self.q.empty():
+            self._check_silence()
             try:
                 item = self.q.get(timeout=0.05)
             except queue.Empty:
@@ -197,9 +208,22 @@ class Recorder:
                 x = rs.resample_chunk(x)
             lv = peak_db(x)
             self.on_level(lv)
+            if lv > SILENCE_DB:
+                self._heard, self._last_sound = True, time.monotonic()
             if not self.current and lv < -90:
                 continue  # pozastaveno: ticho nezaznamenávat (jinak by pauza rozdělila skladbu)
             self.splitter.feed(x)
+
+    def _check_silence(self):
+        """Po nastavené délce souvislého ticha požádá o zastavení záznamu (jen jednou).
+        Ve WASAPI loopbacku při tichu nechodí žádná data, proto se měří čas od posledního zvuku."""
+        if (self.stop_after_silence <= 0 or not self._heard or self._silence_fired
+                or self.stop_evt.is_set()):
+            return
+        if time.monotonic() - self._last_sound >= self.stop_after_silence:
+            self._silence_fired = True
+            self.log(tr("Ticho trvá {s} s – záznam se zastavuje.", s=f"{self.stop_after_silence:.0f}"))
+            self.on_silence_stop()
 
     # ------------------------------------------------------------ ukládání
     def _on_track(self, audio, key, partial):

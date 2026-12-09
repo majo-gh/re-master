@@ -37,6 +37,7 @@ class Bus(QObject):
     update = Signal(object)                 # výsledek kontroly nové verze
     remastered = Signal(list)               # hotové remasterované skladby
     capacity = Signal(object)               # zaplnění vloženého disku (pro záhlaví)
+    silence_stop = Signal()                 # záznam má skončit po nastavené délce ticha
 
 
 def run_bg(fn, bus, tab, busy=True):
@@ -213,6 +214,18 @@ class RecordTab(QWidget):
         self.partial = QCheckBox(tr("Ukládat i neúplné skladby"))
         part = with_help(self.partial, "partial"); part.insertSpacing(0, 10)
         form.addRow(tr("Formát:"), hrow(self.bits, help_button("format"), tr("Nejkratší skladba:"), self.minlen, (part, 1)))
+        # automatické zastavení po tichu (např. když dohraje album)
+        self.autostop = QCheckBox(tr("Zastavit záznam po"))
+        self.autostop.setChecked(self.s.value("rec/autostop", "false") == "true")
+        self.autostop_s = QSpinBox(); self.autostop_s.setRange(5, 600); self.autostop_s.setSuffix(" s")
+        self.autostop_s.setValue(int(self.s.value("rec/autostop_s", 30))); self.autostop_s.setFixedWidth(90)
+        self.autostop_s.setEnabled(self.autostop.isChecked())
+        self.autostop.toggled.connect(self.autostop_s.setEnabled)
+        self.autostop.toggled.connect(lambda on: self.s.setValue("rec/autostop", "true" if on else "false"))
+        self.autostop_s.valueChanged.connect(lambda v: self.s.setValue("rec/autostop_s", v))
+        stop_row = hrow(self.autostop, self.autostop_s, QLabel(tr("ticha")), help_button("autostop"))
+        stop_row.addStretch(1)
+        form.addRow("", stop_row)
         lay.addLayout(form)
 
         grp, g = group(tr("Tagy"))
@@ -236,7 +249,7 @@ class RecordTab(QWidget):
         btns = QHBoxLayout()
         self.bstart = QPushButton(tr("● Začít nahrávat").lstrip("●■ ")); self.bstop = QPushButton(tr("■ Zastavit").lstrip("●■ "))
         self.bstop.setEnabled(False)
-        self.bstart.clicked.connect(self.start); self.bstop.clicked.connect(self.stop)
+        self.bstart.clicked.connect(self.start); self.bstop.clicked.connect(lambda: self.stop())
         btns.addWidget(self.bstart); btns.addWidget(self.bstop)
         lay.addLayout(btns)
         lay.addStretch(0)
@@ -257,6 +270,7 @@ class RecordTab(QWidget):
         bus.level.connect(self._level_in)
         self._lvl_timer = QTimer(self); self._lvl_timer.timeout.connect(self._level_tick); self._lvl_timer.start(40)
         bus.now.connect(self.now.setText)
+        bus.silence_stop.connect(lambda: self.stop(complete=True))
 
     def _level_in(self, d):
         self._lvl_in = max(self._lvl_in, float(max(-60.0, min(0.0, d))))   # špička od posledního překreslení
@@ -288,7 +302,9 @@ class RecordTab(QWidget):
                             on_level=self.bus.level.emit,
                             on_now_playing=self._now_playing,
                             on_saved=self._saved,
-                            on_progress=self._progress)
+                            on_progress=self._progress,
+                            stop_after_silence=self.autostop_s.value() if self.autostop.isChecked() else 0,
+                            on_silence_stop=self.bus.silence_stop.emit)
         self.saved = 0
         self.frac = None
         try:
@@ -328,13 +344,14 @@ class RecordTab(QWidget):
         self.bus.status.emit("rec", tr("Nahrávám: {now}   ·   uloženo skladeb: {n}",
                                        now=getattr(self, 'now_text', ''), n=self.saved), getattr(self, "frac", None), "normal")
 
-    def stop(self):
+    def stop(self, complete=False):
+        """complete=True: zastaveno samo po tichu – poslední skladba dohrála celá."""
         self.bstop.setEnabled(False)
         rec, self.rec = self.rec, None
         if rec:
             self._stopped = rec       # číslo další skladby se převezme až po uložení poslední (viz finished)
             self.bus.status.emit("rec", tr("Ukládám poslední skladbu…"), None, "normal")
-            run_bg(rec.stop, self.bus, "rec", busy=False)
+            run_bg(lambda: rec.stop(complete=complete), self.bus, "rec", busy=False)
 
     def finished(self):
         rec, self._stopped = getattr(self, "_stopped", None), None

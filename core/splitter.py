@@ -49,9 +49,10 @@ class TrackSplitter:
         self.pos += len(chunk)
         self._process()
 
-    def finish(self):
+    def finish(self, last_complete=False):
         """Ukončení záznamu: zpracuje vše, co jde, a vydá poslední úsek
-        (pokud v něm ještě hrála skladba, je označen jako neúplný)."""
+        (pokud v něm ještě hrála skladba, je označen jako neúplný – ledaže
+        last_complete říká, že skladba dohrála a záznam skončil až po ní)."""
         while self.pending:
             p, t = self.pending.pop(0)
             if t == self.cur_title:
@@ -60,7 +61,7 @@ class TrackSplitter:
             self._emit(s, partial=self.cur_partial)
             self.cur_title, self.cur_start, self.cur_partial = t, s, False
         if self.pos > self.cur_start:
-            self._emit(self.pos, partial=self.cur_title is not None)
+            self._emit(self.pos, partial=self.cur_partial if last_complete else self.cur_title is not None)
         self.cur_start = self.pos
 
     # ------------------------------------------------------------ logika
