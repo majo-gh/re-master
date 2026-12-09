@@ -5,7 +5,6 @@ interpreta, název, pozici a délku skladby – stejné údaje ukazuje panel u o
 hlasitosti. Používá se pro názvy skladeb, dělení záznamu a animaci průběhu.
 """
 import sys
-import time
 
 
 def _hint(app_hint):

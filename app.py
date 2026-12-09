@@ -8,7 +8,7 @@ from PySide6.QtCore import QObject, Qt, Signal, QSettings, QSize, QRect, QTimer,
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QIcon, QPalette, QDesktopServices
 from PySide6.QtWidgets import (
     QApplication, QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog, QFormLayout,
-    QHBoxLayout, QHeaderView, QLabel, QLineEdit, QListWidget, QMainWindow, QMessageBox,
+    QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMainWindow, QMessageBox,
     QPlainTextEdit, QProgressBar, QPushButton, QSpinBox, QTableWidget, QTableWidgetItem,
     QTabBar, QTabWidget, QVBoxLayout, QWidget, QAbstractItemView,
 )
@@ -294,8 +294,10 @@ class RecordTab(QWidget):
         try:
             self.rec.start()
         except Exception as e:
-            QMessageBox.critical(self, tr("Záznam"), tr("Záznam nelze spustit:\n{e}", e=e))
             self.rec = None
+            self.bus.status.emit("rec", "", None, "normal")     # Recorder už stihl ohlásit „Nahrávám…“
+            self.bus.now.emit(tr("Nehraje"))
+            QMessageBox.critical(self, tr("Záznam"), tr("Záznam nelze spustit:\n{e}", e=e))
             return
         self.bstart.setEnabled(False); self.bstop.setEnabled(True)
         self.bus.busy.emit("rec", True)
@@ -330,12 +332,14 @@ class RecordTab(QWidget):
         self.bstop.setEnabled(False)
         rec, self.rec = self.rec, None
         if rec:
-            if rec.number:
-                self.start_no.setValue(rec.number)
+            self._stopped = rec       # číslo další skladby se převezme až po uložení poslední (viz finished)
             self.bus.status.emit("rec", tr("Ukládám poslední skladbu…"), None, "normal")
             run_bg(rec.stop, self.bus, "rec", busy=False)
 
     def finished(self):
+        rec, self._stopped = getattr(self, "_stopped", None), None
+        if rec is not None and rec.number:
+            self.start_no.setValue(rec.number)
         self.bstart.setEnabled(True)
         self.bus.busy.emit("rec", False)
         self.bus.status.emit("rec", tr("Záznam ukončen – uloženo skladeb: {n}", n=self.saved), None, "done")
@@ -382,18 +386,18 @@ class RemasterTab(QWidget):
         bsel.setFixedWidth(160); r.addWidget(bsel)                # zarovnané se sloupcem tlačítek nad ním
         form.addRow(tr("Referenční skladba:"), r)
         self.match = QCheckBox(tr("Přizpůsobit zvuk referenci (ekvalizace, šířka sterea)"))
-        self.match.setChecked(True)
+        self.match.setChecked(self.s.value("rm/match", "true") in (True, "true"))
         form.addRow("", self.match)
         self.lufs = QDoubleSpinBox(); self.lufs.setRange(-30, -6); self.lufs.setSingleStep(0.5)
         self.lufs.setValue(float(self.s.value("rm/lufs", -14.0))); self.lufs.setSuffix(" LUFS")
         self.ceiling = QDoubleSpinBox(); self.ceiling.setRange(-6, 0); self.ceiling.setSingleStep(0.1)
-        self.ceiling.setValue(-0.5); self.ceiling.setSuffix(" dBFS")
+        self.ceiling.setValue(float(self.s.value("rm/ceiling", -0.5))); self.ceiling.setSuffix(" dBFS")
         self.lufs.setFixedWidth(120); self.ceiling.setFixedWidth(120)
         self.norm = QCheckBox(tr("Společná hlasitost:"))
         self.norm.setChecked(self.s.value("rm/norm", "true") in (True, "true"))
         self.norm.toggled.connect(self.lufs.setEnabled)
         self.lufs.setEnabled(self.norm.isChecked())
-        self.trim = QCheckBox(tr("Automaticky oříznout ticho")); self.trim.setChecked(True)
+        self.trim = QCheckBox(tr("Automaticky oříznout ticho")); self.trim.setChecked(self.s.value("rm/trim", "true") in (True, "true"))
         trim_row = with_help(self.trim, "trim")
         gap = QWidget(); gap.setFixedWidth(18)
         form.addRow(self.norm, hrow(self.lufs, tr("Max. špička:"), self.ceiling, help_button("loudness"),
@@ -480,7 +484,7 @@ class RemasterTab(QWidget):
 
     # --- kontrola ticha na začátku a konci
     def check_silence(self):
-        from core.audio_utils import load_audio, trim_silence, SR
+        from core.audio_utils import load_audio, trim_silence
         items = self.files.selectedItems() or [self.files.item(i) for i in range(self.files.count())]
         paths = [it.text() for it in items]
         if not paths:
@@ -573,17 +577,35 @@ class RemasterTab(QWidget):
             return
         self.s.setValue("rm/out", out); self.s.setValue("rm/lufs", self.lufs.value())
         self.s.setValue("rm/norm", "true" if self.norm.isChecked() else "false")
+        self.s.setValue("rm/ceiling", self.ceiling.value())
+        self.s.setValue("rm/trim", "true" if self.trim.isChecked() else "false")
+        self.s.setValue("rm/match", "true" if self.match.isChecked() else "false")
         opts = dict(reference=ref if self.match.isChecked() else None,
                     target_lufs=self.lufs.value() if self.norm.isChecked() else None,
                     ceiling_db=self.ceiling.value(), trim=self.trim.isChecked(),
                     bits=24 if self.bits.currentIndex() == 1 else 16)
         fmt = ("flac", "flac", "mp3", "flac+mp3")[self.bits.currentIndex()]
         self.s.setValue("rm/fmt", self.bits.currentIndex())
-        self.go.setEnabled(False); self.bstop.setEnabled(True)
+        self.go.setEnabled(False); self.bstop.setEnabled(True); self.bcheck.setEnabled(False)
         self.cancel.clear()
         bus, cancel = self.bus, self.cancel
         self.result = (0, len(files), False)
         self.produced = []
+
+        norm = lambda p: os.path.normcase(os.path.abspath(p))
+        sources = {norm(f) for f in files}
+        used = set()
+
+        def target(name):
+            """Cesta výstupu bez přípony. Když by přepsala zdrojovou skladbu (výstup do stejné složky)
+            nebo výstup jiné skladby se stejným názvem z jiné složky, dostane číslo: „Název (2)“."""
+            base = os.path.join(out, os.path.splitext(name)[0])
+            exts = {"mp3": (".mp3",), "flac+mp3": (".flac", ".mp3")}.get(fmt, (".flac",))
+            cand, k = base, 2
+            while any(norm(cand + e) in sources or norm(cand + e) in used for e in exts):
+                cand, k = f"{base} ({k})", k + 1
+            used.update(norm(cand + e) for e in exts)
+            return cand
 
         def job():
             from core.remaster import remaster_file
@@ -594,7 +616,7 @@ class RemasterTab(QWidget):
                     break
                 name = os.path.basename(f)
                 bus.progress.emit("rm", i, len(files), name)
-                base = os.path.join(out, os.path.splitext(name)[0])
+                base = target(name)
                 dst = base + (".mp3" if fmt == "mp3" else ".flac")
                 try:
                     r = remaster_file(f, dst, mp3_dst=base + ".mp3" if fmt == "flac+mp3" else None, **opts)
@@ -616,7 +638,7 @@ class RemasterTab(QWidget):
             self.go.setEnabled(True); self.bcheck.setEnabled(True)
             self._silence_done()
             return
-        self.go.setEnabled(True); self.bstop.setEnabled(False)
+        self.go.setEnabled(True); self.bstop.setEnabled(False); self.bcheck.setEnabled(True)
         done, n, stopped = self.result
         self.bar.setRange(0, n); self.bar.setValue(done)
         txt = (tr("Zastaveno – zpracováno {d} z {n} skladeb", d=done, n=n) if stopped
@@ -1915,7 +1937,7 @@ class CdTab(QWidget):
         ok_burner = find_cdrdao() if burner == "cdrdao" else find_imgburn()
         if do_burn:
             if not drive:
-                QMessageBox.warning(self, tr("Mechanika nebyla nalezena."), tr("Nebyla nalezena žádná vypalovací mechanika. Připojte ji a klikněte na tlačítko ⟳ vedle výběru mechaniky."))
+                QMessageBox.warning(self, tr("Mechanika nebyla nalezena."), tr("Nebyla nalezena žádná vypalovací mechanika. Připojte ji a v Nastavení → Vypalování klikněte na tlačítko ⟳ vedle výběru mechaniky."))
                 return
             if not ok_burner:
                 QMessageBox.warning(self, tr("Vypalování"), tr("Vybraná vypalovací aplikace není k dispozici."))
@@ -2006,7 +2028,7 @@ class CdTab(QWidget):
         need = total_seconds(tracks) * kbps / 8 + len(tracks) * 200_000
         if do_burn:
             if not drive:
-                QMessageBox.warning(self, tr("Mechanika nebyla nalezena."), tr("Nebyla nalezena žádná vypalovací mechanika. Připojte ji a klikněte na tlačítko ⟳ vedle výběru mechaniky."))
+                QMessageBox.warning(self, tr("Mechanika nebyla nalezena."), tr("Nebyla nalezena žádná vypalovací mechanika. Připojte ji a v Nastavení → Vypalování klikněte na tlačítko ⟳ vedle výběru mechaniky."))
                 return
             from core.drives import media_status
             st = media_status(drive, data=True)
@@ -2032,7 +2054,10 @@ class CdTab(QWidget):
             if not base:
                 return
             from core.tags import safe_name
-            stage = os.path.join(base, safe_name(label) if label else "MP3")
+            root = os.path.join(base, safe_name(label) if label else "MP3")
+            stage, k = root, 2
+            while os.path.exists(stage) and not (os.path.isdir(stage) and not os.listdir(stage)):
+                stage, k = f"{root} ({k})", k + 1     # příprava složku nejdřív smaže – cizí obsah nepřepisovat
         self.burning = True
         self._burning_disc = do_burn
         from core import cdburn
@@ -2806,10 +2831,20 @@ class Main(QMainWindow):
                 self.tray.showMessage("Re-Master", tr("Program běží dál v oznamovací oblasti. Ukončíte ho pravým tlačítkem na ikoně."),
                                       QIcon_from(self.tray_pixmap(False)), 4000)
             return
+        burning = self.cd.burning and getattr(self.cd, "_burning_disc", False)
+        if burning and QMessageBox.question(self, tr("Vypalování"), tr(
+                "Právě se vypaluje disk. Po ukončení programu bude médium nejspíš nepoužitelné. Přesto ukončit?")) != QMessageBox.Yes:
+            e.ignore(); return
         if self.rec.rec:
             if QMessageBox.question(self, tr("Záznam"), tr("Záznam stále běží. Zastavit a uložit?")) != QMessageBox.Yes:
                 e.ignore(); return
             self.rec.rec.stop()
+        if burning:
+            from core import cdburn
+            cdburn.abort()                      # ukončit cdrdao / ImgBurn a uvolnit zamčenou mechaniku
+            drive = self.cd.drive.currentData() or ""
+            if drive:
+                cdburn.release_drive(drive, log=lambda *_: None)
         self.save_files()
         if not getattr(self, "_closing_for_rebuild", False):
             self.settings.setValue("ui/geometry", self.saveGeometry())
@@ -2886,7 +2921,6 @@ if __name__ == "__main__":
     if not single_instance(app):
         sys.exit(0)
     app.setQuitOnLastWindowClosed(False)
-    from PySide6.QtGui import QIcon
     for base in (getattr(sys, "_MEIPASS", ""), os.path.dirname(os.path.abspath(__file__))):
         for ico in (os.path.join(base, "remaster.ico"), os.path.join(base, "packaging", "remaster.ico")):
             if base and os.path.exists(ico):

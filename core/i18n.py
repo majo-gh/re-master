@@ -310,8 +310,9 @@ EN.update({
     "Nejdřív přidejte skladby.": "Add tracks first.",
     "Vložte prázdné CD-R do mechaniky {d}.": "Insert a blank CD-R into drive {d}.",
     "Mechanika nebyla nalezena.": "No drive was found.",
-    "Nebyla nalezena žádná vypalovací mechanika. Připojte ji a klikněte na tlačítko ⟳ vedle výběru mechaniky.":
-        "No CD writer was found. Connect it and click the ⟳ button next to the drive list.",
+    "Nebyla nalezena žádná vypalovací mechanika. Připojte ji a v Nastavení → Vypalování klikněte na tlačítko ⟳ vedle výběru mechaniky.":
+        "No CD writer was found. Connect it and click the ⟳ button next to the drive list in Settings → Burning.",
+    "Právě se vypaluje disk. Po ukončení programu bude médium nejspíš nepoužitelné. Přesto ukončit?": "A disc is being burned. If you quit now, the disc will most likely be unusable. Quit anyway?",
     "Vybraná vypalovací aplikace není k dispozici.": "The selected burning application isn't available.",
     "Disk v mechanice {d} není prázdný.": "The disc in drive {d} isn't blank.",
     "Vypalování probíhá v okně aplikace ImgBurn.": "Burning runs in the ImgBurn application window.",
