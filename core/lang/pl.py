@@ -436,6 +436,8 @@ T = {
     'Zvonek': 'Dzwonek',
     'Jemný tón': 'Delikatny ton',
     'Chyba': 'Błąd',
+    'Použít vybranou': 'Użyj wybranego',
+    'Použít jako referenci skladbu vybranou v seznamu': 'Użyj jako referencji utworu wybranego na liście',
 }
 
 HELP = {

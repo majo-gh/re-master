@@ -347,7 +347,9 @@ class RemasterTab(QWidget):
         self.bcheck = QPushButton(tr("Zkontrolovat ticho")); self.bcheck.clicked.connect(self.check_silence)
         side.addLayout(with_help(self.bcheck, "silence"))
         side.addStretch(1)
-        h.addLayout(side)
+        side_w = QWidget(); side_w.setLayout(side); side.setContentsMargins(0, 0, 0, 0)
+        side_w.setFixedWidth(160)                       # stejná šířka jako na záložce Tagy
+        h.addWidget(side_w)
         lay.addLayout(h, 3)
         self.player = None
         self.checking = False
@@ -359,7 +361,9 @@ class RemasterTab(QWidget):
         self.ref.textChanged.connect(lambda t: self.s.setValue("rm/ref", t))
         r = QHBoxLayout(); r.addWidget(self.ref)
         b = QPushButton("…"); b.setFixedWidth(32); b.clicked.connect(self.pick_ref); r.addWidget(b)
-        bsel = QPushButton(tr("Použít vybranou ze seznamu")); bsel.clicked.connect(self.ref_from_list); r.addWidget(bsel)
+        bsel = QPushButton(tr("Použít vybranou")); bsel.clicked.connect(self.ref_from_list)
+        bsel.setToolTip(tr("Použít jako referenci skladbu vybranou v seznamu"))
+        bsel.setFixedWidth(160); r.addWidget(bsel)                # zarovnané se sloupcem tlačítek nad ním
         form.addRow(tr("Referenční skladba:"), r)
         self.match = QCheckBox(tr("Přizpůsobit zvuk referenci (ekvalizace, šířka sterea)"))
         self.match.setChecked(True)

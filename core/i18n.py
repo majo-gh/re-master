@@ -375,7 +375,7 @@ EN.update({
     "je součástí Re-Master. Vypaluje v režimu Disc-At-Once, zapisuje CD-TEXT, umí libovolné mezery mezi skladbami, test zápisu i kontrolu po vypálení. Průběh vidíte přímo v aplikaci.":
         "is part of Re-Master. It burns in Disc-At-Once mode, writes CD-TEXT, supports any gaps between tracks, test writes and verification after burning. You see the progress right in the application.",
     "(změníte v Nastavení)": "(change it in Settings)",
-    "Mechanika byla uvolněna.": "The drive has been released.",
+    "Mechanika byla uvolněna.": "The drive has been released.", "Použít vybranou": "Use selected", "Použít jako referenci skladbu vybranou v seznamu": "Use the track selected in the list as the reference",
     "Miniaplikace": "Widget", "Při minimalizaci zobrazit miniaplikaci": "Show widget when minimized",
     "S popisem": "With details", "Kompaktní": "Compact", "Průhlednost:": "Transparency:", "Vzhled:": "Look:",
     "Zobrazit navrchu": "Always on top", "Zobrazit miniaplikaci": "Show widget", "Nahrávám": "Recording", "Ukládám tagy": "Saving tags", "Uloženo skladeb: {n}": "Tracks saved: {n}",

@@ -436,6 +436,8 @@ T = {
     'Zvonek': 'Glocke',
     'Jemný tón': 'Sanfter Ton',
     'Chyba': 'Fehler',
+    'Použít vybranou': 'Auswahl verwenden',
+    'Použít jako referenci skladbu vybranou v seznamu': 'Den in der Liste ausgewählten Titel als Referenz verwenden',
 }
 
 HELP = {
