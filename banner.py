@@ -407,7 +407,7 @@ class Logo(QWidget):
 
 
 class Steps(QWidget):
-    """Podtitul „recording → remastering → writing“ s kreslenými šipkami (ve všech jazycích stejný)."""
+    """Podtitul „Recording → Remastering → Burning“ s kreslenými šipkami (ve všech jazycích stejný)."""
 
     def __init__(self):
         super().__init__()
@@ -419,7 +419,7 @@ class Steps(QWidget):
         self.updateGeometry(); self.update()
 
     def _words(self):
-        return ["recording", "remastering", "writing"]  # stejně ve všech jazycích
+        return ["Recording", "Remastering", "Burning"]  # stejně ve všech jazycích
 
     def sizeHint(self):
         from PySide6.QtCore import QSize
