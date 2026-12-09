@@ -1039,6 +1039,9 @@ def compact_rows(table):
     vh.setMinimumSectionSize(h)
     vh.setDefaultSectionSize(h)
     table.setStyleSheet("QTableWidget::item { padding: 0 4px; }")
+    # názvy sloupců vždy netučně (Qt je jinak ztuční u sloupců s vybranou buňkou – na každé záložce jinak)
+    table.horizontalHeader().setHighlightSections(False)
+    table.verticalHeader().setHighlightSections(False)
 
 
 class SideTabBar(QTabBar):
