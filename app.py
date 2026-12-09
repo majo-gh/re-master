@@ -210,9 +210,9 @@ class RecordTab(QWidget):
         self.bits.currentIndexChanged.connect(lambda i: self.s.setValue("rec/fmt", i))
         self.minlen = QSpinBox(); self.minlen.setRange(0, 600); self.minlen.setValue(30); self.minlen.setSuffix(" s")
         self.minlen.setFixedWidth(90)
-        form.addRow(tr("Formát:"), hrow(self.bits, help_button("format"), tr("Nejkratší skladba:"), self.minlen, (QWidget(), 1)))
         self.partial = QCheckBox(tr("Ukládat i neúplné skladby"))
-        form.addRow("", with_help(self.partial, "partial"))
+        part = with_help(self.partial, "partial"); part.insertSpacing(0, 10)
+        form.addRow(tr("Formát:"), hrow(self.bits, help_button("format"), tr("Nejkratší skladba:"), self.minlen, (part, 1)))
         lay.addLayout(form)
 
         grp, g = group(tr("Tagy"))
@@ -1318,11 +1318,12 @@ class CdTab(QWidget):
 
         grp2, g2 = group(tr("Zápis"))
         self.total = QLabel()
-        g2.addRow(self.total)
-        # mechaniku vybírá Nastavení → Vypalování; tady se jen ukazuje
+        # mechaniku vybírá Nastavení → Vypalování; tady se jen ukazuje – na stejném řádku jako souhrn skladeb
         self.drive = QComboBox(self); self.drive.hide()
         self.drive_lbl = QLabel()
-        g2.addRow(tr("Mechanika:"), hrow(self.drive_lbl, help_button("drive"), (QWidget(), 1)))
+        drow = hrow(self.total, tr("Mechanika:"), self.drive_lbl, help_button("drive"), (QWidget(), 1))
+        drow.insertSpacing(1, 16)
+        g2.addRow(drow)
         self.speed = QComboBox(); self.speed.addItems(["4x", "8x", "16x", "24x", "MAX"]); self.speed.setCurrentText("16x")
         self.speed.setFixedWidth(90)
         self.simulate = QCheckBox(tr("Test zápisu bez vypálení"))
