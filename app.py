@@ -335,7 +335,7 @@ class RemasterTab(QWidget):
         lay = QVBoxLayout(self)
         h = QHBoxLayout()
         self.files = FileTable()
-        list_keys(self.files, lambda: self.remove(), lambda: self.add_files())
+        list_keys(self.files, lambda: self.remove(), lambda: self.add_files(), self)
         h.addWidget(self.files, 1)
         side = QVBoxLayout()
         for text, fn in ((tr("Přidat soubory…"), self.add_files), (tr("Přidat složku…"), self.add_folder),
@@ -646,21 +646,29 @@ class CoverBox(QLabel):
 class _ListKeys(QObject):
     def __init__(self, view, on_delete, on_insert):
         super().__init__(view)
-        self.keys = {Qt.Key_Delete: on_delete, Qt.Key_Insert: on_insert}
+        self.keys = {Qt.Key_Delete: on_delete}
 
     def eventFilter(self, obj, e):
         from PySide6.QtCore import QEvent
-        if e.type() == QEvent.KeyPress and e.key() in self.keys and not e.modifiers():
+        if (e.type() == QEvent.KeyPress and e.key() in self.keys
+                and not (e.modifiers() & ~Qt.KeypadModifier)):
             QTimer.singleShot(0, self.keys[e.key()])     # dialog až po zpracování klávesy
             return True
         return False
 
 
-def list_keys(view, on_delete, on_insert):
-    """Klávesa Delete smaže označené skladby, Insert otevře přidání souborů.
-    Při úpravě buňky (editor má vlastní fokus) Delete maže jen text."""
+def list_keys(view, on_delete, on_insert, page=None):
+    """Klávesa Delete smaže označené skladby (jen když je aktivní seznam – při úpravě buňky maže text),
+    Insert otevře přidání souborů kdekoli na záložce (`page`), i když seznam nemá fokus."""
     view._list_keys = _ListKeys(view, on_delete, on_insert)
     view.installEventFilter(view._list_keys)
+    if page is not None:
+        from PySide6.QtGui import QShortcut, QKeySequence
+        for seq in (QKeySequence(Qt.Key_Insert), QKeySequence(Qt.KeypadModifier | Qt.Key_Insert)):
+            sc = QShortcut(seq, page)
+            sc.setContext(Qt.WidgetWithChildrenShortcut)
+            sc.activated.connect(on_insert)
+            page._ins_shortcuts = getattr(page, "_ins_shortcuts", []) + [sc]
 
 
 def compact_rows(table):
@@ -1008,7 +1016,7 @@ class TagTab(QWidget):
             self.table.setColumnWidth(c, w)
         self.table.verticalHeader().setVisible(False)
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
-        list_keys(self.table, lambda: self.remove(), lambda: self.add_files())
+        list_keys(self.table, lambda: self.remove(), lambda: self.add_files(), self)
         h.addWidget(self.table, 1)
         side = QVBoxLayout()
         for text, fn in ((tr("Přidat soubory…"), self.add_files), (tr("Přidat složku…"), self.add_folder),
@@ -1424,7 +1432,7 @@ class CdTab(QWidget):
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
         compact_rows(self.table)   # kompaktní řádky
         self.table.itemChanged.connect(lambda *_: self.update_total())
-        list_keys(self.table, lambda: self.remove(), lambda: self.add_files())
+        list_keys(self.table, lambda: self.remove(), lambda: self.add_files(), self)
         h.addWidget(self.table, 1)
         side = QVBoxLayout()
         for text, fn in ((tr("Přidat soubory…"), self.add_files), (tr("Přidat složku…"), self.add_folder),
