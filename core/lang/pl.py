@@ -13,7 +13,7 @@ T = {
     'Obrázky (*.jpg *.jpeg *.png)': 'Obrazy (*.jpg *.jpeg *.png)',
     'Zvuk (*.flac *.mp3 *.m4a *.ogg)': 'Dźwięk (*.flac *.mp3 *.m4a *.ogg)',
     'Číslo': 'Numer',
-    'Očíslovat podle pořadí': 'Ponumeruj kolejno',
+    'Očíslovat dle pořadí': 'Ponumeruj kolejno',
     'Uložit tagy': 'Zapisz tagi',
     'Přidejte skladby.': 'Dodaj utwory.',
     '{name}: formát WAV tagy nepodporuje – přeskočeno': '{name}: format WAV nie obsługuje tagów – pominięto',

@@ -154,6 +154,25 @@ class VMeter(QProgressBar):
         self.setMinimumHeight(110)
 
 
+class _SameWidth(QObject):
+    """Při každé změně velikosti sloupce tlačítek nastaví stejnou šířku i jinému tlačítku."""
+
+    def __init__(self, target, source):
+        super().__init__(source)
+        self.target = target
+
+    def eventFilter(self, obj, e):
+        from PySide6.QtCore import QEvent
+        if e.type() == QEvent.Resize and self.target.width() != obj.width():
+            self.target.setFixedWidth(obj.width())
+        return False
+
+
+def match_width(target, source):
+    """target bude vždy stejně široký jako source (např. sloupec bočních tlačítek)."""
+    source.installEventFilter(_SameWidth(target, source))
+
+
 def bubble_html(text, width=300):
     """Jako bubble(), ale text už obsahuje HTML (např. tučné písmo)."""
     return f"<table width='{width}' cellpadding='2'><tr><td>{text}</td></tr></table>"
@@ -619,7 +638,7 @@ class RemasterTab(QWidget):
         side.addLayout(with_help(self.bcheck, "silence"))
         side.addStretch(1)
         side_w = QWidget(); side_w.setLayout(side); side.setContentsMargins(0, 0, 0, 0)
-        side_w.setFixedWidth(160)                       # stejná šířka jako na záložce Tagy
+        # šířka podle nejdelšího tlačítka (jako na záložce Vypalování) – víc místa pro seznam
         h.addWidget(side_w)
         lay.addLayout(h, 3)
         self.player = None
@@ -634,7 +653,8 @@ class RemasterTab(QWidget):
         b = QPushButton("…"); b.setFixedWidth(32); b.clicked.connect(self.pick_ref); r.addWidget(b)
         bsel = QPushButton(tr("Použít vybranou")); bsel.clicked.connect(self.ref_from_list)
         bsel.setToolTip(tr("Použít jako referenci skladbu vybranou v seznamu"))
-        bsel.setFixedWidth(160); r.addWidget(bsel)                # zarovnané se sloupcem tlačítek nad ním
+        r.addWidget(bsel)
+        match_width(bsel, side_w)                             # stejně široké jako sloupec tlačítek nad ním
         form.addRow(tr("Referenční skladba:"), r)
         self.match = QCheckBox(tr("Přizpůsobit zvuk referenci (ekvalizace, šířka sterea)"))
         self.match.setChecked(self.s.value("rm/match", "true") in (True, "true"))
@@ -1452,13 +1472,13 @@ class TagTab(QWidget):
         for text, fn in ((tr("Přidat soubory…"), self.add_files), (tr("Přidat složku…"), self.add_folder),
                          (tr("▲ Nahoru"), lambda: self.move(-1)), (tr("▼ Dolů"), lambda: self.move(1)),
                          (tr("Smazat vybrané"), self.remove), (tr("Smazat vše"), lambda: self.table.setRowCount(0)),
-                         (tr("Očíslovat podle pořadí"), self.renumber)):
+                         (tr("Očíslovat dle pořadí"), self.renumber)):
             if fn == self.renumber:
                 side.addSpacing(10)          # mírně odsazené od tlačítek pro práci se seznamem
             b = QPushButton(text); b.clicked.connect(fn); side.addWidget(b)
         side.addStretch(1)
         side_w = QWidget(); side_w.setLayout(side); side.setContentsMargins(0, 0, 0, 0)
-        side_w.setFixedWidth(160)
+        # šířka podle nejdelšího tlačítka (jako na záložce Vypalování) – víc místa pro seznam
         h.addWidget(side_w)
         lay.addLayout(h, 3)
         from core import tags as _tags
@@ -1475,7 +1495,8 @@ class TagTab(QWidget):
         ins.setMenu(menu)
         self.preview = QLabel(); self.preview.setStyleSheet("color: #888780;")
         # pole vzoru končí u pravého okraje seznamu, tlačítko Vložit tag má šířku bočních tlačítek
-        ins.setFixedWidth(160); ins.setToolButtonStyle(Qt.ToolButtonTextOnly)
+        ins.setToolButtonStyle(Qt.ToolButtonTextOnly)
+        match_width(ins, side_w)                              # stejně široké jako sloupec tlačítek nad ním
         left = QHBoxLayout(); left.setSpacing(6)
         left.addWidget(self.rename); left.addWidget(self.pattern, 1); left.addWidget(help_button("rename"))
         rrow = QHBoxLayout(); rrow.setSpacing(h.spacing() if h.spacing() >= 0 else 6)

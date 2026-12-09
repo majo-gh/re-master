@@ -37,7 +37,7 @@ EN = {
     "Obal…": "Cover…", "Odebrat obal": "Remove cover", "bez obalu": "no cover", "Obal alba": "Album cover",
     "Obrázky (*.jpg *.jpeg *.png)": "Images (*.jpg *.jpeg *.png)", "Zvuk (*.flac *.mp3 *.m4a *.ogg)": "Audio (*.flac *.mp3 *.m4a *.ogg)",
     "Číslo": "Number",
-    "Očíslovat podle pořadí": "Number by order", "Uložit tagy": "Save tags", "Přidejte skladby.": "Add some tracks.",
+    "Očíslovat dle pořadí": "Number by order", "Uložit tagy": "Save tags", "Přidejte skladby.": "Add some tracks.",
     "{name}: formát WAV tagy nepodporuje – přeskočeno": "{name}: the WAV format doesn't support tags – skipped",
     "Ukládám tagy {i}/{n}: {name}": "Saving tags {i}/{n}: {name}",
     "Tagy uloženy: {ok} z {n} skladeb": "Tags saved: {ok} of {n} tracks",
