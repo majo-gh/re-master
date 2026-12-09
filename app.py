@@ -16,7 +16,7 @@ from PySide6.QtWidgets import (
 from core.audio_utils import fmt_time
 from core.i18n import tr, set_lang, help_text
 
-VERSION = "1.00"
+VERSION = "1.15"
 
 AUDIO_EXT = (".flac", ".wav", ".mp3", ".ogg", ".m4a", ".aiff", ".aif")
 
@@ -449,7 +449,7 @@ class RemasterTab(QWidget):
     def _play_ui(self, playing):
         from banner import tab_icon
         self.bplay.setText(tr("Zastavit přehrávání") if playing else tr("Přehrát"))
-        self.bplay.setIcon(tab_icon("stop" if playing else "play", icon_color()))
+        self.bplay.setIcon(tab_icon("stopfill", ABORT_RED) if playing else tab_icon("play", icon_color()))
 
     def toggle_play(self):
         from PySide6.QtMultimedia import QMediaPlayer
@@ -2396,10 +2396,12 @@ class Main(QMainWindow):
         if not (self.cd.burning and getattr(self.cd, "_burning_disc", False)):
             self.cd.bburn.setIcon(tab_icon("cd", color))
         # ikony hlavních tlačítek – barva podle vzhledu (nečinné tlačítko ji Qt samo ztlumí)
-        for btn, kind in ((self.rec.bstart, "record"), (self.rec.bstop, "stopfill"), (self.rm.go, "rm"),
-                          (self.rm.bstop, "stopfill"), (self.tag.bsave, "save"), (self.tag.bclear, "trash"),
-                          (self.cd.bimg, "image")):
+        for btn, kind in ((self.rec.bstart, "record"), (self.rm.go, "rm"), (self.tag.bsave, "save"),
+                          (self.tag.bclear, "trash"), (self.cd.bimg, "image")):
             btn.setIcon(tab_icon(kind, color))
+        # zastavení – červená ikona ve všech vzhledech (jako Přerušit zápis)
+        for btn in (self.rec.bstop, self.rm.bstop):
+            btn.setIcon(tab_icon("stopfill", ABORT_RED))
         pl = self.rm.player
         self.rm._play_ui(bool(pl) and pl.playbackState() == pl.PlaybackState.PlayingState)
 

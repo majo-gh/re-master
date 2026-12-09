@@ -1,10 +1,13 @@
 # Re-Master
 
-Aplikace pro Windows 10/11. Nahoře má hlavičku s animovaným pruhem, který ukazuje, co se právě děje (záznam, mastering, vypalování). Vpravo nahoře se přepíná světlý a tmavý režim. Aplikace má tři záložky:
+Aplikace pro Windows 10/11. Nahoře má hlavičku s animovaným pruhem, který ukazuje, co se právě děje (záznam, mastering, vypalování). Vpravo nahoře se přepíná vzhled. Rozhraní je česky, slovensky, anglicky, německy a polsky. Aplikace má čtyři záložky:
 
 1. **Záznam ze Spotify.** V reálném čase nahrává zvuk, který přehrává Spotify, stejně jako Audials. Skladby rozdělí podle názvu v okně Spotify a uloží je jako FLAC s tagy (interpret, název, číslo, album, rok, žánr).
 2. **Remaster.** Zvuk skladeb přizpůsobí zvolené referenční skladbě (Matchering), sjednotí hlasitost (LUFS) a ořízne ticho. Tagy i obaly zachová.
-3. **Vypálit CD.** Připraví audio CD s volitelnou mezerou před každou skladbou a s CD-TEXTem a vypálí ho přes ImgBurn.
+3. **Tagy.** Úprava interpreta, názvu, čísla, alba, roku, žánru a obalu, přejmenování souborů podle tagů.
+4. **Vypalování.** Připraví audio CD s volitelnou mezerou před každou skladbou a s CD-TEXTem, nebo datový disk s MP3. Vypaluje vestavěným modulem cdrdao, volitelně přes ImgBurn.
+
+Plné informace a nápověda jsou na https://remaster.majo.cz.
 
 ## Hotový instalátor (GitHub Actions)
 
@@ -12,9 +15,9 @@ Repozitář obsahuje automatické sestavení `.github/workflows/build.yml`. Po k
 
 1. vypalovací modul **cdrdao 1.2.6** (v prostředí Cygwin),
 2. program **ReMaster.exe** (PyInstaller, se všemi knihovnami, bez nutnosti instalovat Python),
-3. instalátor **ReMaster-Setup-1.00.exe** (Inno Setup), který obsahuje aplikaci, cdrdao, licenci GPL a zdrojové kódy.
+3. instalátor **ReMaster-Setup-1.15.exe** (Inno Setup), který obsahuje aplikaci, cdrdao, licenci GPL a zdrojové kódy.
 
-Instalátor najdete na GitHubu v záložce **Actions** → poslední běh → **Artifacts** → `ReMaster-Setup`. Po vytvoření značky `v1.00` se navíc objeví v záložce **Releases**.
+Instalátor najdete na GitHubu v záložce **Actions** → poslední běh → **Artifacts** → `ReMaster-Setup`. Po vytvoření značky `v1.15` se navíc objeví v záložce **Releases**.
 
 ## Ruční instalace ze zdrojových kódů
 
@@ -22,7 +25,7 @@ Instalátor najdete na GitHubu v záložce **Actions** → poslední běh → **
 2. Spusťte **INSTALOVAT.bat**. Pokud chybí Python 3.11, nainstaluje ho přes winget. Pak je potřeba INSTALOVAT.bat spustit ještě jednou. Při první instalaci se stahují knihovny, což trvá několik minut.
 3. Aplikaci potom spouštějte souborem **SPUSTIT.bat**.
 4. Pokud chcete samostatný program `ReMaster.exe`, spusťte **VYTVORIT_EXE.bat**. Výsledek najdete ve složce `dist\ReMaster`.
-5. Pro vypalování nainstalujte **ImgBurn** (zdarma, https://www.imgburn.com). Při instalaci odmítněte případné nabídky dalších programů.
+5. Instalátor obsahuje vypalovací modul cdrdao. Při ruční instalaci ze zdrojových kódů ho nemáte, a proto pro vypalování nainstalujte **ImgBurn** (zdarma, https://www.imgburn.com). Při instalaci odmítněte případné nabídky dalších programů.
 
 ## Záznam: jak získat celé skladby
 
