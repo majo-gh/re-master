@@ -3,16 +3,16 @@
 
 [Setup]
 AppId={{8F2C6A41-3B7E-4D19-A6C2-5E0B9D7F1A23}
-AppName=Re-Master
+AppName=Re-Master audio
 AppVersion={#AppVersion}
-AppVerName=Re-Master {#AppVersion}
+AppVerName=Re-Master audio {#AppVersion}
 AppPublisher=Martin Jonáš
 AppCopyright=Copyright © 2026 Martin Jonáš
 AppPublisherURL=https://remaster.majo.cz
 AppSupportURL=https://remaster.majo.cz
 AppUpdatesURL=https://remaster.majo.cz
 DefaultDirName={autopf}\Re-Master
-DefaultGroupName=Re-Master
+DefaultGroupName=Re-Master audio
 DisableProgramGroupPage=yes
 OutputDir=Output
 OutputBaseFilename=ReMaster-Setup-{#AppVersion}
@@ -46,11 +46,11 @@ Source: "LICENSE.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "wizard\small_*.bmp"; Flags: dontcopy
 
 [Icons]
-Name: "{autoprograms}\Re-Master"; Filename: "{app}\ReMaster.exe"
-Name: "{autodesktop}\Re-Master"; Filename: "{app}\ReMaster.exe"; Tasks: desktopicon
+Name: "{autoprograms}\Re-Master audio"; Filename: "{app}\ReMaster.exe"
+Name: "{autodesktop}\Re-Master audio"; Filename: "{app}\ReMaster.exe"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\ReMaster.exe"; Description: "{cm:LaunchProgram,Re-Master}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\ReMaster.exe"; Description: "{cm:LaunchProgram,Re-Master audio}"; Flags: nowait postinstall skipifsilent
 
 [Code]
 { Odkaz na webové stránky vlevo dole na každé stránce průvodce }
@@ -77,7 +77,7 @@ begin
 end;
 
 { Hlavička průvodce: ikona programu s jedním nápisem podle fáze instalace
-  (recording -> mastering -> burning). }
+  (Recording -> Remastering -> Burning). }
 procedure InitializeWizard;
 var
   Img: TBitmapImage;
