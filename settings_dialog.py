@@ -83,7 +83,7 @@ class SettingsDialog(QDialog):
         self.w_full = QRadioButton(tr("S popisem")); self.w_compact = QRadioButton(tr("Kompaktní"))
         (self.w_compact if self.s.value("widget/compact", "false") == "true" else self.w_full).setChecked(True)
         wrow = QHBoxLayout(); wrow.addWidget(self.w_full); wrow.addWidget(self.w_compact); wrow.addStretch(1)
-        mf.addRow(tr("Podoba:"), wrow)
+        mf.addRow(tr("Vzhled:"), wrow)
         self.w_op = QSlider(Qt.Horizontal); self.w_op.setRange(0, 70); self.w_op.setSingleStep(5); self.w_op.setPageStep(10)
         self.w_op.setFixedWidth(200)
         self.w_op.setValue(int(self.s.value("widget/transparency", 0)))

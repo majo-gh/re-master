@@ -360,7 +360,7 @@ EN.update({
     "(změníte v Nastavení)": "(change it in Settings)",
     "Mechanika byla uvolněna.": "The drive has been released.",
     "Miniaplikace": "Widget", "Při minimalizaci zobrazit miniaplikaci": "Show widget when minimized",
-    "S popisem": "With details", "Kompaktní": "Compact", "Podoba:": "Style:", "Průhlednost:": "Transparency:",
+    "S popisem": "With details", "Kompaktní": "Compact", "Průhlednost:": "Transparency:", "Vzhled:": "Look:",
     "Zobrazit navrchu": "Always on top", "Zobrazit miniaplikaci": "Show widget",
     "Hotovo": "Done", "Akord": "Chord", "Zvonek": "Bell", "Jemný tón": "Soft tone", "Chyba": "Error",
 })
