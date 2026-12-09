@@ -727,12 +727,14 @@ class SideTabBar(QTabBar):
 
 
 def tab_layout(tabs, west, theme="light"):
-    """Rozmístění záložek: vlevo (svisle), nebo nahoře."""
+    """Rozmístění záložek: nahoře, dole, nebo vlevo (svisle). `west` je True/False nebo "top"/"bottom"/"left"."""
+    pos = west if isinstance(west, str) else ("left" if west else "top")
     bar = tabs.tabBar()
     if isinstance(bar, SideTabBar):
         bar.theme = theme
-    tabs.setTabPosition(QTabWidget.West if west else QTabWidget.North)
-    tabs.setProperty("west", "true" if west else "false")
+    tabs.setTabPosition({"left": QTabWidget.West, "bottom": QTabWidget.South}.get(pos, QTabWidget.North))
+    tabs.setProperty("west", "true" if pos == "left" else "false")
+    tabs.setProperty("south", "true" if pos == "bottom" else "false")
     tabs.style().unpolish(tabs); tabs.style().polish(tabs)
     bar.update()
 
@@ -2057,6 +2059,7 @@ def apply_theme(app, theme, accent_name="green"):
                       f"QToolButton#settingsBtn:pressed {{ border: 2px solid {hl}; background: {mix(win, hl, 0.22)}; padding: 4px 13px; }}"
                       f"QTabWidget::pane {{ background: {win}; border: 1px solid {mid}; border-radius: 0; top: -1px; }}"
                       f"QTabWidget[west=\"true\"]::pane {{ top: 0; left: -1px; }}"
+                      f"QTabWidget[south=\"true\"]::pane {{ top: 0; bottom: -1px; }}"
                       f"QTabWidget > QWidget > QWidget {{ background: {win}; }}"
                       # záložky nahoře
                       f"QTabBar::tab:top {{ padding: 6px 18px; background: {btn}; border: 1px solid {mid}; border-bottom: none; "
@@ -2065,6 +2068,12 @@ def apply_theme(app, theme, accent_name="green"):
                       f"QTabBar::tab:top:selected {{ background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 {hl}, stop:0.1 {hl}, "
                       f"stop:0.101 {win}, stop:1 {win}); border-bottom: none; "
                       f"margin-top: 0; padding-top: 9px; padding-bottom: 7px; margin-bottom: -1px; font-weight: bold; }}"
+                      # záložky dole (zrcadlově k záložkám nahoře)
+                      f"QTabBar::tab:bottom {{ padding: 6px 18px; background: {btn}; border: 1px solid {mid}; border-top: none; "
+                      f"border-bottom-left-radius: 6px; border-bottom-right-radius: 6px; margin-right: 2px; margin-bottom: 3px; }}"
+                      f"QTabBar::tab:bottom:selected {{ background: qlineargradient(x1:0, y1:1, x2:0, y2:0, stop:0 {hl}, stop:0.1 {hl}, "
+                      f"stop:0.101 {win}, stop:1 {win}); border-top: none; "
+                      f"margin-bottom: 0; padding-bottom: 9px; padding-top: 7px; margin-top: -1px; font-weight: bold; }}"
                       # záložky vlevo (svisle pod sebou, text vodorovně)
                       f"QTabBar::tab:left {{ background: {btn}; border: 1px solid {mid}; border-right: none; "
                       f"border-top-left-radius: 6px; border-bottom-left-radius: 6px; margin-bottom: 2px; margin-left: 3px; }}"
@@ -2530,7 +2539,7 @@ class Main(QMainWindow):
 
     def apply_tab_layout(self):
         """Zobrazení záložek (nahoře / vlevo) a režim Jen ikony (záložky hlavního okna a tlačítko Nastavení)."""
-        west = self.settings.value("ui/tabs_pos", "top") == "left"
+        west = self.settings.value("ui/tabs_pos", "top")
         icons = self.settings.value("ui/icons_only", "false") == "true"
         for i, name in enumerate(self.TAB_NAMES):
             self.tabs.setTabText(i, "" if icons else tr(name))

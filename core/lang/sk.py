@@ -438,6 +438,9 @@ T = {
     'Chyba': 'Chyba',
     'Použít vybranou': 'Použiť vybranú',
     'Použít jako referenci skladbu vybranou v seznamu': 'Použiť ako referenciu skladbu vybranú v zozname',
+    'Nahoře': 'Hore',
+    'Dole': 'Dole',
+    'Vlevo': 'Vľavo',
 }
 
 HELP = {
