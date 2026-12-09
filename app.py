@@ -2589,6 +2589,12 @@ def apply_theme(app, theme, accent_name="green"):
                       f"QToolButton#guideBtn:hover {{ background: {hl}; color: white; border-color: {hl}; }}"
                       f"QToolButton#refreshBtn {{ border: 1px solid {mid}; border-radius: 6px; font-size: 15px; }}"
                       f"QToolTip {{ padding: 6px; border: 1px solid {mid}; background-color: {base}; color: {text}; }}"
+                      # kontextové nabídky orámované stejně jako bubliny nápovědy u otazníků
+                      f"QMenu {{ padding: 6px; border: 1px solid {mid}; background-color: {base}; color: {text}; }}"
+                      f"QMenu::item {{ padding: 4px 18px 4px 14px; border-radius: 3px; }}"
+                      f"QMenu::item:selected {{ background: {hl}; color: white; }}"
+                      f"QMenu::item:disabled {{ color: {mid}; }}"
+                      f"QMenu::separator {{ height: 1px; background: {mid}; margin: 5px 6px; }}"
 
                       f"QToolButton#settingsBtn {{ padding: 5px 14px; border: 1px solid {mid}; border-radius: 6px; }}"
                       f"QToolButton#settingsBtn::menu-indicator {{ image: none; width: 0; }}"
