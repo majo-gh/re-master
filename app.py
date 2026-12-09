@@ -660,8 +660,37 @@ class _ListKeys(QObject):
 def list_keys(view, on_delete, on_insert, page=None):
     """Klávesa Delete smaže označené skladby (jen když je aktivní seznam – při úpravě buňky maže text),
     Insert otevře přidání souborů kdekoli na záložce (`page`), i když seznam nemá fokus."""
-    view._list_keys = _ListKeys(view, on_delete, on_insert)
+    add_files = on_insert
+
+    def sel_rows():
+        return sorted({i.row() for i in view.selectedIndexes()})
+
+    def keep(row):
+        """Po smazání / přidání zůstane označený řádek a fokus v seznamu – další Delete funguje hned."""
+        n = view.rowCount()
+        if n:
+            row = max(0, min(row, n - 1))
+            view.setCurrentCell(row, 0)
+            view.selectRow(row)
+            view.scrollToItem(view.item(row, 0))
+        view.setFocus()
+
+    def do_delete():
+        rows = sel_rows()
+        if not rows:
+            return
+        on_delete()
+        keep(rows[0])            # další skladba se posune na místo smazané
+
+    def do_insert():
+        before = view.rowCount()
+        cur = view.currentRow()
+        add_files()
+        keep(before if view.rowCount() > before else max(cur, 0))   # první nově přidaná, jinak původní
+
+    view._list_keys = _ListKeys(view, do_delete, do_insert)
     view.installEventFilter(view._list_keys)
+    on_insert = do_insert
     if page is not None:
         from PySide6.QtGui import QShortcut, QKeySequence
         for seq in (QKeySequence(Qt.Key_Insert), QKeySequence(Qt.KeypadModifier | Qt.Key_Insert)):
