@@ -43,10 +43,10 @@ def logotype(p, cx, top, s):
     parts = (("Re", "#1D9E75"), ("-", "#D85A30"), ("Master", "#2C2C2A"))
     tw = sum(fm.horizontalAdvance(t) for t, _ in parts)
     x0 = cx - tw / 2
-    base = top + 11 * s + fm.ascent()
+    base = top + 12 * s + fm.ascent()
     fa = font(11 * s, bold=True); fa.setLetterSpacing(QFont.AbsoluteSpacing, 1.6 * s)
     p.setFont(fa); p.setPen(QColor("#5F5E5A"))
-    p.drawText(QPointF(x0 + 2 * s, top + QFontMetrics(fa).capHeight()), "audio")
+    p.drawText(QPointF(x0 + 2 * s, top + 5 * s + QFontMetrics(fa).capHeight()), "audio")
     p.setFont(f)
     x = x0
     for t, col in parts:
