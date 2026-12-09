@@ -19,6 +19,17 @@ Repozitář obsahuje automatické sestavení `.github/workflows/build.yml`. Po k
 
 Instalátor najdete na GitHubu v záložce **Actions** → poslední běh → **Artifacts** → `ReMaster-Setup`. Po vytvoření značky `v1.15` se navíc objeví v záložce **Releases**.
 
+## Kontroly změn
+
+Každý pull request a každé nahrání do `main` projde rychlými kontrolami (`.github/workflows/checks.yml`), takže chyba se ukáže dřív než při sestavení instalátoru:
+
+- **Lint** (ruff, nastavení v `ruff.toml`): chyby syntaxe, nedefinovaná jména a podobné skutečné chyby,
+- **Načtení modulů** (`tests/check_imports.py`): všechny moduly i ty, které se načítají až za běhu,
+- **Překlady** (`tests/check_i18n.py`): každý text v `tr()` má překlad do en, de a pl a překlady nemají cizí zástupné symboly `{x}`,
+- **Zkouška spuštění** (`tests/smoke_start.py`): otevře hlavní okno ve všech jazycích a vzhledech a projde záložky.
+
+Totéž lze spustit i doma: `pip install ruff`, `ruff check .` a `python tests/smoke_start.py` (a další skripty ve složce `tests`).
+
 ## Ruční instalace ze zdrojových kódů
 
 1. Rozbalte složku kamkoli, například do `C:\ReMaster`.

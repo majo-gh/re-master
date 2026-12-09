@@ -1,0 +1,53 @@
+name: Kontroly (lint a zkouška spuštění)
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lint:
+    name: Lint (ruff)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - name: Ruff
+        run: |
+          python -m pip install ruff
+          ruff check --output-format github .
+      - name: Syntaxe všech souborů
+        run: python -m compileall -q app.py banner.py desk_widget.py settings_dialog.py core packaging/tools
+
+  test:
+    name: Zkouška spuštění (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      QT_QPA_PLATFORM: offscreen
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements.txt
+      - name: Knihovny Pythonu
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Načtení všech modulů
+        run: python tests/check_imports.py
+      - name: Překlady
+        run: python tests/check_i18n.py
+      - name: Spuštění hlavního okna (všechny jazyky a vzhledy)
+        run: python tests/smoke_start.py
