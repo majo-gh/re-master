@@ -1482,7 +1482,7 @@ class CdTab(QWidget):
         # mechaniku vybírá Nastavení → Vypalování; tady se jen ukazuje – na stejném řádku jako souhrn skladeb
         self.drive = QComboBox(self); self.drive.hide()
         self.drive_lbl = QLabel()
-        drow = hrow(self.total, (QWidget(), 1), QLabel(tr("Mechanika:")), self.drive_lbl, help_button("drive"))
+        drow = hrow(QLabel(tr("Mechanika:")), self.drive_lbl, help_button("drive"), (QWidget(), 1), self.total)
         g2.addRow(drow)
         self.speed = QComboBox(); self.speed.addItems(["4x", "8x", "16x", "24x", "MAX"]); self.speed.setCurrentText("16x")
         self.speed.setFixedWidth(90)
@@ -1490,7 +1490,7 @@ class CdTab(QWidget):
         self.verify = QCheckBox(tr("Po vypálení zkontrolovat"))
         self.sim_row = with_help(self.simulate, "simulate")
         self.ver_row = with_help(self.verify, "verify")
-        g2.addRow(hrow((QWidget(), 1), self.sim_row, self.ver_row, QLabel(tr("Rychlost:")), self.speed))   # nastavení zápisu vpravo
+        g2.addRow(tr("Rychlost:"), hrow(self.speed, self.sim_row, self.ver_row, (QWidget(), 1)))
         self._burner_changed()
         lay.addWidget(grp2)
         btns = QHBoxLayout()
