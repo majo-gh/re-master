@@ -510,7 +510,9 @@ class Header(QWidget):
     def set_theme(self, theme, accent=None):
         self.logo.set_theme(theme, accent)
         self.steps.set_theme(theme)
-        self.btn.setIcon(tab_icon("gear", "#F1EFE8" if theme == "dark" else "#2C2C2A"))
+        self.btn.setIcon(tab_icon("gear", accent_colors(theme, accent or getattr(self, "_accent", "green"))[0]))
+        if accent:
+            self._accent = accent
 
 
 def tab_icon(kind, color, busy=False, size=18):

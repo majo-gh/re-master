@@ -433,8 +433,7 @@ class RemasterTab(QWidget):
     def _play_ui(self, playing):
         from banner import tab_icon
         self.bplay.setText(tr("Zastavit přehrávání") if playing else tr("Přehrát"))
-        col = self.palette().color(self.palette().ColorRole.ButtonText).name()
-        self.bplay.setIcon(tab_icon("stop" if playing else "play", col))
+        self.bplay.setIcon(tab_icon("stop" if playing else "play", icon_color()))
 
     def toggle_play(self):
         from PySide6.QtMultimedia import QMediaPlayer
@@ -1942,8 +1941,7 @@ class CdTab(QWidget):
         else:
             self.bburn.setEnabled(not busy)
             self.bburn.setText(tr("Vypálit MP3 disk") if self.is_mp3() else tr("Vypálit Audio CD"))
-            col = self.palette().color(self.palette().ColorRole.ButtonText).name()
-            self.bburn.setIcon(tab_icon("cd", col))
+            self.bburn.setIcon(tab_icon("cd", icon_color()))
 
     def _ask_folder(self):
         """Složka pro uložení obrazu / MP3 souborů (pamatuje si poslední)."""
@@ -2084,6 +2082,14 @@ def accent():
     return CURRENT_ACCENT[0]
 
 
+CURRENT_ICON = ["#1D9E75"]
+
+
+def icon_color():
+    """Barva ikon na tlačítkách a aktivní záložce – barva motivu, v tmavém vzhledu světlejší odstín."""
+    return CURRENT_ICON[0]
+
+
 def apply_theme(app, theme, accent_name="green"):
     app.setStyle("Fusion")
     pal = QPalette()
@@ -2099,6 +2105,8 @@ def apply_theme(app, theme, accent_name="green"):
     from banner import ui_accent
     hl = ui_accent(theme, accent_name)
     CURRENT_ACCENT[0] = hl
+    from banner import accent_colors
+    CURRENT_ICON[0] = accent_colors(theme, accent_name)[0]     # ikony tlačítek a aktivní záložky
     for role, col in ((QPalette.Window, win), (QPalette.Base, base), (QPalette.AlternateBase, btn),
                       (QPalette.Text, text), (QPalette.WindowText, text), (QPalette.ButtonText, text),
                       (QPalette.Button, btn), (QPalette.Highlight, hl), (QPalette.HighlightedText, hltext),
@@ -2332,7 +2340,7 @@ class Main(QMainWindow):
     def update_tab_icons(self):
         """Ikony záložek podle motivu; při probíhající práci s oranžovou tečkou."""
         from banner import tab_icon
-        color = self.TAB_ICON_COLOR.get(self.theme, "#D3D1C7")
+        color = icon_color()
         cur = self.tabs.currentIndex()
         for i, kind in enumerate(("rec", "rm", "tag", "cd")):
             self.tabs.setTabIcon(i, tab_icon(kind, color if i == cur else TAB_DIM.get(self.theme, "#888780"), self._tab_busy[kind]))
