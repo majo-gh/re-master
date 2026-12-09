@@ -1244,6 +1244,7 @@ class MovableTable(QTableWidget):
         target = self.rowCount() if not idx.isValid() else idx.row()
         if idx.isValid() and self.dropIndicatorPosition() == QAbstractItemView.BelowItem:
             target += 1
+        blocked = self.blockSignals(True)          # během přesunu nejsou řádky úplné – nevolat itemChanged
         taken = [[self.takeItem(r, c) for c in range(self.columnCount())] for r in rows]
         for r in reversed(rows):
             self.removeRow(r)
@@ -1252,6 +1253,7 @@ class MovableTable(QTableWidget):
             self.insertRow(target + k)
             for c, it in enumerate(items):
                 self.setItem(target + k, c, it)
+        self.blockSignals(blocked)
         e.setDropAction(Qt.IgnoreAction); e.accept()
         self.clearSelection()
         from PySide6.QtCore import QItemSelectionModel
@@ -1949,10 +1951,12 @@ class CdTab(QWidget):
         mg.addRow("", self.folders)
         lay.addWidget(mgrp)
         h = QHBoxLayout()
-        self.table = QTableWidget(0, len(self.COLS))
+        self.table = MovableTable(0, len(self.COLS))   # pořadí skladeb jde měnit přetažením myší
         self.table.setHorizontalHeaderLabels([tr(c) for c in self.COLS])
         self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
         self.table.horizontalHeader().setSectionResizeMode(4, QHeaderView.Stretch)
+        self.table.on_moved = self.update_total
+        self.table.setToolTip(tr("Pořadí skladeb změníte přetažením myší."))
         fit_small_columns(self.table, {2: "88:88", 3: "10"})
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
         compact_rows(self.table)   # kompaktní řádky
