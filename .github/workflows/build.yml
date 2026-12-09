@@ -33,19 +33,23 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt pyinstaller
 
-      - name: Český překlad tlačítek Qt
+      - name: Překlad tlačítek Qt (cs, sk, de, pl)
         shell: pwsh
         run: |
-          $qm = python -c "from PySide6.QtCore import QLibraryInfo as L; import os; print(os.path.join(L.path(L.TranslationsPath), 'qtbase_cs.qm'))"
-          if (!(Test-Path $qm)) { throw "Chybí $qm" }
-          "QM=$qm" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+          $src = python -c "from PySide6.QtCore import QLibraryInfo as L; print(L.path(L.TranslationsPath))"
+          New-Item -ItemType Directory -Force qt_tr | Out-Null
+          foreach ($l in "cs","sk","de","pl") {
+            $qm = Join-Path $src "qtbase_$l.qm"
+            if (!(Test-Path $qm)) { throw "Chybí $qm" }
+            Copy-Item $qm qt_tr\
+          }
 
       - name: Sestavit ReMaster.exe
         run: >
           pyinstaller --noconfirm --windowed --name ReMaster
-          --icon packaging\remaster.ico --add-data "packaging\remaster.ico;." --add-data "${{ env.QM }};translations"
+          --icon packaging\remaster.ico --add-data "packaging\remaster.ico;." --add-data "qt_tr;translations"
           --collect-all matchering --collect-all pyaudiowpatch --collect-all soxr
-          --collect-data pyloudnorm --collect-submodules comtypes --collect-submodules winrt app.py
+          --collect-data pyloudnorm --collect-submodules core.lang --collect-submodules comtypes --collect-submodules winrt app.py
 
       - name: Licence a zdrojové kódy
         shell: pwsh

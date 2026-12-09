@@ -46,8 +46,11 @@ class SettingsDialog(QDialog):
             self.accent.addItem(QIcon(pm), name, key)
         self.accent.setCurrentIndex(max(0, self.accent.findData(getattr(main, "accent_name", "green"))))
         f.addRow(tr("Barva:"), self.accent)
-        self.lang = QComboBox(); self.lang.addItem("Čeština", "cs"); self.lang.addItem("English", "en")
-        self.lang.setCurrentIndex(0 if main.lang == "cs" else 1); self.lang.setFixedWidth(160)
+        from core.i18n import LANGS
+        self.lang = QComboBox()
+        for code, name in LANGS:
+            self.lang.addItem(name, code)
+        self.lang.setCurrentIndex(max(0, self.lang.findData(main.lang))); self.lang.setFixedWidth(160)
         f.addRow(tr("Jazyk:"), self.lang)
         self.hide_banner = QCheckBox(tr("Skrýt záhlaví s animací"))
         self.hide_banner.setChecked(self.s.value("ui/hide_banner", "false") == "true")

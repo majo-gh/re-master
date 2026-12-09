@@ -3,13 +3,30 @@
 LANG = "cs"
 
 
+LANGS = (("cs", "Čeština"), ("en", "English"), ("sk", "Slovenčina"), ("de", "Deutsch"), ("pl", "Polski"))
+_EXTRA = {}          # sk / de / pl – načtou se až při výběru jazyka
+
+
+def _table(lang):
+    if lang not in _EXTRA:
+        import importlib
+        _EXTRA[lang] = importlib.import_module(f"core.lang.{lang}")
+    return _EXTRA[lang]
+
+
 def set_lang(lang):
     global LANG
-    LANG = lang if lang in ("cs", "en") else "cs"
+    LANG = lang if lang in dict(LANGS) else "cs"
 
 
 def tr(text, **kw):
-    s = EN.get(text, text) if LANG == "en" else text
+    if LANG == "cs":
+        s = text
+    elif LANG == "en":
+        s = EN.get(text, text)
+    else:
+        # chybějící překlad: slovenština spadne do češtiny, ostatní do angličtiny
+        s = _table(LANG).T.get(text) or (text if LANG == "sk" else EN.get(text, text))
     return s.format(**kw) if kw else s
 
 
@@ -421,4 +438,6 @@ HELP = {
 
 
 def help_text(key):
-    return HELP["en" if LANG == "en" else "cs"][key]
+    if LANG in ("cs", "en"):
+        return HELP[LANG][key]
+    return _table(LANG).HELP.get(key) or HELP["cs" if LANG == "sk" else "en"][key]

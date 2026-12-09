@@ -103,7 +103,12 @@ def safe_name(s):
 TOKENS = {"číslo": "tracknumber", "number": "tracknumber", "název": "title", "title": "title",
           "interpret": "artist", "artist": "artist", "album": "album",
           "interpret alba": "albumartist", "album artist": "albumartist",
-          "rok": "date", "year": "date", "žánr": "genre", "genre": "genre"}
+          "rok": "date", "year": "date", "žánr": "genre", "genre": "genre",
+          # slovenština, němčina, polština
+          "názov": "title", "interpret albumu": "albumartist", "žáner": "genre",
+          "nummer": "tracknumber", "titel": "title", "albuminterpret": "albumartist", "jahr": "date",
+          "numer": "tracknumber", "tytuł": "title", "wykonawca": "artist", "wykonawca albumu": "albumartist",
+          "gatunek": "genre"}
 DEFAULT_PATTERN = "<číslo>. <název>"
 
 
