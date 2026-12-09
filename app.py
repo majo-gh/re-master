@@ -1427,6 +1427,8 @@ class TagTab(QWidget):
                          (tr("▲ Nahoru"), lambda: self.move(-1)), (tr("▼ Dolů"), lambda: self.move(1)),
                          (tr("Smazat vybrané"), self.remove), (tr("Smazat vše"), lambda: self.table.setRowCount(0)),
                          (tr("Očíslovat podle pořadí"), self.renumber)):
+            if fn == self.renumber:
+                side.addSpacing(10)          # mírně odsazené od tlačítek pro práci se seznamem
             b = QPushButton(text); b.clicked.connect(fn); side.addWidget(b)
         side.addStretch(1)
         side_w = QWidget(); side_w.setLayout(side); side.setContentsMargins(0, 0, 0, 0)
