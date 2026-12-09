@@ -703,6 +703,13 @@ class SideTabBar(QTabBar):
             opt = QStyleOptionTab(); self.initStyleOption(opt, i)
             p.drawControl(QStyle.CE_TabBarTabShape, opt)
             r = self.tabRect(i)
+            if i == self.currentIndex():
+                # výrazné označení aktivní záložky: široký pruh v barvě motivu podél levého okraje
+                from PySide6.QtGui import QPainterPath
+                from PySide6.QtCore import QRectF
+                p.save(); p.setRenderHint(p.RenderHint.Antialiasing)
+                path = QPainterPath(); path.addRoundedRect(QRectF(r.left() + 1, r.top() + 1, 5, r.height() - 2), 2.5, 2.5)
+                p.fillPath(path, QColor(accent())); p.restore()
             x = r.left() + 14
             ic = self.tabIcon(i)
             if not ic.isNull():
@@ -2058,8 +2065,7 @@ def apply_theme(app, theme, accent_name="green"):
                       # záložky vlevo (svisle pod sebou, text vodorovně)
                       f"QTabBar::tab:left {{ background: {btn}; border: 1px solid {mid}; border-right: none; "
                       f"border-top-left-radius: 6px; border-bottom-left-radius: 6px; margin-bottom: 2px; margin-left: 3px; }}"
-                      f"QTabBar::tab:left:selected {{ background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 {hl}, stop:0.025 {hl}, "
-                      f"stop:0.026 {win}, stop:1 {win}); margin-left: 0; margin-right: -1px; font-weight: bold; }}"
+                      f"QTabBar::tab:left:selected {{ background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 {mix(win, hl, 0.22)}, stop:1 {win}); margin-left: 0; margin-right: -1px; font-weight: bold; }}"
                       f"QTabBar::tab:!selected:hover {{ color: {text}; border-color: {hl}; }}"
                       f"QProgressBar {{ border: 1px solid {mid}; border-radius: 4px; text-align: center; height: 16px; }}"
                       f"QProgressBar::chunk {{ background: {hl}; border-radius: 3px; }}")
