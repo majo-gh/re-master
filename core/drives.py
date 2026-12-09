@@ -65,6 +65,63 @@ def _recorder(letter):
     return None
 
 
+def unit_ready(letter):
+    """Dotaz SCSI TEST UNIT READY přímo na mechaniku. Vrací (ready, sense_key, asc, ascq),
+    nebo None, když dotaz nejde poslat. Podle sense kódu se pozná, že se disk právě načítá
+    (02/04/01) nebo že v mechanice žádný není (02/3A)."""
+    if sys.platform != "win32":
+        return None
+    import ctypes
+    from ctypes import wintypes
+
+    class SPTD(ctypes.Structure):
+        _fields_ = [("Length", ctypes.c_ushort), ("ScsiStatus", ctypes.c_ubyte), ("PathId", ctypes.c_ubyte),
+                    ("TargetId", ctypes.c_ubyte), ("Lun", ctypes.c_ubyte), ("CdbLength", ctypes.c_ubyte),
+                    ("SenseInfoLength", ctypes.c_ubyte), ("DataIn", ctypes.c_ubyte),
+                    ("DataTransferLength", ctypes.c_ulong), ("TimeOutValue", ctypes.c_ulong),
+                    ("DataBuffer", ctypes.c_void_p), ("SenseInfoOffset", ctypes.c_ulong),
+                    ("Cdb", ctypes.c_ubyte * 16)]
+
+    class SPTDWB(ctypes.Structure):
+        _fields_ = [("sptd", SPTD), ("filler", ctypes.c_ulong), ("sense", ctypes.c_ubyte * 32)]
+
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    k32.CreateFileW.restype = wintypes.HANDLE
+    h = k32.CreateFileW(f"\\\\.\\{letter.rstrip(':')[:1]}:", 0xC0000000, 3, None, 3, 0, None)
+    if h in (None, wintypes.HANDLE(-1).value):
+        return None
+    try:
+        b = SPTDWB()
+        b.sptd.Length = ctypes.sizeof(SPTD)
+        b.sptd.CdbLength = 6                      # TEST UNIT READY = 00 00 00 00 00 00
+        b.sptd.SenseInfoLength = 32
+        b.sptd.DataIn = 2                         # SCSI_IOCTL_DATA_UNSPECIFIED
+        b.sptd.TimeOutValue = 5
+        b.sptd.SenseInfoOffset = SPTDWB.sense.offset
+        ret = wintypes.DWORD()
+        ok = k32.DeviceIoControl(h, 0x4D014, ctypes.byref(b), ctypes.sizeof(b), ctypes.byref(b), ctypes.sizeof(b),
+                                 ctypes.byref(ret), None)       # IOCTL_SCSI_PASS_THROUGH_DIRECT
+        if not ok:
+            return None
+        if b.sptd.ScsiStatus == 0:
+            return (True, 0, 0, 0)
+        return (False, b.sense[2] & 0x0F, b.sense[12], b.sense[13])
+    finally:
+        k32.CloseHandle(h)
+
+
+def _loading(letter):
+    """True, když mechanika hlásí, že se vložený disk právě načítá."""
+    try:
+        r = unit_ready(letter)
+    except Exception:
+        return False
+    if not r or r[0]:
+        return False
+    _, key, asc, ascq = r
+    return (key == 2 and asc == 0x04 and ascq in (0x00, 0x01, 0x07, 0x08)) or (key == 6 and asc == 0x28)
+
+
 def media_status(letter, data=False):
     """Stav disku v mechanice.
 
@@ -90,10 +147,11 @@ def media_status(letter, data=False):
                 return dict(state="loading", media="", seconds=0)
             if hr == 0xC0AA0204:                                 # disk je vložen obráceně
                 return dict(state="upsidedown", media="", seconds=0)
-            return dict(state="none", media="", seconds=0)
+            # IMAPI při roztáčení disku často hlásí jen „žádný disk“ – zeptáme se mechaniky přímo
+            return dict(state="loading" if _loading(letter) else "none", media="", seconds=0)
         media = MEDIA_NAMES.get(mtype, "?")
         if mtype == 0:
-            return dict(state="none", media="", seconds=0)
+            return dict(state="loading" if _loading(letter) else "none", media="", seconds=0)
         kind = "BD" if media.startswith("BD") else "DVD" if media.startswith("DVD") else "CD"
         if mtype not in (DATA_WRITABLE if data else CD_WRITABLE):
             return dict(state="unsupported", media=media, seconds=0, kind=kind)

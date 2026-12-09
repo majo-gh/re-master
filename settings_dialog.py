@@ -174,6 +174,9 @@ class SettingsDialog(QDialog):
         wh = QLabel(tr("Sem se před vypálením dočasně ukládají připravené soubory (obraz CD nebo MP3). Potřebuje volné místo zhruba jako obsah disku."))
         wh.setWordWrap(True); wh.setStyleSheet("color: #888780;")
         f.addRow("", wh)
+        self.confirm = QCheckBox(tr("Před vypálením zobrazit potvrzení"))
+        self.confirm.setChecked(self.s.value("cd/confirm", "true") == "true")
+        f.addRow("", ui.with_help(self.confirm, "confirm"))
         self.burner = QComboBox()
         self.burner.addItem(tr("Vestavěná aplikace (CDRDAO)"), "cdrdao")
         self.burner.addItem(tr("Externí aplikace ImgBurn") + ("" if find_imgburn() else tr(" (není nainstalována)")), "imgburn")
@@ -333,6 +336,7 @@ class SettingsDialog(QDialog):
             self.s.setValue("cd/drive", self.drive.currentData())
         if self.work.text().strip():
             self.s.setValue("cd/work", self.work.text().strip())
+        self.s.setValue("cd/confirm", "true" if self.confirm.isChecked() else "false")
         self.s.setValue("upd/days", self.upd.currentData())
         self.s.setValue("ui/hide_banner", "true" if self.hide_banner.isChecked() else "false")
         self.s.setValue("flow/chain", "true" if self.chain.isChecked() else "false")

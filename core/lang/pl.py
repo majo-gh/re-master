@@ -441,6 +441,14 @@ T = {
     'Nahoře': 'Na górze',
     'Dole': 'Na dole',
     'Vlevo': 'Po lewej',
+    'Vypálit {n} skladeb ({t}) jako {what}?': 'Nagrać {n} utworów ({t}) jako {what}?',
+    'Mechanika: {d}': 'Napęd: {d}',
+    'Rychlost: {s}': 'Prędkość: {s}',
+    'Zkušební zápis – na disk se nic nezapíše.': 'Zapis testowy – na płytę nic nie zostanie zapisane.',
+    'Vypálit {what}': 'Nagraj {what}',
+    'Vypálit': 'Nagraj',
+    'Příště se neptat': 'Nie pytaj ponownie',
+    'Před vypálením zobrazit potvrzení': 'Pytaj o potwierdzenie przed nagraniem',
 }
 
 HELP = {
@@ -463,4 +471,5 @@ HELP = {
     'simulate': 'Nagrywanie w trybie testowym. Na płytę nic nie zostanie zapisane. Służy do sprawdzenia, czy zwykłe nagrywanie przebiegnie bez błędów.',
     'loudness': 'Wspólna głośność wyrównuje wszystkie utwory do tej samej odczuwanej głośności, mierzonej w jednostkach LUFS. Im niższa liczba, tym cichszy wynik: −14 LUFS odpowiada głośności serwisów streamingowych i oszczędza dynamikę oraz sprzęt analogowy, typowe komercyjne płyty CD mają −9 do −10 LUFS. Maks. szczyt określa, jak blisko maksimum (0 dBFS) może być najgłośniejsze miejsce utworu, zalecana wartość −0,5 dBFS chroni przed przesterowaniem. Jeśli nie masz pewności, pozostaw wartości domyślne −14 LUFS i −0,5 dBFS.',
     'verify': 'Po nagraniu aplikacja odczyta z płyty listę ścieżek i CD-TEXT i porówna je z tym, co miało zostać zapisane.',
+    'confirm': 'Przed każdym nagraniem wyświetla się podsumowanie – liczba i długość utworów, napęd i prędkość – a nagrywanie rozpoczyna się dopiero po potwierdzeniu. Chroni przed przypadkowym rozpoczęciem zapisu na nowy nośnik. Zalecamy pozostawić włączone.',
 }

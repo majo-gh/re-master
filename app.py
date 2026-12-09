@@ -1510,8 +1510,40 @@ class CdTab(QWidget):
     def burn_clicked(self):
         if self.burning:
             self.abort()
-        else:
+        elif self.confirm_burn():
             self.run(True)
+
+    def confirm_burn(self):
+        """Potvrzení před vypálením (vypnout jde v Nastavení → Vypalování)."""
+        if self.s.value("cd/confirm", "true") != "true":
+            return True
+        tracks = self.tracks()
+        if not tracks:
+            return True            # chybějící skladby ohlásí samotné vypalování
+        from core.cdburn import total_seconds
+        from PySide6.QtWidgets import QCheckBox
+        from banner import tab_icon
+        t = int(total_seconds(tracks))
+        mp3 = self.is_mp3()
+        sim = self.simulate.isChecked() and self.burner() == "cdrdao" and not mp3
+        what = tr("MP3 disk") if mp3 else tr("Audio CD")
+        msg = tr("Vypálit {n} skladeb ({t}) jako {what}?", n=len(tracks), t=f"{t // 60}:{t % 60:02d}", what=what)
+        info = [tr("Mechanika: {d}", d=self.drive.currentText() or "–"), tr("Rychlost: {s}", s=self.speed.currentText())]
+        if sim:
+            info.append(tr("Zkušební zápis – na disk se nic nezapíše."))
+        box = QMessageBox(QMessageBox.NoIcon, tr("Vypálit {what}", what=what), f"<b>{msg}</b>", parent=self)
+        box.setInformativeText("<br>".join(info))
+        box.setIconPixmap(tab_icon("cd", accent(), size=40).pixmap(40, 40))
+        yes = box.addButton(tr("Vypálit"), QMessageBox.AcceptRole)
+        box.addButton(tr("Zrušit"), QMessageBox.RejectRole)
+        box.setDefaultButton(yes)
+        cb = QCheckBox(tr("Příště se neptat")); box.setCheckBox(cb)
+        box.exec()
+        if box.clickedButton() is not yes:
+            return False
+        if cb.isChecked():
+            self.s.setValue("cd/confirm", "false")
+        return True
 
     def abort(self):
         """Přerušení zápisu (i zkušebního) – po potvrzení."""
@@ -1986,7 +2018,7 @@ class MediaWatcher(threading.Thread):
             if not self.active or self.cd.burning:
                 continue
             data = self.cd.is_mp3()
-            key = (letter, data, int(__import__("time").time() // 2))
+            key = (letter, data, int(__import__("time").time()))     # každou sekundu
             if key == last:
                 continue
             last = key

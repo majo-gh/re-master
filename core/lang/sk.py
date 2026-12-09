@@ -441,6 +441,14 @@ T = {
     'Nahoře': 'Hore',
     'Dole': 'Dole',
     'Vlevo': 'Vľavo',
+    'Vypálit {n} skladeb ({t}) jako {what}?': 'Napáliť {n} skladieb ({t}) ako {what}?',
+    'Mechanika: {d}': 'Mechanika: {d}',
+    'Rychlost: {s}': 'Rýchlosť: {s}',
+    'Zkušební zápis – na disk se nic nezapíše.': 'Skúšobný zápis – na disk sa nič nezapíše.',
+    'Vypálit {what}': 'Napáliť {what}',
+    'Vypálit': 'Napáliť',
+    'Příště se neptat': 'Nabudúce sa nepýtať',
+    'Před vypálením zobrazit potvrzení': 'Pred napálením zobraziť potvrdenie',
 }
 
 HELP = {
@@ -463,4 +471,5 @@ HELP = {
     'simulate': 'Napaľovanie v testovacom režime. Na disk sa nič nezapíše. Slúži na overenie, že štandardné napálenie prebehne bez chýb.',
     'loudness': 'Spoločná hlasitosť zrovná všetky skladby na rovnakú vnímanú hlasitosť, ktorá sa meria v jednotkách LUFS. Čím nižšie číslo, tým tichší výsledok: −14 LUFS zodpovedá hlasitosti streamovacích služieb a šetrí dynamiku aj analógovú techniku, bežné komerčné CD mávajú −9 až −10 LUFS. Max. špička určuje, ako blízko maxima (0 dBFS) smie byť najhlasnejšie miesto skladby, odporúčaná hodnota −0,5 dBFS chráni pred prebudením. Ak si nie ste istí, ponechajte predvolené hodnoty −14 LUFS a −0,5 dBFS.',
     'verify': 'Po napálení aplikácia prečíta z disku zoznam stôp a CD-TEXT a porovná ich s tým, čo malo byť zapísané.',
+    'confirm': 'Pred každým napálením sa zobrazí súhrn – počet a dĺžka skladieb, mechanika a rýchlosť – a napaľovanie začne až po potvrdení. Chráni pred omylom spusteným zápisom na nové médium. Odporúčame ponechať zapnuté.',
 }

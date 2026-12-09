@@ -519,7 +519,7 @@ def tab_icon(kind, color, busy=False, size=18):
     from PySide6.QtGui import QIcon, QPixmap
     s = 2  # kreslíme dvojnásobně pro ostré hrany
     pm = QPixmap(size * s, size * s); pm.fill(Qt.transparent)
-    p = QPainter(pm); p.setRenderHint(QPainter.Antialiasing); p.scale(s, s)
+    p = QPainter(pm); p.setRenderHint(QPainter.Antialiasing); p.scale(s * size / 18, s * size / 18)   # kresba je navržená pro 18 bodů
     col = QColor(color)
     pen = QPen(col, 1.6); pen.setCapStyle(Qt.RoundCap); pen.setJoinStyle(Qt.RoundJoin)
     p.setPen(pen); p.setBrush(Qt.NoBrush)

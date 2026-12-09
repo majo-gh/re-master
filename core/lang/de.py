@@ -441,6 +441,14 @@ T = {
     'Nahoře': 'Oben',
     'Dole': 'Unten',
     'Vlevo': 'Links',
+    'Vypálit {n} skladeb ({t}) jako {what}?': '{n} Titel ({t}) als {what} brennen?',
+    'Mechanika: {d}': 'Laufwerk: {d}',
+    'Rychlost: {s}': 'Geschwindigkeit: {s}',
+    'Zkušební zápis – na disk se nic nezapíše.': 'Testschreiben – auf die Disc wird nichts geschrieben.',
+    'Vypálit {what}': '{what} brennen',
+    'Vypálit': 'Brennen',
+    'Příště se neptat': 'Nicht mehr fragen',
+    'Před vypálením zobrazit potvrzení': 'Vor dem Brennen nachfragen',
 }
 
 HELP = {
@@ -463,4 +471,5 @@ HELP = {
     'simulate': 'Brennen im Testmodus. Auf die Disc wird nichts geschrieben. Dient zur Überprüfung, ob das normale Brennen fehlerfrei durchläuft.',
     'loudness': 'Die gemeinsame Lautheit gleicht alle Titel auf dieselbe wahrgenommene Lautstärke an, die in LUFS gemessen wird. Je niedriger die Zahl, desto leiser das Ergebnis: −14 LUFS entspricht der Lautstärke von Streamingdiensten und schont die Dynamik sowie analoge Technik, übliche kommerzielle CDs haben −9 bis −10 LUFS. Max. Spitze bestimmt, wie nah die lauteste Stelle des Titels am Maximum (0 dBFS) liegen darf, der empfohlene Wert −0,5 dBFS schützt vor Übersteuerung. Wenn Sie unsicher sind, belassen Sie die Standardwerte −14 LUFS und −0,5 dBFS.',
     'verify': 'Nach dem Brennen liest die Anwendung die Spurliste und den CD-TEXT von der Disc und vergleicht sie mit dem, was geschrieben werden sollte.',
+    'confirm': 'Vor jedem Brennen wird eine Zusammenfassung angezeigt – Anzahl und Länge der Titel, Laufwerk und Geschwindigkeit – und das Brennen beginnt erst nach Ihrer Bestätigung. Das schützt vor versehentlich gestartetem Schreiben auf ein neues Medium. Wir empfehlen, dies eingeschaltet zu lassen.',
 }
