@@ -16,7 +16,7 @@ class DeskWidget(QWidget):
     closed = Signal()          # křížek / dvojklik → obnovit okno programu
 
     D = 84                     # průměr kruhu
-    PAD = 10                   # okraj kolem (místo pro křížek a stín)
+    PAD = 16                   # okraj kolem (místo pro křížek a stín)
 
     def __init__(self, theme="dark", accent="green", compact=False):
         super().__init__(None, Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.Tool)
@@ -72,7 +72,7 @@ class DeskWidget(QWidget):
         return f1, f2
 
     def _x_rect(self):
-        return QRectF(self.width() - self.PAD - 20, 2, 22, 22)
+        return QRectF(self.width() - self.PAD - 16, self.PAD - 12, 22, 22)
 
     # ----------------------------------------------------------- kreslení
     def paintEvent(self, _):
@@ -89,13 +89,19 @@ class DeskWidget(QWidget):
         cx, cy = P + D / 2, P + D / 2
 
         # podklad: kruh, případně „tobolka“ s textem vpravo
-        body = QPainterPath()
-        if self.compact:
-            body.addEllipse(QPointF(cx, cy), D / 2, D / 2)
-        else:
-            body.addRoundedRect(QRectF(P, P, self.width() - 2 * P, D), D / 2, D / 2)
-        for i, a in ((6, 18), (3, 30)):                       # jemný stín
-            p.fillPath(body.translated(0, i / 2), QColor(0, 0, 0, a))
+        def shape(grow=0.0):
+            path = QPainterPath()
+            if self.compact:
+                path.addEllipse(QPointF(cx, cy), D / 2 + grow, D / 2 + grow)
+            else:
+                path.addRoundedRect(QRectF(P - grow, P - grow, self.width() - 2 * P + 2 * grow, D + 2 * grow),
+                                    D / 2 + grow, D / 2 + grow)
+            return path
+        body = shape()
+        # jemný rozmazaný stín: vrstvy od širokých a slabých po úzké, mírně posunuté dolů
+        p.setPen(Qt.NoPen)
+        for i in range(12, 0, -1):
+            p.fillPath(shape(i * 0.9).translated(0, 3), QColor(0, 0, 0, 7))
         p.fillPath(body, panel)
         p.setPen(QPen(edge, 1)); p.setBrush(Qt.NoBrush); p.drawPath(body)
 
