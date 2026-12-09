@@ -1399,6 +1399,7 @@ class TagTab(QWidget):
         cb = QHBoxLayout(); cb.setSpacing(4)
         b = QPushButton(tr("Obal…")); b.clicked.connect(self.pick_cover); cb.addWidget(b)
         b = QPushButton("✕"); b.setFixedWidth(28); b.setToolTip(tr("Odebrat obal")); b.clicked.connect(self.clear_cover); cb.addWidget(b)
+        self.bclear_cover = b
         cov.addLayout(cb)
         top.addLayout(cov)
         g.addRow(top)
@@ -1505,8 +1506,23 @@ class TagTab(QWidget):
         self.preview.setText(tr("Ukázka: {name}", name=tags.render_name(self.pattern.text(), d) + ext))
 
     # --- obal pro hromadnou úpravu
+    def _cover_btn(self):
+        """✕ (odebrat obal) je aktivní, jen když je co odebrat: zobrazený obal nebo obal u některé vybrané skladby."""
+        if not hasattr(self, "bclear_cover"):
+            return
+        on = bool(self.cover)
+        if not on and not self.cover_remove:
+            for r in sorted({i.row() for i in self.table.selectedIndexes()}):
+                if self.table.item(r, self.C_FILE) is None:
+                    continue
+                m = self.meta.get(self._path(r), {}); c = m.get("cover")
+                if (bool(c) if c is not None else m.get("has_cover")):
+                    on = True; break
+        self.bclear_cover.setEnabled(on)
+
     def _show_cover(self):
         from PySide6.QtGui import QPixmap
+        self._cover_btn()
         if self.cover:
             pm = QPixmap(); pm.loadFromData(self.cover)
             if not pm.isNull():
