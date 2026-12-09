@@ -7,5 +7,3 @@ extend-exclude = ["web"]
 
 [lint]
 select = ["E9", "F"]
-# nepoužité importy: zapnout, až budou z kódu odstraněné
-ignore = ["F401"]
