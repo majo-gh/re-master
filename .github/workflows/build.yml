@@ -10,7 +10,7 @@ jobs:
   build:
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Cygwin (pro sestavení cdrdao)
         uses: cygwin/cygwin-install-action@v4
@@ -24,7 +24,7 @@ jobs:
           cd "$(cygpath -u "$GITHUB_WORKSPACE")"
           bash -o igncr packaging/build_cdrdao.sh
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: "3.11"
 
@@ -62,7 +62,7 @@ jobs:
           if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
           & $iscc packaging\ReMaster.iss
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: ReMaster-Setup
           path: packaging/Output/*.exe
