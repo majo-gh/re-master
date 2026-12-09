@@ -611,8 +611,21 @@ class CoverBox(QLabel):
         p.end()
 
 
+def compact_rows(table):
+    """Nízké řádky tabulky – jen o kousek vyšší než text."""
+    vh = table.verticalHeader()
+    h = table.fontMetrics().height() + 2
+    vh.setMinimumSectionSize(h)
+    vh.setDefaultSectionSize(h)
+    table.setStyleSheet("QTableWidget::item { padding: 0 4px; }")
+
+
 class SideTabBar(QTabBar):
     """Lišta záložek: nahoře běžně, vlevo s vodorovným textem (ikona + název vedle sebe)."""
+
+    def __init__(self, *a, **k):
+        super().__init__(*a, **k)
+        self.setDrawBase(False)     # Fusion jinak kreslí nad záložkami rušivou čáru
 
     def west(self):
         return self.shape() in (QTabBar.RoundedWest, QTabBar.TriangularWest)
@@ -848,7 +861,7 @@ class TagTab(QWidget):
         h = QHBoxLayout()
         self.table = MovableTable(0, len(self.COLS))
         self.table.setHorizontalHeaderLabels([tr(c) for c in self.COLS])
-        self.table.verticalHeader().setDefaultSectionSize(self.fontMetrics().height() + 8)   # kompaktní řádky
+        compact_rows(self.table)   # kompaktní řádky
         self.table.setToolTip(tr("Pořadí skladeb změníte přetažením myší."))
         hh = self.table.horizontalHeader()
         for c in (self.C_NO, self.C_YEAR, self.C_COVER):
@@ -1272,7 +1285,7 @@ class CdTab(QWidget):
         self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
         self.table.horizontalHeader().setSectionResizeMode(4, QHeaderView.Stretch)
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
-        self.table.verticalHeader().setDefaultSectionSize(self.fontMetrics().height() + 8)   # kompaktní řádky
+        compact_rows(self.table)   # kompaktní řádky
         self.table.itemChanged.connect(lambda *_: self.update_total())
         h.addWidget(self.table, 1)
         side = QVBoxLayout()
