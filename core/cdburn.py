@@ -126,6 +126,7 @@ def burn(cue, drive, speed="16x", verify=False, imgburn=None, log=print):
     p.wait()
     ABORT["proc"] = None
     if ABORT["cancel"]:
+        release_drive(drive, log)
         raise BurnError(tr("Zápis přerušen"), tr("Zápis byl přerušen."))
     r = p
     codes = {0: "Vypalování proběhlo bez chyb.", 1: "Vypalování nezačalo (mechanika není připravena?).",
@@ -210,6 +211,52 @@ def abort():
             pass
 
 
+IOCTL_STORAGE_MEDIA_REMOVAL = 0x2D4804
+IOCTL_STORAGE_EJECT_MEDIA = 0x2D4808
+
+
+def _win_unlock_eject(letter, eject=True):
+    """Odemkne mechaniku (povolí vyjmutí disku) a vysune ji – přes Windows API."""
+    if sys.platform != "win32":
+        return False
+    import ctypes
+    from ctypes import wintypes
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    k32.CreateFileW.restype = wintypes.HANDLE
+    h = k32.CreateFileW(f"\\\\.\\{letter}:", 0xC0000000, 3, None, 3, 0, None)
+    if h in (None, wintypes.HANDLE(-1).value):
+        return False
+    try:
+        ret = wintypes.DWORD()
+        allow = ctypes.c_ubyte(0)        # PREVENT_MEDIA_REMOVAL.PreventMediaRemoval = FALSE
+        k32.DeviceIoControl(h, IOCTL_STORAGE_MEDIA_REMOVAL, ctypes.byref(allow), 1, None, 0, ctypes.byref(ret), None)
+        if eject:
+            k32.DeviceIoControl(h, IOCTL_STORAGE_EJECT_MEDIA, None, 0, None, 0, ctypes.byref(ret), None)
+        return True
+    finally:
+        k32.CloseHandle(h)
+
+
+def release_drive(drive, log=print, eject=True):
+    """Po přerušeném zápisu uvolní mechaniku – jinak by zůstala zamčená a nešla otevřít."""
+    letter = drive.rstrip(":\\/")[:1]
+    if not letter:
+        return
+    cdrdao = find_cdrdao()
+    if cdrdao:
+        try:
+            flags = 0x08000000 if sys.platform == "win32" else 0
+            subprocess.run([cdrdao, "unlock", "--device", letter, "--driver", "generic-mmc:0x10"],
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30, creationflags=flags)
+        except Exception:
+            pass
+    try:
+        _win_unlock_eject(letter, eject)
+    except Exception:
+        pass
+    log(tr("Mechanika byla uvolněna."))
+
+
 def _run_cdrdao(cmd, work_dir, log, progress=None):
     import re
     flags = 0x08000000 if sys.platform == "win32" else 0  # CREATE_NO_WINDOW
@@ -261,6 +308,7 @@ def burn_cdrdao(work_dir, drive, speed="16x", simulate=False, verify=False, log=
     rc, out = _run_cdrdao(cmd, work_dir, log, progress)
     ABORT["proc"] = None
     if ABORT["cancel"]:
+        release_drive(drive, log)
         raise BurnError(tr("Zápis přerušen"), tr("Zápis byl přerušen."))
     if rc != 0:
         raise explain_cdrdao(out, drive)

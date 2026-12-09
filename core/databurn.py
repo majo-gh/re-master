@@ -103,6 +103,11 @@ def burn(stage, letter, label="", speed="MAX", log=print):
         fmt.Write(image.ImageStream)
     except Exception as e:
         if cdburn.ABORT["cancel"]:
+            try:
+                rec.ReleaseExclusiveAccess()
+            except Exception:
+                pass
+            cdburn.release_drive(letter, log)
             raise BurnError(tr("Zápis přerušen"), tr("Zápis byl přerušen."))
         raise BurnError(tr("Vypalování se nezdařilo."), tr("Mechanika vrátila chybu: {e}", e=e))
     finally:
