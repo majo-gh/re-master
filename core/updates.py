@@ -9,7 +9,9 @@ RELEASES = "https://github.com/majo-gh/re-master/releases/latest"
 
 
 def _ver(s):
-    return tuple(int(x) for x in re.findall(r"\d+", s or "")[:3]) or (0,)
+    """Číslo verze jako trojice čísel; chybějící části jsou 0 (1.15 == 1.15.0)."""
+    nums = [int(x) for x in re.findall(r"\d+", s or "")[:3]]
+    return tuple(nums + [0] * (3 - len(nums)))
 
 
 def check(current, timeout=8):

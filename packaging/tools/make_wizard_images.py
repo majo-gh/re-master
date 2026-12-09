@@ -2,7 +2,7 @@
 import os, sys
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtWidgets import QApplication
-from PySide6.QtGui import QIcon, QPixmap, QPainter, QColor, QFont, QFontMetrics, QImage
+from PySide6.QtGui import QIcon, QPainter, QColor, QFont, QFontMetrics, QImage
 from PySide6.QtCore import Qt, QRectF
 
 HERE = os.path.dirname(os.path.abspath(__file__))

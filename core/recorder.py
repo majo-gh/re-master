@@ -12,7 +12,7 @@ import numpy as np
 
 from .i18n import tr
 
-from .audio_utils import SR, write_audio, trim_silence, safe_filename, peak_db
+from .audio_utils import SR, write_audio, trim_silence, safe_filename, peak_db, fmt_time
 from .splitter import TrackSplitter
 from . import spotify_title
 
@@ -236,5 +236,5 @@ class Recorder:
                               album=self.album, date=self.year, genre=self.genre))
         if self.number:
             self.number += 1
-        self.log(tr("Uloženo: {name} ({dur})", name=os.path.basename(path), dur=f"{dur // 60:.0f}:{dur % 60:02.0f}"))
+        self.log(tr("Uloženo: {name} ({dur})", name=os.path.basename(path), dur=fmt_time(dur)))
         self.on_saved(path)

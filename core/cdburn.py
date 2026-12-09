@@ -9,7 +9,7 @@ import numpy as np
 
 from .i18n import tr
 
-from .audio_utils import SR, load_audio, write_wav16, ascii_text
+from .audio_utils import load_audio, write_wav16, ascii_text
 
 CD_MAX_SECONDS = 79 * 60 + 57
 FRAME = 588  # vzorků na jeden CD sektor (1/75 s)
@@ -82,7 +82,8 @@ def build_image(tracks, album, performer, out_dir, ascii_only=True, log=print, p
             fr = int(round(gap * 75))
             toc.append(f"PREGAP {fr // 4500}:{(fr // 75) % 60:02d}:{fr % 75:02d}")
         toc += [f'AUDIOFILE "track{i:02d}.wav" 0', ""]
-    with open(os.path.join(out_dir, "disc.toc"), "w", encoding="utf-8", newline="\n") as f:
+    # CD-TEXT je v kódování ISO-8859-1: cdrdao bere řetězce z TOC bajt po bajtu, v UTF-8 by z „é“ byly dva znaky
+    with open(os.path.join(out_dir, "disc.toc"), "w", encoding="latin-1", newline="\n") as f:
         f.write("\n".join(toc))
     cue = os.path.join(out_dir, "disc.cue")
     with open(cue, "w", encoding="latin-1", newline="\r\n") as f:
@@ -350,9 +351,9 @@ def verify_disc(cdrdao, work_dir, drive, log):
     eject(drive)
     if rc != 0 or not os.path.exists(out_toc):
         raise BurnError(tr("Kontrola se nezdařila."), tr("Vypálený disk se nepodařilo přečíst. Zkuste ho přehrát v přehrávači."))
-    with open(os.path.join(work_dir, "disc.toc"), encoding="utf-8") as f:
+    with open(os.path.join(work_dir, "disc.toc"), encoding="latin-1") as f:
         want = f.read()
-    with open(out_toc, encoding="utf-8", errors="replace") as f:
+    with open(out_toc, encoding="latin-1", errors="replace") as f:
         got = f.read()
     wn = len([l for l in want.splitlines() if l.strip().startswith("TRACK AUDIO")])
     gt = _toc_tracks(got)

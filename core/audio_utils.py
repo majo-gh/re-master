@@ -71,8 +71,10 @@ def trim_silence(x, lead_db=-60.0, tail_db=-65.0, keep_ms=10, fade_ms=10):
     return y, s / SR, (len(x) - e) / SR
 
 
-def to_int16_dither(x, rng=np.random.default_rng()):
+def to_int16_dither(x, rng=None):
     """float -> 16 bit s TPDF ditherem."""
+    if rng is None:
+        rng = np.random.default_rng()   # vlastní generátor pro každé volání – sdílený není bezpečný mezi vlákny
     x = np.asarray(x, dtype=np.float64) * 32767.0
     noise = rng.random(x.shape) - rng.random(x.shape)
     return np.clip(np.round(x + noise), -32768, 32767).astype(np.int16)

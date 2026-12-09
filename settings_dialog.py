@@ -35,7 +35,7 @@ class SettingsDialog(QDialog):
         f.addRow(tr("Režim zobrazení:"), row)
         # barevný motiv (barva zvýraznění a animací)
         from PySide6.QtGui import QPixmap, QPainter, QIcon, QColor
-        from banner import ACCENTS, ui_accent
+        from banner import ui_accent
         self.accent = QComboBox(); self.accent.setFixedWidth(160)
         for key, name in (("green", tr("Zelená")), ("orange", tr("Oranžová")), ("blue", tr("Modrá")),
                           ("purple", tr("Fialová")), ("salmon", tr("Lososová")), ("brown", tr("Hnědá"))):
