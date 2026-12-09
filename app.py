@@ -199,6 +199,62 @@ def group(title):
     return g, QFormLayout(g)
 
 
+def sel_rows(view):
+    return sorted({i.row() for i in view.selectedIndexes()})
+
+
+def trash_files(parent, paths):
+    """Po potvrzení přesune soubory do Koše. Vrátí (smazané, nesmazané názvy), nebo None při zrušení."""
+    from PySide6.QtCore import QFile
+    if not paths:
+        return None
+    q = (tr("Smazat skladbu z disku?") + "\n\n" + os.path.splitext(os.path.basename(paths[0]))[0]
+         if len(paths) == 1 else tr("Smazat {n} skladeb z disku?", n=len(paths)))
+    box = QMessageBox(QMessageBox.Question, tr("Smazat z disku"), q, QMessageBox.Yes | QMessageBox.No, parent)
+    box.setInformativeText(tr("Soubory se přesunou do Koše, odkud je lze obnovit."))
+    box.button(QMessageBox.Yes).setText(tr("Smazat")); box.button(QMessageBox.No).setText(tr("Zrušit"))
+    box.setDefaultButton(QMessageBox.No)
+    if box.exec() != QMessageBox.Yes:
+        return None
+    gone, failed = [], []
+    for p in paths:
+        ok = True
+        if os.path.exists(p):
+            res = QFile.moveToTrash(p)
+            ok = res[0] if isinstance(res, tuple) else bool(res)   # podle verze PySide6 bool nebo (bool, cesta)
+        (gone.append(p) if ok else failed.append(os.path.basename(p)))
+    if failed:
+        QMessageBox.warning(parent, tr("Smazat z disku"),
+                            tr("Některé soubory nelze smazat:\n{files}", files="\n".join(failed)))
+    return gone, failed
+
+
+def files_menu(parent, view, pos, paths, remove, delete, play=None, extra=()):
+    """Nabídka pravým tlačítkem nad seznamem skladeb – stejná na všech záložkách."""
+    from PySide6.QtWidgets import QMenu
+    if view.itemAt(pos) is None or not paths:
+        return None
+    menu = QMenu(parent)
+    for text, fn, enabled in extra:
+        a = menu.addAction(text, fn); a.setEnabled(enabled)
+    if extra:
+        menu.addSeparator()
+    menu.addAction(tr("Přehrát"), play or (lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(paths[0]))))
+    menu.addAction(tr("Otevřít složku"), lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(os.path.dirname(paths[0]))))
+    menu.addSeparator()
+    menu.addAction(tr("Odebrat ze seznamu") + "\tDelete", remove)
+    menu.addAction(tr("Smazat z disku…") + "\tShift+Delete", delete)
+    parent._menu = menu
+    menu.popup(view.viewport().mapToGlobal(pos))
+    return menu
+
+
+def enable_files_menu(view, handler, delete):
+    view.setContextMenuPolicy(Qt.CustomContextMenu)
+    view.customContextMenuRequested.connect(handler)
+    view._list_keys.shift_delete = delete
+
+
 # =================================================================== Záznam
 class RecordTab(QWidget):
     def __init__(self, bus, settings):
@@ -262,9 +318,7 @@ class RecordTab(QWidget):
             lambda it: QDesktopServices.openUrl(QUrl.fromLocalFile(it.text())))
         list_keys(self.files, self.remove_files, lambda: None)
         # nabídka pravým tlačítkem a Shift+Delete: smazat nahrané skladby i z disku (do Koše)
-        self.files.setContextMenuPolicy(Qt.CustomContextMenu)
-        self.files.customContextMenuRequested.connect(self._files_menu)
-        self.files._list_keys.shift_delete = self.delete_files
+        enable_files_menu(self.files, self._files_menu, self.delete_files)
         h = QHBoxLayout()
         h.addWidget(self.files, 1)
         side = QVBoxLayout(); side.setContentsMargins(0, 0, 0, 0)
@@ -302,19 +356,7 @@ class RecordTab(QWidget):
         return [it.text() for it in self.files.selectedItems()]
 
     def _files_menu(self, pos):
-        from PySide6.QtWidgets import QMenu
-        if self.files.itemAt(pos) is None:
-            return
-        paths = self._sel_paths()
-        menu = QMenu(self)
-        menu.addAction(tr("Přehrát"), lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(paths[0])))
-        menu.addAction(tr("Otevřít složku"),
-                       lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(os.path.dirname(paths[0]))))
-        menu.addSeparator()
-        menu.addAction(tr("Odebrat ze seznamu") + "\tDelete", self.remove_files)
-        menu.addAction(tr("Smazat z disku…") + "\tShift+Delete", self.delete_files)
-        self._menu = menu
-        menu.popup(self.files.viewport().mapToGlobal(pos))
+        files_menu(self, self.files, pos, self._sel_paths(), self.remove_files, self.delete_files)
 
     def remove_files(self):
         """Odebere označené skladby ze seznamu. Už předané do Remasteringu odtud zmizí také."""
@@ -327,37 +369,19 @@ class RecordTab(QWidget):
 
     def delete_files(self, everything=False):
         """Smaže označené (nebo všechny) nahrané skladby z disku – do Koše, takže je jde obnovit."""
-        from PySide6.QtCore import QFile
-        rows = (list(reversed(range(self.files.count()))) if everything
-                else sorted({i.row() for i in self.files.selectedIndexes()}, reverse=True))
-        if not rows:
-            return
-        paths = [self.files.item(r).text() for r in rows]
-        q = (tr("Smazat skladbu z disku?") + "\n\n" + os.path.splitext(os.path.basename(paths[0]))[0]
-             if len(paths) == 1 else tr("Smazat {n} skladeb z disku?", n=len(paths)))
-        box = QMessageBox(QMessageBox.Question, tr("Smazat z disku"), q, QMessageBox.Yes | QMessageBox.No, self)
-        box.setInformativeText(tr("Soubory se přesunou do Koše, odkud je lze obnovit."))
-        box.button(QMessageBox.Yes).setText(tr("Smazat")); box.button(QMessageBox.No).setText(tr("Zrušit"))
-        box.setDefaultButton(QMessageBox.No)
-        if box.exec() != QMessageBox.Yes:
-            return
-        gone, failed = [], []
-        for r, p in zip(rows, paths):
-            ok = True
-            if os.path.exists(p):
-                res = QFile.moveToTrash(p)
-                ok = res[0] if isinstance(res, tuple) else bool(res)   # podle verze PySide6 bool nebo (bool, cesta)
-            if ok:
+        paths = ([self.files.item(r).text() for r in range(self.files.count())] if everything
+                 else self._sel_paths())
+        res = trash_files(self, paths)
+        if res and res[0]:
+            self.forget(res[0])
+            self.bus.log.emit("rec", tr("Smazáno do Koše: {n} skladeb", n=len(res[0])))
+            self.bus.deleted.emit(res[0])
+
+    def forget(self, paths):
+        gone = set(paths)
+        for r in reversed(range(self.files.count())):
+            if self.files.item(r).text() in gone:
                 self.files.takeItem(r)
-                gone.append(p)
-            else:
-                failed.append(os.path.basename(p))
-        if gone:
-            self.bus.log.emit("rec", tr("Smazáno do Koše: {n} skladeb", n=len(gone)))
-            self.bus.deleted.emit(gone)
-        if failed:
-            QMessageBox.warning(self, tr("Smazat z disku"),
-                                tr("Některé soubory nelze smazat:\n{files}", files="\n".join(failed)))
 
     def _add_saved(self, path):
         if path and os.path.exists(path):
@@ -449,6 +473,7 @@ class RemasterTab(QWidget):
         h = QHBoxLayout()
         self.files = FileTable()
         list_keys(self.files, lambda: self.remove(), lambda: self.add_files(), self)
+        enable_files_menu(self.files, self._files_menu, self.delete_files)
         h.addWidget(self.files, 1)
         side = QVBoxLayout()
         for text, fn in ((tr("Přidat soubory…"), self.add_files), (tr("Přidat složku…"), self.add_folder),
@@ -529,6 +554,21 @@ class RemasterTab(QWidget):
     def clear_all(self):
         self.gone.update(self.files.item(i).text() for i in range(self.files.count()))
         self.files.clear()
+
+    def _sel_paths(self):
+        return [it.text() for it in self.files.selectedItems()]
+
+    def _files_menu(self, pos):
+        paths = self._sel_paths()
+        files_menu(self, self.files, pos, paths, self.remove, self.delete_files,
+                   play=lambda: self.play(paths[0]))
+
+    def delete_files(self):
+        res = trash_files(self, self._sel_paths())
+        if res and res[0]:
+            self.forget(res[0])
+            self.bus.log.emit("rm", tr("Smazáno do Koše: {n} skladeb", n=len(res[0])))
+            self.bus.deleted.emit(res[0])
 
     def add_recorded(self, path):
         """Nově nahraná skladba ze záložky Záznam."""
@@ -1141,6 +1181,25 @@ def warn_icon(color="#EF9F27"):
     return icon
 
 
+def pending_icon(color="#EF9F27"):
+    """Malá oranžová tužka – tag skladby je změněný a čeká na uložení."""
+    from PySide6.QtGui import QPixmap, QPainter, QPen
+    from PySide6.QtCore import QPointF
+    icon = QIcon()
+    for size in (32, 96):
+        k = size / 32
+        pm = QPixmap(size, size); pm.fill(Qt.transparent)
+        p = QPainter(pm); p.setRenderHint(QPainter.Antialiasing)
+        p.setPen(Qt.NoPen); p.setBrush(QColor(color)); p.drawEllipse(QPointF(16 * k, 16 * k), 13 * k, 13 * k)
+        pen = QPen(QColor("#FFFFFF"), 3.6 * k); pen.setCapStyle(Qt.RoundCap); p.setPen(pen)
+        p.drawLine(QPointF(11 * k, 21 * k), QPointF(20.5 * k, 11.5 * k))       # tužka
+        p.setPen(Qt.NoPen); p.setBrush(QColor("#FFFFFF"))
+        p.drawPolygon([QPointF(8.6 * k, 23.4 * k), QPointF(9.6 * k, 19.6 * k), QPointF(12.4 * k, 22.4 * k)])
+        p.end()
+        icon.addPixmap(pm)
+    return icon
+
+
 def note_pixmap(color, size=56):
     """Ikona noty pro prázdný obal alba (stejný styl linky jako ikony záložek)."""
     from PySide6.QtGui import QPixmap, QPainter, QPen
@@ -1178,6 +1237,8 @@ class TagTab(QWidget):
         self.to_cd = None          # funkce z hlavního okna: předání skladeb k vypálení
         self.chain = None          # funkce z hlavního okna: je zapnuté předávání do další záložky?
         self.meta = {}             # cesta -> dict(albumartist, cover: None=beze změny / bytes / b"" = odebrat, has_cover)
+        self.orig = {}             # cesta -> tagy uložené v souboru (pro ikonu „čeká na uložení“ a Neukládat tag)
+        self._pending_busy = False
         self.result = None
         lay = QVBoxLayout(self)
         grp, g = group(tr("Hromadné úpravy"))
@@ -1233,6 +1294,9 @@ class TagTab(QWidget):
         self.table.verticalHeader().setVisible(False)
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
         list_keys(self.table, lambda: self.remove(), lambda: self.add_files(), self)
+        enable_files_menu(self.table, self._files_menu, self.delete_files)
+        self.table.setIconSize(QSize(14, 14))
+        self.table.itemChanged.connect(self._item_changed)
         h.addWidget(self.table, 1)
         side = QVBoxLayout()
         for text, fn in ((tr("Přidat soubory…"), self.add_files), (tr("Přidat složku…"), self.add_folder),
@@ -1410,6 +1474,7 @@ class TagTab(QWidget):
             elif self.cover_dirty and self.cover_remove:
                 m["cover"] = b""
             self._cover_cell(r)
+            self._mark_pending(r)
         self.log.appendPlainText(tr("Hromadná úprava použita na {n} skladeb – změny se zapíšou po uložení tagů.", n=len(rows)))
         self.cover_dirty = False
         self.show_selected()
@@ -1446,9 +1511,13 @@ class TagTab(QWidget):
         for _, _, _, d, p in rows:
             self.meta[p] = dict(albumartist=d["albumartist"], cover=None, has_cover=bool(d["cover"]))
             r = self.table.rowCount(); self.table.insertRow(r)
-            self._set_row(r, [str(d["tracknumber"] or r + 1), d["title"], d["artist"], d["album"],
-                              (d["date"] or "")[:4], d["genre"], "", p])
+            no = str(d["tracknumber"] or r + 1)
+            self._set_row(r, [no, d["title"], d["artist"], d["album"], (d["date"] or "")[:4], d["genre"], "", p])
+            # chybí-li číslo skladby v souboru, doplněné číslo je změna, která čeká na uložení
+            self.orig[p] = dict(row=[str(d["tracknumber"] or ""), d["title"], d["artist"], d["album"],
+                                     (d["date"] or "")[:4], d["genre"]], albumartist=d["albumartist"])
             self._cover_cell(r)
+            self._mark_pending(r)
 
     def add_remastered(self, paths):
         """Hotové skladby ze záložky Remastering."""
@@ -1476,6 +1545,70 @@ class TagTab(QWidget):
     def _row(self, r):
         return [self.table.item(r, c).text() for c in range(self.C_FILE)] + [self._path(r)]
 
+    # --- změny čekající na uložení
+    def is_pending(self, r):
+        p = self._path(r); o = self.orig.get(p); m = self.meta.get(p, {})
+        if o is None:
+            return False
+        items = [self.table.item(r, c) for c in range(self.C_COVER)]
+        if None in items:
+            return False                       # řádek se právě plní
+        row = [it.text() for it in items]
+        return (row != o["row"] or (m.get("albumartist") or "") != (o["albumartist"] or "")
+                or m.get("cover") is not None)
+
+    def _mark_pending(self, r):
+        it = self.table.item(r, self.C_TITLE)
+        if it is None or self.table.item(r, self.C_FILE) is None:
+            return
+        self._pending_busy = True                  # setIcon vyvolá itemChanged
+        try:
+            on = self.is_pending(r)
+            it.setIcon(pending_icon() if on else QIcon())
+            it.setToolTip(tr("Změněné tagy čekají na uložení") if on else "")
+        finally:
+            self._pending_busy = False
+
+    def _item_changed(self, it):
+        if not self._pending_busy and it is not None:
+            self._mark_pending(it.row())
+
+    def revert_tags(self):
+        """Neukládat tag: vrátí řádek na tagy uložené v souboru a zruší změny obalu i interpreta alba."""
+        rows = [r for r in sel_rows(self.table) if self.is_pending(r)]
+        for r in rows:
+            p = self._path(r); o = self.orig[p]
+            self.table.blockSignals(True)
+            for c, v in enumerate(o["row"]):
+                self.table.item(r, c).setText(v or (str(r + 1) if c == self.C_NO else ""))
+            self.table.blockSignals(False)
+            m = self.meta.setdefault(p, {})
+            m["albumartist"] = o["albumartist"]; m["cover"] = None
+            self._cover_cell(r); self._mark_pending(r)
+        if rows:
+            self.log.appendPlainText(tr("Změny tagů zrušeny u {n} skladeb.", n=len(rows)))
+            self.show_selected(); self.update_preview()
+
+    def _files_menu(self, pos):
+        rows = sel_rows(self.table)
+        paths = [self._path(r) for r in rows]
+        pending = any(self.is_pending(r) for r in rows)
+        files_menu(self, self.table, pos, paths, self.remove, self.delete_files,
+                   extra=[(tr("Neukládat tagy"), self.revert_tags, pending)])
+
+    def delete_files(self):
+        res = trash_files(self, [self._path(r) for r in sel_rows(self.table)])
+        if res and res[0]:
+            self.forget(res[0])
+            self.log.appendPlainText(tr("Smazáno do Koše: {n} skladeb", n=len(res[0])))
+            self.bus.deleted.emit(res[0])
+
+    def forget(self, paths):
+        gone = set(paths)
+        for r in reversed(range(self.table.rowCount())):
+            if self._path(r) in gone:
+                self.table.removeRow(r)
+
     def move(self, step):
         r = self.table.currentRow(); t = r + step
         if r < 0 or not 0 <= t < self.table.rowCount():
@@ -1483,6 +1616,7 @@ class TagTab(QWidget):
         a, b = self._row(r), self._row(t)
         self._set_row(r, b); self._set_row(t, a)
         self._cover_cell(r); self._cover_cell(t)
+        self._mark_pending(r); self._mark_pending(t)
         self.table.selectRow(t)
 
     def remove(self):
@@ -1595,7 +1729,11 @@ class TagTab(QWidget):
                     m["has_cover"] = bool(m["cover"]); m["cover"] = None
                 self.meta[p] = m
                 it = self.table.item(r, self.C_FILE); it.setData(Qt.UserRole, p); it.setText(os.path.basename(p)); it.setToolTip(p)
+                self.orig.pop(old, None)
+                self.orig[p] = dict(row=[self.table.item(r, c).text() for c in range(self.C_COVER)],
+                                    albumartist=m.get("albumartist", ""))
                 self._cover_cell(r)
+                self._mark_pending(r)
         self.cover, self.cover_remove, self.cover_dirty = None, False, False
         self.show_selected()
         ok, n = res.get("ok", 0), res.get("n", 0)
@@ -1654,6 +1792,7 @@ class CdTab(QWidget):
         compact_rows(self.table)   # kompaktní řádky
         self.table.itemChanged.connect(lambda *_: self.update_total())
         list_keys(self.table, lambda: self.remove(), lambda: self.add_files(), self)
+        enable_files_menu(self.table, self._files_menu, self.delete_files)
         h.addWidget(self.table, 1)
         side = QVBoxLayout()
         for text, fn in ((tr("Přidat soubory…"), self.add_files), (tr("Přidat složku…"), self.add_folder),
@@ -1932,6 +2071,23 @@ class CdTab(QWidget):
     def remove(self):
         for r in sorted({i.row() for i in self.table.selectedIndexes()}, reverse=True):
             self.table.removeRow(r)
+        self.update_total()
+
+    def _files_menu(self, pos):
+        files_menu(self, self.table, pos, [self.table.item(r, 4).text() for r in sel_rows(self.table)],
+                   self.remove, self.delete_files)
+
+    def delete_files(self):
+        res = trash_files(self, [self.table.item(r, 4).text() for r in sel_rows(self.table)])
+        if res and res[0]:
+            self.forget(res[0])
+            self.bus.deleted.emit(res[0])
+
+    def forget(self, paths):
+        gone = set(paths)
+        for r in reversed(range(self.table.rowCount())):
+            if self.table.item(r, 4) and self.table.item(r, 4).text() in gone:
+                self.table.removeRow(r)
         self.update_total()
 
     def set_all_gaps(self):
@@ -2512,7 +2668,8 @@ class Main(QMainWindow):
         self._last_status = {}
         self.bus.status.connect(self.status_to_log)
         self.bus.saved.connect(lambda p: self.chain_on() and self.rm.add_recorded(p))
-        self.bus.deleted.connect(self.rm.forget)
+        for t in (self.rec, self.rm, self.tag, self.cd):
+            self.bus.deleted.connect(t.forget)
         self.bus.dropped.connect(self.rm.forget)
         self.bus.remastered.connect(lambda ps: self.chain_on() and self.tag.add_remastered(ps))
         self.bus.alert.connect(self.on_alert)

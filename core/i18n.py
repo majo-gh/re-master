@@ -143,6 +143,7 @@ EN = {
     "Cílová složka:": "Output folder:", "Cílová složka": "Output folder",
     "Album (tag):": "Album (tag):", "Rok:": "Year:", "Žánr (tag):": "Genre (tag):",
     "Číslovat od:": "Number from:", "Nejkratší skladba:": "Shortest track:",
+    'Změněné tagy čekají na uložení': 'Changed tags are waiting to be saved', 'Změny tagů zrušeny u {n} skladeb.': 'Tag changes discarded for {n} tracks.', 'Neukládat tagy': "Don't save tags",
     'Otevřít složku': 'Open folder', 'Odebrat ze seznamu': 'Remove from list', 'Smazat z disku…': 'Delete from disk…', 'Smazat z disku': 'Delete from disk', 'Smazat skladbu z disku?': 'Delete the track from disk?', 'Smazat {n} skladeb z disku?': 'Delete {n} tracks from disk?', 'Soubory se přesunou do Koše, odkud je lze obnovit.': 'The files will be moved to the Recycle Bin, where you can restore them.', 'Smazat': 'Delete', 'Některé soubory nelze smazat:\n{files}': "Some files couldn't be deleted:\n{files}", 'Smazáno do Koše: {n} skladeb': 'Moved to the Recycle Bin: {n} tracks',
     "Zastavit záznam po": "Stop recording after", "ticha": "of silence", "Ticho trvá {s} s – záznam se zastavuje.": "Silence has lasted {s} s – stopping the recording.",
     "Formát FLAC:": "FLAC format:", "Zdroj zvuku:": "Audio source:",
