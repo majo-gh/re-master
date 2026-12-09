@@ -66,6 +66,20 @@ def remember_dir(key, path):
         QSettings("Hudebnik", "Hudebnik").setValue(f"dirs/{key}", d)
 
 
+def parent_dir(d):
+    """Nadřazená složka – výběr složky začne tam, kde jsou vedle sebe i ostatní alba."""
+    p = os.path.dirname(os.path.normpath(d))
+    return p if p and os.path.isdir(p) else d
+
+
+def folder_start(tab):
+    """Kde začne výběr složky: o úroveň výš než naposledy přidané skladby (aby byla vidět i sousední alba)."""
+    s = QSettings("Hudebnik", "Hudebnik").value(f"dirs/{tab}_src", "")
+    if s and os.path.isdir(s):
+        return parent_dir(s)
+    return last_dir(f"{tab}_folder")
+
+
 def folder_row(edit, parent, title, setting=None):
     """Pole se složkou a tlačítkem …; zvolená složka se hned uloží do nastavení."""
     row = QHBoxLayout()
@@ -380,15 +394,15 @@ class RemasterTab(QWidget):
             self.out.setText(os.path.join(os.path.dirname(path), "remastered"))
 
     def add_files(self):
-        fs, _ = QFileDialog.getOpenFileNames(self, tr("Skladby"), last_dir("rm_files"), tr("Zvuk (*.flac *.wav *.mp3 *.ogg *.m4a *.aiff)"))
+        fs, _ = QFileDialog.getOpenFileNames(self, tr("Skladby"), last_dir("rm_src", last_dir("rm_files")), tr("Zvuk (*.flac *.wav *.mp3 *.ogg *.m4a *.aiff)"))
         if fs:
-            remember_dir("rm_files", fs[0])
+            remember_dir("rm_src", fs[0])
         self.add_paths(fs)
 
     def add_folder(self):
-        d = QFileDialog.getExistingDirectory(self, tr("Složka se skladbami"), last_dir("rm_folder"))
+        d = QFileDialog.getExistingDirectory(self, tr("Složka se skladbami"), folder_start("rm"))
         if d:
-            remember_dir("rm_folder", d)
+            remember_dir("rm_src", d)
             self.add_paths([os.path.join(d, f) for f in os.listdir(d)])
             if not self.out.text():
                 self.out.setText(os.path.join(d, "remastered"))
@@ -1055,15 +1069,15 @@ class TagTab(QWidget):
 
     # --- seznam skladeb
     def add_files(self):
-        fs, _ = QFileDialog.getOpenFileNames(self, tr("Skladby"), last_dir("tag_files"), tr("Zvuk (*.flac *.mp3 *.m4a *.ogg)"))
+        fs, _ = QFileDialog.getOpenFileNames(self, tr("Skladby"), last_dir("tag_src", last_dir("tag_files")), tr("Zvuk (*.flac *.mp3 *.m4a *.ogg)"))
         if fs:
-            remember_dir("tag_files", fs[0])
+            remember_dir("tag_src", fs[0])
         self.add_paths(fs)
 
     def add_folder(self):
-        d = QFileDialog.getExistingDirectory(self, tr("Složka se skladbami"), last_dir("tag_folder"))
+        d = QFileDialog.getExistingDirectory(self, tr("Složka se skladbami"), folder_start("tag"))
         if d:
-            remember_dir("tag_folder", d)
+            remember_dir("tag_src", d)
             self.add_paths(sorted(os.path.join(d, f) for f in os.listdir(d)))
 
     def _path(self, r):
@@ -1508,15 +1522,15 @@ class CdTab(QWidget):
         return [self.table.item(r, c).text() for c in range(5)], self.table.item(r, 2).data(Qt.UserRole)
 
     def add_files(self):
-        fs, _ = QFileDialog.getOpenFileNames(self, tr("Skladby"), last_dir("cd_files"), tr("Zvuk (*.flac *.wav *.mp3 *.ogg *.m4a *.aiff)"))
+        fs, _ = QFileDialog.getOpenFileNames(self, tr("Skladby"), last_dir("cd_src", last_dir("cd_files")), tr("Zvuk (*.flac *.wav *.mp3 *.ogg *.m4a *.aiff)"))
         if fs:
-            remember_dir("cd_files", fs[0])
+            remember_dir("cd_src", fs[0])
         self.add_paths(fs)
 
     def add_folder(self):
-        d = QFileDialog.getExistingDirectory(self, tr("Složka se skladbami"), last_dir("cd_folder"))
+        d = QFileDialog.getExistingDirectory(self, tr("Složka se skladbami"), folder_start("cd"))
         if d:
-            remember_dir("cd_folder", d)
+            remember_dir("cd_src", d)
             self.add_paths([os.path.join(d, f) for f in os.listdir(d)])
 
     def move(self, step):
