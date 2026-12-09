@@ -4,8 +4,8 @@ import sys
 import threading
 import traceback
 
-from PySide6.QtCore import QObject, Qt, Signal, QSettings, QSize, QRect, QTimer
-from PySide6.QtGui import QColor, QFont, QFontMetrics, QIcon, QPalette
+from PySide6.QtCore import QObject, Qt, Signal, QSettings, QSize, QRect, QTimer, QUrl
+from PySide6.QtGui import QColor, QFont, QFontMetrics, QIcon, QPalette, QDesktopServices
 from PySide6.QtWidgets import (
     QApplication, QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog, QFormLayout,
     QHBoxLayout, QHeaderView, QLabel, QLineEdit, QListWidget, QMainWindow, QMessageBox,
@@ -241,10 +241,23 @@ class RecordTab(QWidget):
         lay.addLayout(btns)
         lay.addStretch(0)
         lay.addWidget(self.meter)
+        # nahrané skladby – stejná tabulka jako na ostatních záložkách
+        self.files = FileTable()
+        self.files.itemDoubleClicked2.connect(
+            lambda it: QDesktopServices.openUrl(QUrl.fromLocalFile(it.text())))
+        list_keys(self.files, lambda: [self.files.takeItem(r) for r in
+                                       sorted({i.row() for i in self.files.selectedItems()}, reverse=True)], lambda: None)
+        lay.addWidget(self.files, 3)
+        bus.saved.connect(self._add_saved)
         self.log = LogBox("rec")
         lay.addWidget(self.log, 1)
         bus.level.connect(lambda d: self.meter.setValue(int(max(-60, min(0, d)))))
         bus.now.connect(self.now.setText)
+
+    def _add_saved(self, path):
+        if path and os.path.exists(path):
+            self.files.addItem(path)
+            self.files.scrollToBottom()
 
     def start(self):
         from core.recorder import Recorder
