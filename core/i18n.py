@@ -116,7 +116,7 @@ EN = {
     "Vyberte v seznamu skladby, kterým chcete tagy změnit.": "Select the tracks whose tags you want to change.",
     "Hromadná úprava použita na {n} skladeb – změny se zapíšou po uložení tagů.": "Bulk edit applied to {n} tracks – the changes are written when you save the tags.",
     "obal se změní": "cover will change", "obal se odebere": "cover will be removed",
-    "Formát:": "Format:", "Audio CD": "Audio CD", "MP3 disk (CD nebo DVD)": "MP3 disc (CD or DVD)", "Typ disku:": "Disc type:",
+    "Formát:": "Format:", "Audio CD": "Audio CD", "MP3 disk (CD nebo DVD)": "MP3 disc (CD or DVD)", "Typ média:": "Media type:",
     "MP3 disk": "MP3 disc", "např. Hudba do auta": "e.g. Car music", "Název disku:": "Disc name:", "Kvalita MP3:": "MP3 quality:",
     "Ukládat do složek podle alb (Interpret – Album)": "Save into folders by album (Artist – Album)",
     "Jen připravit soubory (MP3)": "Prepare files only (MP3)", "Vypálit MP3 disk": "Burn MP3 disc",

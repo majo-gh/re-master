@@ -1952,7 +1952,7 @@ class CdTab(QWidget):
         lay = QVBoxLayout(self)
         self.disc = QComboBox(); self.disc.addItem(tr("Audio CD"), "audio"); self.disc.addItem(tr("MP3 disk (CD nebo DVD)"), "mp3")
         self.disc.setFixedWidth(220)
-        drow = QHBoxLayout(); drow.addWidget(QLabel(tr("Typ disku:"))); drow.addWidget(self.disc)
+        drow = QHBoxLayout(); drow.addWidget(QLabel(tr("Typ média:"))); drow.addWidget(self.disc)
         drow.addWidget(help_button("disc")); drow.addStretch(1)
         lay.addLayout(drow)
         grp, g = group(tr("CD-TEXT"))

@@ -140,7 +140,7 @@ T = {
     'Formát:': 'Formát:',
     'Audio CD': 'Audio CD',
     'MP3 disk (CD nebo DVD)': 'MP3 disk (CD alebo DVD)',
-    'Typ disku:': 'Typ disku:',
+    'Typ média:': 'Typ média:',
     'MP3 disk': 'MP3 disk',
     'např. Hudba do auta': 'napr. Hudba do auta',
     'Název disku:': 'Názov disku:',
