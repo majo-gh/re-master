@@ -184,6 +184,7 @@ T = {
     'Žánr (tag):': 'Genre (Tag):',
     'Číslovat od:': 'Nummerieren ab:',
     'Nejkratší skladba:': 'Kürzester Titel:',
+    'neměnit': 'nicht ändern',
     'Přehrávač': 'Player',
     'Prvních 6 s': 'Erste 6 s',
     'Posledních 6 s': 'Letzte 6 s',

@@ -143,6 +143,7 @@ EN = {
     "Cílová složka:": "Output folder:", "Cílová složka": "Output folder",
     "Album (tag):": "Album (tag):", "Rok:": "Year:", "Žánr (tag):": "Genre (tag):",
     "Číslovat od:": "Number from:", "Nejkratší skladba:": "Shortest track:",
+    'neměnit': "don't change",
     'Přehrávač': 'Player', 'Prvních 6 s': 'First 6 s', 'Posledních 6 s': 'Last 6 s', 'Přehraje začátek skladby – kontrola ticha na začátku': 'Plays the start of the track – check for silence at the start', 'Přehraje konec skladby – kontrola ticha na konci': 'Plays the end of the track – check for silence at the end', 'Pozastavit': 'Pause',
     'Přidávat nahrané soubory do dalších záložek': 'Add recorded files to the other tabs',
     'Změněné tagy čekají na uložení': 'Changed tags are waiting to be saved', 'Změny tagů zrušeny u {n} skladeb.': 'Tag changes discarded for {n} tracks.', 'Neukládat tagy': "Don't save tags",

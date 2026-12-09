@@ -1379,7 +1379,7 @@ class TagTab(QWidget):
         grid.addWidget(QLabel(tr("Žánr:")), 1, 2); grid.addWidget(self.genre, 1, 3)
         grid.addWidget(QLabel(tr("Rok:")), 2, 0); grid.addWidget(self.year, 2, 1, Qt.AlignLeft)
         self.case = QComboBox()
-        for text, key in ((tr("beze změny"), ""), (tr("Velké první písmeno"), "sentence"),
+        for text, key in ((tr("neměnit"), ""), (tr("Velké první písmeno"), "sentence"),
                           (tr("Velká Písmena Slov"), "title"), (tr("malá písmena"), "lower"), (tr("VELKÁ PÍSMENA"), "upper")):
             self.case.addItem(text, key)
         grid.addWidget(QLabel(tr("Velikost písmen:")), 2, 2); grid.addWidget(self.case, 2, 3)

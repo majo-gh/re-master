@@ -184,6 +184,7 @@ T = {
     'Žánr (tag):': 'Žáner (tag):',
     'Číslovat od:': 'Číslovať od:',
     'Nejkratší skladba:': 'Najkratšia skladba:',
+    'neměnit': 'nemeniť',
     'Přehrávač': 'Prehrávač',
     'Prvních 6 s': 'Prvých 6 s',
     'Posledních 6 s': 'Posledných 6 s',
