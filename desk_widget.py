@@ -14,6 +14,7 @@ from banner import THEMES, accent_colors
 
 class DeskWidget(QWidget):
     closed = Signal()          # křížek / dvojklik → obnovit okno programu
+    moved = Signal(QPoint)     # přetažení skončilo → zapamatovat umístění
 
     D = 84                     # průměr kruhu
     PAD = 16                   # okraj kolem (místo pro křížek a stín)
@@ -201,6 +202,8 @@ class DeskWidget(QWidget):
             self.move(e.globalPosition().toPoint() - self._drag)
 
     def mouseReleaseEvent(self, e):
+        if self._drag is not None:
+            self.moved.emit(self.pos())
         self._drag = None
 
     def mouseDoubleClickEvent(self, e):

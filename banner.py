@@ -462,7 +462,7 @@ class Steps(QWidget):
 class Header(QWidget):
     """Logo, podtitul se šipkami a menu Nastavení."""
 
-    def __init__(self, on_settings, on_check, on_about):
+    def __init__(self, on_settings, on_check, on_about, on_widget=None):
         super().__init__()
         from PySide6.QtGui import QAction
         from PySide6.QtWidgets import QHBoxLayout, QMenu, QToolButton
@@ -485,6 +485,8 @@ class Header(QWidget):
         menu = QMenu(self.btn)
         for text, fn in ((tr("Nastavení…"), on_settings), (tr("Zkontrolovat novou verzi"), on_check)):
             a = QAction(text, menu); a.triggered.connect(fn); menu.addAction(a)
+        if on_widget:
+            a = QAction(tr("Zobrazit miniaplikaci"), menu); a.triggered.connect(on_widget); menu.addAction(a)
         menu.addSeparator()
         def open_help():
             from PySide6.QtGui import QDesktopServices

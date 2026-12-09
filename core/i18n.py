@@ -361,7 +361,7 @@ EN.update({
     "Mechanika byla uvolněna.": "The drive has been released.",
     "Miniaplikace": "Widget", "Při minimalizaci zobrazit miniaplikaci": "Show widget when minimized",
     "S popisem": "With details", "Kompaktní": "Compact", "Průhlednost:": "Transparency:", "Vzhled:": "Look:",
-    "Zobrazit navrchu": "Always on top", "Zobrazit miniaplikaci": "Show widget",
+    "Zobrazit navrchu": "Always on top", "Zobrazit miniaplikaci": "Show widget", "Nahrávám": "Recording", "Ukládám tagy": "Saving tags", "Uloženo skladeb: {n}": "Tracks saved: {n}",
     "Hotovo": "Done", "Akord": "Chord", "Zvonek": "Bell", "Jemný tón": "Soft tone", "Chyba": "Error",
 })
 

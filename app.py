@@ -2060,7 +2060,7 @@ class Main(QMainWindow):
         self.accent_name = self.settings.value("ui/accent", "green")
         apply_theme(QApplication.instance(), self.theme, self.accent_name)
         self.bus = Bus()
-        self.header = Header(self.show_settings, lambda: self.check_updates(manual=True), self.show_about)
+        self.header = Header(self.show_settings, lambda: self.check_updates(manual=True), self.show_about, self.show_widget)
         self.header.set_icons_only(self.settings.value("ui/icons_only", "false") == "true")
         self.header.set_theme(self.theme, self.accent_name)
         self.banner = Banner(self.theme, self.accent_name)
@@ -2102,6 +2102,9 @@ class Main(QMainWindow):
         self.bus.busy.connect(lambda *_: self.update_pulse())
         self.update_bars()
         self.bus.status.connect(lambda *_: self.update_tray())
+        self.desk = None
+        self.bus.busy.connect(lambda *_: self.update_widget())
+        self.bus.status.connect(lambda *_: self.update_widget())
         # se skrytým záhlavím se jeho stavové zprávy zapisují do protokolu záložky
         self._last_status = {}
         self.bus.status.connect(self.status_to_log)
@@ -2332,6 +2335,8 @@ class Main(QMainWindow):
         self.banner.set_theme(theme, self.accent_name)
         self.header.set_theme(theme, self.accent_name)
         self.update_tab_icons()
+        if getattr(self, "desk", None) is not None:
+            self.desk.set_theme(theme, self.accent_name)
 
     def set_language(self, lang):
         if lang == self.lang:
@@ -2448,13 +2453,80 @@ class Main(QMainWindow):
             lines.append(tr("Nic neprobíhá"))
         tip = "\n".join(lines)
         self.tray.setToolTip(tip if len(tip) < 127 else tip[:124] + "…")   # Windows zkrátí delší popisek
-        self.tray.setVisible(self.tray_on())
+        self.tray.setVisible(self.tray_on() or (getattr(self, "desk", None) is not None and self.desk.isVisible()))
+
+    # --- miniaplikace na ploše
+    def show_widget(self):
+        """Schová okno do oznamovací oblasti a na ploše ukáže miniaplikaci s průběhem práce."""
+        from desk_widget import DeskWidget
+        from PySide6.QtCore import QPoint
+        st = self.settings
+        compact = st.value("widget/compact", "false") == "true"
+        top = st.value("widget/top", "true") == "true"
+        if self.desk is None or self.desk.compact != compact or getattr(self.desk, "_top", None) != top:
+            if self.desk is not None:
+                self.desk.close(); self.desk.deleteLater()
+            self.desk = DeskWidget(self.theme, self.accent_name, compact)
+            if not top:
+                self.desk.setWindowFlag(Qt.WindowStaysOnTopHint, False)
+            self.desk._top = top
+            self.desk.closed.connect(self.restore_from_tray)
+            self.desk.moved.connect(lambda p: self.settings.setValue("widget/pos", f"{p.x()},{p.y()}"))
+        self.desk.set_theme(self.theme, self.accent_name)
+        self.desk.setWindowOpacity(1.0 - int(st.value("widget/transparency", 0)) / 100.0)
+        self.update_widget()
+        # umístění: zapamatované, jinak vpravo dole nad hodinami; vždy celé na některé obrazovce
+        scr = QApplication.primaryScreen().availableGeometry()
+        pos = None
+        try:
+            x, y = (int(v) for v in str(st.value("widget/pos", "")).split(","))
+            pos = QPoint(x, y)
+        except ValueError:
+            pass
+        if pos is None or not any(s.availableGeometry().contains(pos) for s in QApplication.screens()):
+            pos = QPoint(scr.right() - self.desk.width() - 24, scr.bottom() - self.desk.height() - 24)
+        self.desk.move(pos)
+        self.settings.setValue("ui/geometry", self.saveGeometry())
+        self.hide()
+        self.tray.setVisible(True)
+        self.desk.show()
+
+    WIDGET_TITLES = {"rec": "Nahrávám", "rm": "Remastering", "tag": "Ukládám tagy", "cd": "Vypalování"}
+
+    def update_widget(self):
+        if self.desk is None:
+            return
+        busy = [m for m in ("rec", "rm", "tag", "cd") if self.banner.busy.get(m)]
+        if not busy:
+            self.desk.set_state(False, "Re-Master", tr("Nic neprobíhá"))
+            return
+        m = busy[0]
+        txt = " ".join(self.banner.text.get(m, "").split())
+        fr = self.banner.frac.get(m)
+        detail = f"{int(fr * 100)} %" if fr is not None and "%" not in txt else ""
+        if m == "rec":
+            txt = getattr(self.rec, "now_text", "") or txt
+            detail = tr("Uloženo skladeb: {n}", n=getattr(self.rec, "saved", 0))
+        self.desk.set_state(True, tr(self.WIDGET_TITLES[m]), txt, detail, fr)
+
+    def changeEvent(self, e):
+        from PySide6.QtCore import QEvent, QTimer
+        super().changeEvent(e)
+        if (e.type() == QEvent.WindowStateChange and self.isMinimized()
+                and self.settings.value("widget/on_min", "false") == "true"):
+            QTimer.singleShot(0, self.show_widget)
 
     def restore_from_tray(self):
+        if self.desk is not None:
+            self.desk.hide()
         self.show()
         if self.isMinimized():
             self.showNormal()
         self.raise_(); self.activateWindow()
+        self.update_tray()
+
+    def _after_restore(self):
+        self.update_tray()
 
     def quit_from_tray(self):
         self._quitting = True
@@ -2482,6 +2554,8 @@ class Main(QMainWindow):
         self.watcher.stop_evt.set()
         if hasattr(self, "tray"):
             self.tray.hide()
+        if getattr(self, "desk", None) is not None:
+            self.desk.close()
         e.accept()
         if not getattr(self, "_closing_for_rebuild", False):
             QApplication.instance().quit()   # aplikace se nekončí sama (kvůli ikoně v oznamovací oblasti)
