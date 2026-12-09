@@ -265,7 +265,16 @@ class RecordTab(QWidget):
         self.files.setContextMenuPolicy(Qt.CustomContextMenu)
         self.files.customContextMenuRequested.connect(self._files_menu)
         self.files._list_keys.shift_delete = self.delete_files
-        lay.addWidget(self.files, 3)
+        h = QHBoxLayout()
+        h.addWidget(self.files, 1)
+        side = QVBoxLayout(); side.setContentsMargins(0, 0, 0, 0)
+        for text, fn in ((tr("Odebrat ze seznamu"), self.remove_files), (tr("Smazat vybrané"), self.delete_files),
+                         (tr("Smazat vše"), lambda: self.delete_files(everything=True))):
+            b = QPushButton(text); b.clicked.connect(lambda _=False, f=fn: f()); side.addWidget(b)
+        side.addStretch(1)
+        side_w = QWidget(); side_w.setLayout(side); side_w.setFixedWidth(160)   # jako na ostatních záložkách
+        h.addWidget(side_w)
+        lay.addLayout(h, 3)
         bus.saved.connect(self._add_saved)
         self.log = LogBox("rec")
         lay.addWidget(self.log, 1)
@@ -316,10 +325,11 @@ class RecordTab(QWidget):
         if paths:
             self.bus.dropped.emit(paths)
 
-    def delete_files(self):
-        """Smaže označené nahrané skladby z disku – do Koše, takže je jde obnovit."""
+    def delete_files(self, everything=False):
+        """Smaže označené (nebo všechny) nahrané skladby z disku – do Koše, takže je jde obnovit."""
         from PySide6.QtCore import QFile
-        rows = sorted({i.row() for i in self.files.selectedIndexes()}, reverse=True)
+        rows = (list(reversed(range(self.files.count()))) if everything
+                else sorted({i.row() for i in self.files.selectedIndexes()}, reverse=True))
         if not rows:
             return
         paths = [self.files.item(r).text() for r in rows]
