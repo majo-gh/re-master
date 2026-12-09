@@ -12,7 +12,7 @@ T = {
     'Obal alba': 'Okładka albumu',
     'Obrázky (*.jpg *.jpeg *.png)': 'Obrazy (*.jpg *.jpeg *.png)',
     'Zvuk (*.flac *.mp3 *.m4a *.ogg)': 'Dźwięk (*.flac *.mp3 *.m4a *.ogg)',
-    'Č.': 'Nr',
+    'Číslo': 'Numer',
     'Očíslovat podle pořadí': 'Ponumeruj kolejno',
     'Uložit tagy': 'Zapisz tagi',
     'Přidejte skladby.': 'Dodaj utwory.',

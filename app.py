@@ -1348,7 +1348,7 @@ def note_pixmap(color, size=56):
 class TagTab(QWidget):
     """Editor tagů: každá skladba má vlastní tagy (i z různých alb), hromadné úpravy pro vybrané
     nebo všechny skladby. Hotové skladby z Remasteringu přibývají sem, po uložení jdou do Vypalování."""
-    COLS = ["Č.", "Název", "Interpret", "Album", "Rok", "Žánr", "Obal", "Soubor"]
+    COLS = ["Číslo", "Název", "Interpret", "Album", "Rok", "Žánr", "Obal", "Soubor"]
     C_NO, C_TITLE, C_ARTIST, C_ALBUM, C_YEAR, C_GENRE, C_COVER, C_FILE = range(8)
 
     def __init__(self, bus, settings):
