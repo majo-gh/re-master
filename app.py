@@ -1313,6 +1313,10 @@ class LogBox(QPlainTextEdit):
         self.setMinimumHeight(self.fontMetrics().lineSpacing() * 2 + 12)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
 
+    def appendPlainText(self, text):
+        super().appendPlainText(text)
+        sb = self.verticalScrollBar(); sb.setValue(sb.maximum())     # vždy ukázat novou zprávu, i když uživatel odroloval jinam
+
     cleared = None                       # funkce volaná po smazání protokolu (Main vrátí záhlaví do výchozího stavu)
     NAMES = {"rec": "Záznam", "rm": "Remastering", "tag": "Tagy", "cd": "Vypalování"}
 
