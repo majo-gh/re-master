@@ -17,7 +17,7 @@ Repozitář obsahuje automatické sestavení `.github/workflows/build.yml`. Po k
 2. program **ReMaster.exe** (PyInstaller, se všemi knihovnami, bez nutnosti instalovat Python),
 3. instalátor **ReMaster-Setup-1.16.exe** (Inno Setup), který obsahuje aplikaci, cdrdao, licenci GPL a zdrojové kódy.
 
-Instalátor najdete na GitHubu v záložce **Actions** → poslední běh → **Artifacts** → `ReMaster-Setup`. Po vytvoření značky `v1.16` se navíc objeví v záložce **Releases**.
+Instalátor najdete na GitHubu v záložce **Actions** → poslední běh → **Artifacts** → `ReMaster-Setup`. Když se na `main` dostane nové číslo verze (`VERSION` v `app.py`, `AppVersion` v `packaging/ReMaster.iss`), sestavení samo vytvoří značku `v<verze>` a vydání v záložce **Releases** s instalátorem. Ruční vytvoření značky `v*` funguje dál.
 
 ## Kontroly změn
 
