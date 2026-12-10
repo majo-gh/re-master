@@ -40,6 +40,7 @@ class Bus(QObject):
     silence_stop = Signal()                 # záznam má skončit po nastavené délce ticha
     deleted = Signal(list)                  # nahrané skladby smazané z disku
     dropped = Signal(list)                  # nahrané skladby odebrané ze seznamu – nepředávat dál
+    shutdown = Signal(bool)                 # volba Vypnout počítač po skončení záznamu zapnutá / vypnutá
 
 
 def run_bg(fn, bus, tab, busy=True):
@@ -259,6 +260,49 @@ def trash_files(parent, paths):
     return gone, failed
 
 
+class ShutdownDialog(QMessageBox):
+    """Odpočet 20 s před vypnutím počítače po skončení záznamu; vypnutí lze zrušit."""
+    SECONDS = 20
+
+    @classmethod
+    def ask(cls, parent, on_cancel=None):
+        d = cls(parent)
+        if d.exec() == QMessageBox.Cancel:
+            if on_cancel:
+                on_cancel()
+            return False
+        power_off()
+        return True
+
+    def __init__(self, parent=None):
+        super().__init__(QMessageBox.Warning, tr("Vypnout počítač"), "", QMessageBox.Ok | QMessageBox.Cancel, parent)
+        self.left = self.SECONDS
+        self.setInformativeText(tr("Záznam skončil. Všechny skladby jsou uložené."))
+        self.button(QMessageBox.Ok).setText(tr("Vypnout hned"))
+        self.button(QMessageBox.Cancel).setText(tr("Zrušit vypnutí"))
+        self.setDefaultButton(QMessageBox.Cancel)
+        self.setStyleSheet("QLabel#qt_msgbox_label, QLabel#qt_msgbox_informativelabel { min-width: 320px; }")
+        self.timer = QTimer(self); self.timer.timeout.connect(self._tick); self.timer.start(1000)
+        self._text()
+
+    def _text(self):
+        self.setText(tr("Počítač se vypne za {n} s.", n=self.left))
+
+    def _tick(self):
+        self.left -= 1
+        if self.left <= 0:
+            self.timer.stop(); self.done(QMessageBox.Ok)
+        else:
+            self._text()
+
+
+def power_off():
+    """Vypne počítač (Windows)."""
+    import subprocess
+    if sys.platform == "win32":
+        subprocess.Popen(["shutdown", "/s", "/t", "0"], creationflags=0x08000000)   # bez okna konzole
+
+
 class PlayerDialog(QWidget):
     """Malý přehrávač: posuvník, přehrát/pozastavit a poslech prvních / posledních 6 sekund
     (kontrola ticha na začátku a konci skladby). Jedno okno pro celou aplikaci."""
@@ -438,7 +482,12 @@ class RecordTab(QWidget):
         self.autostop.toggled.connect(self.autostop_s.setEnabled)
         self.autostop.toggled.connect(lambda on: self.s.setValue("rec/autostop", "true" if on else "false"))
         self.autostop_s.valueChanged.connect(lambda v: self.s.setValue("rec/autostop_s", v))
-        stop_row = hrow(self.autostop, self.autostop_s, QLabel(tr("ticha")), help_button("autostop"))
+        # po skončení záznamu vypnout počítač (jen pro tento běh programu, neukládá se)
+        self.shutdown = QCheckBox(tr("Vypnout počítač"))
+        self.shutdown.toggled.connect(self.bus.shutdown.emit)
+        gap = QWidget(); gap.setFixedWidth(18)
+        stop_row = hrow(self.autostop, self.autostop_s, QLabel(tr("ticha")), help_button("autostop"),
+                        gap, self.shutdown, help_button("shutdown"))
         stop_row.addStretch(1)
         form.addRow("", stop_row)
         lay.addLayout(form)
@@ -629,6 +678,8 @@ class RecordTab(QWidget):
         self.bus.busy.emit("rec", False)
         self.bus.status.emit("rec", tr("Záznam ukončen – uloženo skladeb: {n}", n=self.saved), None, "done")
         self.bus.notify.emit("rec")
+        if self.shutdown.isChecked():
+            ShutdownDialog.ask(self.window(), lambda: self.shutdown.setChecked(False))
 
 
 # =================================================================== Remaster
@@ -2739,6 +2790,8 @@ def apply_theme(app, theme, accent_name="green"):
                       f"QMenu::separator {{ height: 1px; background: {mid}; margin: 5px 6px; }}"
 
                       f"QToolButton#settingsBtn {{ padding: 7px; border: 1px solid {mid}; border-radius: 6px; }}"
+                      f"QToolButton#powerBtn {{ padding: 7px; border: 1px solid #E8833A; border-radius: 6px; background: {mix(win, '#E8833A', 0.16)}; }}"
+                      f"QToolButton#powerBtn:hover {{ background: {mix(win, '#E8833A', 0.28)}; }}"
                       f"QToolButton#settingsBtn::menu-indicator {{ image: none; width: 0; }}"
                       f"QToolButton#settingsBtn:hover {{ border-color: {hl}; background: {mix(win, hl, 0.10)}; }}"
                       f"QToolButton#settingsBtn:pressed {{ border: 2px solid {hl}; background: {mix(win, hl, 0.22)}; padding: 6px; }}"
@@ -2911,6 +2964,8 @@ class Main(QMainWindow):
         self.bus.busy.connect(self.banner.set_busy)
         self.bus.busy.connect(self.tab_busy)
         self.bus.status.connect(self.banner.set_status)
+        self.bus.shutdown.connect(self.header.set_shutdown)
+        self.header.power.clicked.connect(lambda: self.rec.shutdown.setChecked(False))
         for t in (self.rec, self.rm, self.tag, self.cd):
             t.log.cleared = self._log_cleared
         self.bus.capacity.connect(self.banner.set_capacity)

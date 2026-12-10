@@ -506,7 +506,16 @@ class Header(QWidget):
         a = QAction(tr("Podpořit autora…"), menu); a.triggered.connect(open_support); menu.addAction(a)
         a = QAction(tr("O aplikaci"), menu); a.triggered.connect(on_about); menu.addAction(a)
         self.btn.setMenu(menu)
+        # svítící ikona vypnutí: po skončení záznamu se vypne počítač (kliknutím se volba zruší)
+        self.power = QToolButton(); self.power.setObjectName("powerBtn")
+        self.power.setToolButtonStyle(Qt.ToolButtonIconOnly); self.power.setIconSize(QSize(18, 18))
+        self.power.setToolTip(tr("Po skončení záznamu se počítač vypne"))
+        self.power.setCursor(Qt.PointingHandCursor); self.power.hide()
+        lay.addWidget(self.power); lay.addSpacing(6)
         lay.addWidget(self.btn)
+
+    def set_shutdown(self, on):
+        self.power.setVisible(bool(on))
 
     def set_icons_only(self, on):
         """Tlačítko nabídky má vždy jen ikonu – volba Jen ikony se týká záložek."""
@@ -515,6 +524,7 @@ class Header(QWidget):
         self.logo.set_theme(theme, accent)
         self.steps.set_theme(theme)
         self.btn.setIcon(tab_icon("menu", accent_colors(theme, accent or getattr(self, "_accent", "green"))[0]))
+        self.power.setIcon(tab_icon("power", "#E8833A"))
         if accent:
             self._accent = accent
 
@@ -586,6 +596,9 @@ def tab_icon(kind, color, busy=False, size=18):
         path.lineTo(4, 15.5); path.closeSubpath(); p.drawPath(path)
         p.drawLine(QPointF(11, 2.5), QPointF(11, 6)); p.drawLine(QPointF(11, 6), QPointF(14.5, 6))
         p.drawEllipse(QPointF(9.2, 10.7), 3, 3); p.setBrush(col); p.drawEllipse(QPointF(9.2, 10.7), 0.8, 0.8)
+    elif kind == "power":                        # vypínač: přerušený kruh se svislou čárkou
+        p.drawArc(QRectF(3, 3.5, 12, 12), 125 * 16, 290 * 16)
+        p.drawLine(QPointF(9, 2), QPointF(9, 8.5))
     elif kind == "menu":                         # tři vodorovné čárky – nabídka
         for y in (4.5, 9, 13.5):
             p.drawLine(QPointF(3, y), QPointF(15, y))
