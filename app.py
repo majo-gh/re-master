@@ -1313,6 +1313,38 @@ class LogBox(QPlainTextEdit):
         self.setMinimumHeight(self.fontMetrics().lineSpacing() * 2 + 12)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
 
+    cleared = None                       # funkce volaná po smazání protokolu (Main vrátí záhlaví do výchozího stavu)
+    NAMES = {"rec": "Záznam", "rm": "Remastering", "tag": "Tagy", "cd": "Vypalování"}
+
+    def contextMenuEvent(self, e):
+        """Nabídka pravým tlačítkem: kopírování, uložení protokolu do souboru .md a smazání."""
+        m = self.createStandardContextMenu()
+        m.addSeparator()
+        has = bool(self.toPlainText().strip())
+        m.addAction(tr("Uložit do souboru…"), self.save_to_file).setEnabled(has)
+        m.addAction(tr("Smazat vše"), self.clear_all).setEnabled(has)
+        self._menu = m
+        m.exec(e.globalPos())
+
+    def save_to_file(self):
+        import datetime
+        name = tr(self.NAMES.get(self.key, ""))
+        start = os.path.join(last_dir("log"), f"{tr('Protokol')} {name} {datetime.datetime.now():%Y-%m-%d %H-%M}.md")
+        path, _ = QFileDialog.getSaveFileName(self, tr("Uložit protokol"), start, tr("Markdown (*.md)"))
+        if not path:
+            return
+        if not path.lower().endswith(".md"):
+            path += ".md"
+        remember_dir("log", path)
+        lines = self.toPlainText().splitlines()
+        with open(path, "w", encoding="utf-8") as f:
+            f.write(f"# {tr('Protokol')} – {name}\n\n" + "".join(line + "  \n" for line in lines))
+
+    def clear_all(self):
+        self.clear()
+        if callable(self.cleared):
+            self.cleared(self.key)
+
 
 def change_case(text, mode):
     """Velikost písmen: sentence = Velké první písmeno, title = Velká Písmena Slov, lower, upper."""
@@ -2875,6 +2907,8 @@ class Main(QMainWindow):
         self.bus.busy.connect(self.banner.set_busy)
         self.bus.busy.connect(self.tab_busy)
         self.bus.status.connect(self.banner.set_status)
+        for t in (self.rec, self.rm, self.tag, self.cd):
+            t.log.cleared = self._log_cleared
         self.bus.capacity.connect(self.banner.set_capacity)
         self.setup_tray()
         self.bus.busy.connect(lambda *_: self.update_tray())
@@ -3154,6 +3188,11 @@ class Main(QMainWindow):
         app._main.show()
         self._closing_for_rebuild = True
         self.close()
+
+    def _log_cleared(self, tab):
+        """Smazaný protokol: záhlaví se vrátí na výchozí „Připraveno k…“."""
+        getattr(self, "_last_status", {}).pop(tab, None)
+        self.banner.reset_status(tab)
 
     def on_log(self, tab, text):
         {"rec": self.rec, "rm": self.rm, "tag": self.tag, "cd": self.cd}[tab].log.appendPlainText(text)

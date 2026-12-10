@@ -57,6 +57,7 @@ class Banner(QWidget):
         self.busy = {m: False for m in self.MODES}
         self.text = {"rec": tr("Připraveno k záznamu"), "rm": tr("Připraveno k remasteru"),
                      "tag": tr("Připraveno k úpravě tagů"), "cd": tr("Vložte prázdné médium CD-R.")}
+        self.ready = dict(self.text)       # výchozí texty pro návrat po smazání protokolu
         self.state = {m: "normal" for m in self.MODES}   # normal / done / error
         self.frac = {m: None for m in self.MODES}
         self.cap = None          # obsazení vloženého média: dict(parts=[podíly skladeb], label=text, over=bool)
@@ -97,6 +98,11 @@ class Banner(QWidget):
         """Zaplnění vloženého disku skladbami (jen v klidu; při vypalování se ukazuje průběh)."""
         self.cap = cap
         self.update()
+
+    def reset_status(self, mode):
+        """Výchozí text záhlaví (např. po smazání protokolu); během probíhající práce se nemění."""
+        if not self.busy.get(mode):
+            self.set_status(mode, self.ready[mode])
 
     def set_status(self, mode, text, frac=None, state="normal"):
         self.text[mode] = text
