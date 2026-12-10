@@ -498,7 +498,7 @@ class RecordTab(QWidget):
 
     def set_meter_mode(self):
         """Ukazatel úrovně vodorovně nad seznamem, nebo svisle vlevo / vpravo podél seznamu (Nastavení › Záznam)."""
-        mode = self.s.value("rec/meter", "vertical")
+        mode = self.s.value("rec/meter", "horizontal")
         vertical = mode != "horizontal"
         self._outer.removeWidget(self.meter)
         self._outer.insertWidget(0 if mode == "left" else self._outer.count(), self.meter)
