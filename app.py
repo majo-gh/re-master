@@ -368,6 +368,24 @@ class PlayerDialog(QWidget):
         super().closeEvent(e)
 
 
+def with_selection(parent, view, fn):
+    """Tlačítko vedle seznamu: bez vybrané skladby jen upozorní, jinak zavolá fn."""
+    def run(*_):
+        if not view.selectionModel().hasSelection():
+            QMessageBox.information(parent, tr("Žádná skladba"), tr("Nejprve vyberte v seznamu alespoň jednu skladbu."))
+            return
+        fn()
+    return run
+
+
+def list_buttons(parent, view, remove, delete):
+    """Stejná tlačítka u seznamu na všech záložkách: Odebrat ze seznamu a Smazat (z disku do Koše)."""
+    out = []
+    for text, fn in ((tr("Odebrat ze seznamu"), remove), (tr("Smazat"), delete)):
+        b = QPushButton(text); b.clicked.connect(with_selection(parent, view, fn)); out.append(b)
+    return out
+
+
 def files_menu(parent, view, pos, paths, remove, delete, play=None, extra=()):
     """Nabídka pravým tlačítkem nad seznamem skladeb – stejná na všech záložkách."""
     from PySide6.QtWidgets import QMenu
@@ -463,9 +481,8 @@ class RecordTab(QWidget):
         h = QHBoxLayout()
         h.addWidget(self.files, 1)
         side = QVBoxLayout(); side.setContentsMargins(0, 0, 0, 0)
-        for text, fn in ((tr("Odebrat ze seznamu"), self.remove_files), (tr("Smazat vybrané"), self.delete_files),
-                         (tr("Smazat vše"), lambda: self.delete_files(everything=True))):
-            b = QPushButton(text); b.clicked.connect(lambda _=False, f=fn: f()); side.addWidget(b)
+        for b in list_buttons(self, self.files, self.remove_files, self.delete_files):
+            side.addWidget(b)
         side.addStretch(1)
         side_w = QWidget(); side_w.setLayout(side); side_w.setFixedWidth(160)   # jako na ostatních záložkách
         h.addWidget(side_w)
@@ -628,9 +645,10 @@ class RemasterTab(QWidget):
         enable_files_menu(self.files, self._files_menu, self.delete_files)
         h.addWidget(self.files, 1)
         side = QVBoxLayout()
-        for text, fn in ((tr("Přidat soubory…"), self.add_files), (tr("Přidat složku…"), self.add_folder),
-                         (tr("Smazat vybrané"), self.remove), (tr("Smazat vše"), self.clear_all)):
+        for text, fn in ((tr("Přidat soubory…"), self.add_files), (tr("Přidat složku…"), self.add_folder)):
             b = QPushButton(text); b.clicked.connect(fn); side.addWidget(b)
+        for b in list_buttons(self, self.files, self.remove, self.delete_files):
+            side.addWidget(b)
         side.addSpacing(10)
         self.bplay = QPushButton(); self.bplay.clicked.connect(self.toggle_play)
         side.addWidget(self.bplay)
@@ -1471,8 +1489,11 @@ class TagTab(QWidget):
         side = QVBoxLayout()
         for text, fn in ((tr("Přidat soubory…"), self.add_files), (tr("Přidat složku…"), self.add_folder),
                          (tr("▲ Nahoru"), lambda: self.move(-1)), (tr("▼ Dolů"), lambda: self.move(1)),
-                         (tr("Smazat vybrané"), self.remove), (tr("Smazat vše"), lambda: self.table.setRowCount(0)),
-                         (tr("Očíslovat dle pořadí"), self.renumber)):
+                         ("", None), (tr("Očíslovat dle pořadí"), self.renumber)):
+            if fn is None:
+                for b in list_buttons(self, self.table, self.remove, self.delete_files):
+                    side.addWidget(b)
+                continue
             if fn == self.renumber:
                 side.addSpacing(10)          # mírně odsazené od tlačítek pro práci se seznamem
             b = QPushButton(text); b.clicked.connect(fn); side.addWidget(b)
@@ -1988,8 +2009,10 @@ class CdTab(QWidget):
         side = QVBoxLayout()
         for text, fn in ((tr("Přidat soubory…"), self.add_files), (tr("Přidat složku…"), self.add_folder),
                          (tr("▲ Nahoru"), lambda: self.move(-1)), (tr("▼ Dolů"), lambda: self.move(1)),
-                         (tr("Smazat vybrané"), self.remove), (tr("Smazat vše"), lambda: (self.table.setRowCount(0), self.update_total()))):
+                         ):
             b = QPushButton(text); b.clicked.connect(fn); side.addWidget(b)
+        for b in list_buttons(self, self.table, self.remove, self.delete_files):
+            side.addWidget(b)
         side.addSpacing(10)
         self.gap_all = QDoubleSpinBox(); self.gap_all.setRange(0, 10); self.gap_all.setValue(2); self.gap_all.setSuffix(" s")
         gl = QLabel(tr("Mezera pro všechny:")); side.addWidget(gl); side.addWidget(self.gap_all)
