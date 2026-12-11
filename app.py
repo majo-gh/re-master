@@ -2630,6 +2630,124 @@ def note_pixmap(color, size=56):
 
 
 # =================================================================== Tagy
+class CoverSearchDialog(QWidget):
+    """Najít obal na internetu: hledá album v MusicBrainz, náhledy z Cover Art Archive. Vybraný obal se použije
+    stejně jako obrázek ze souboru (uloží se do skladeb až tlačítkem Uložit tagy)."""
+    found = Signal(object, object)        # (výsledky, chyba)
+    thumb = Signal(str, object)           # (id, bytes)
+
+    def __init__(self, parent, album, artist):
+        from PySide6.QtWidgets import QDialog, QDialogButtonBox, QListWidget, QListView
+        super().__init__()
+        self.dlg = d = QDialog(parent)
+        d.setWindowTitle(tr("Najít obal alba na internetu"))
+        d.resize(760, 560)
+        lay = QVBoxLayout(d)
+        self.album = QLineEdit(album); self.artist = QLineEdit(artist)
+        self.album.setPlaceholderText(tr("Album")); self.artist.setPlaceholderText(tr("Interpret"))
+        bsearch = QPushButton(tr("Hledat")); bsearch.clicked.connect(self.search)
+        for e in (self.album, self.artist):
+            e.returnPressed.connect(self.search)
+        lay.addLayout(hrow(tr("Album:"), (self.album, 3), tr("Interpret:"), (self.artist, 2), bsearch, help_button("cover_search")))
+        self.view = QListWidget()
+        self.view.setViewMode(QListView.IconMode); self.view.setResizeMode(QListView.Adjust)
+        self.view.setMovement(QListView.Static); self.view.setWordWrap(True)
+        self.view.setIconSize(QSize(150, 150)); self.view.setGridSize(QSize(176, 214)); self.view.setSpacing(4)
+        self.view.itemDoubleClicked.connect(lambda *_: self.accept())
+        self.view.currentItemChanged.connect(lambda *_: self.ok.setEnabled(self.view.currentItem() is not None))
+        lay.addWidget(self.view, 1)
+        self.status = QLabel(); self.status.setStyleSheet("color: palette(placeholder-text);")
+        lay.addWidget(self.status)
+        bb = QDialogButtonBox()
+        self.ok = bb.addButton(tr("Použít obal"), QDialogButtonBox.AcceptRole); self.ok.setEnabled(False)
+        bb.addButton(tr("Zrušit"), QDialogButtonBox.RejectRole)
+        bb.accepted.connect(self.accept); bb.rejected.connect(d.reject)
+        lay.addWidget(bb)
+        self.found.connect(self._found); self.thumb.connect(self._thumb)
+        self.items, self.data, self.gen = {}, None, 0
+        if album.strip() or artist.strip():
+            QTimer.singleShot(0, self.search)
+        else:
+            self.status.setText(tr("Zadejte název alba (případně i interpreta) a klikněte na Hledat."))
+
+    def search(self):
+        from core import coverart
+        self.gen += 1; gen = self.gen
+        self.view.clear(); self.items.clear(); self.ok.setEnabled(False)
+        album, artist = self.album.text(), self.artist.text()
+        if not (album.strip() or artist.strip()):
+            return
+        self.status.setText(tr("Hledám obaly na internetu…"))
+
+        def work():
+            try:
+                res, err = coverart.search(album, artist), None
+            except Exception as e:
+                res, err = [], e
+            if gen == self.gen:
+                self.found.emit(res, err)
+                for r in res:
+                    if gen != self.gen:
+                        return
+                    self.thumb.emit(r["id"], coverart.image(r["id"]))
+        threading.Thread(target=work, daemon=True).start()
+
+    def _found(self, res, err):
+        from PySide6.QtWidgets import QListWidgetItem
+        if err is not None:
+            self.status.setText(tr("Hledání se nepovedlo – zkontrolujte připojení k internetu."))
+            return
+        if not res:
+            self.status.setText(tr("Nic nenalezeno. Zkuste kratší název alba nebo jen interpreta."))
+            return
+        self.waiting = len(res)
+        self.status.setText(tr("Načítám náhledy obalů…"))
+        for r in res:
+            sub = " · ".join(x for x in (r["artist"], r["year"]) if x)
+            it = QListWidgetItem(f"{r['title']}\n{sub}")
+            it.setData(Qt.UserRole, r["id"]); it.setToolTip(f"{r['title']}\n{sub}")
+            it.setFlags(it.flags() & ~Qt.ItemIsEnabled)          # bez náhledu zatím nejde vybrat
+            it.setHidden(True)
+            self.view.addItem(it); self.items[r["id"]] = it
+
+    def _thumb(self, gid, data):
+        from PySide6.QtGui import QPixmap, QIcon
+        it = self.items.get(gid)
+        if it is None:
+            return
+        self.waiting -= 1
+        pm = QPixmap()
+        if data and pm.loadFromData(data):
+            it.setIcon(QIcon(pm)); it.setHidden(False)
+            it.setFlags(it.flags() | Qt.ItemIsEnabled)
+        shown = sum(1 for i in self.items.values() if not i.isHidden())
+        if self.waiting <= 0:
+            self.status.setText(tr("Nalezené obaly: {n}. Vyberte obal a klikněte na Použít obal. "
+                                   "Obaly poskytuje Cover Art Archive.", n=shown) if shown else
+                                tr("Alba se našla, ale žádné nemá obal v archivu. Zkuste jiný název."))
+
+    def accept(self):
+        from core import coverart
+        it = self.view.currentItem()
+        if it is None or not (it.flags() & Qt.ItemIsEnabled):
+            return
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            gid = it.data(Qt.UserRole)
+            self.data = coverart.image(gid, "1200") or coverart.image(gid, "500")
+        finally:
+            QApplication.restoreOverrideCursor()
+        if not self.data:
+            QMessageBox.warning(self.dlg, tr("Obal alba"), tr("Obal se nepodařilo stáhnout. Zkuste to znovu."))
+            return
+        self.dlg.accept()
+
+    def exec(self):
+        r = self.dlg.exec()
+        self.gen += 1                    # rozběhnuté stahování náhledů už nic nezobrazí
+        return r
+
+
 class TagTab(QWidget):
     """Editor tagů: každá skladba má vlastní tagy (i z různých alb), hromadné úpravy pro vybrané
     nebo všechny skladby. Hotové skladby z Remasteringu přibývají sem, po uložení jdou do Vypalování."""
@@ -2682,7 +2800,7 @@ class TagTab(QWidget):
         self.cover_lbl = CoverBox(); self.cover_lbl.setFixedSize(96, 96)
         cov.addWidget(self.cover_lbl, 0, Qt.AlignHCenter)
         cb = QHBoxLayout(); cb.setSpacing(4)
-        b = QPushButton(tr("Obal…")); b.clicked.connect(self.pick_cover); cb.addWidget(b)
+        b = QPushButton(tr("Obal…")); b.clicked.connect(self.cover_source); cb.addWidget(b)
         b = QPushButton("✕"); b.setFixedWidth(28); b.setToolTip(tr("Odebrat obal")); b.clicked.connect(self.clear_cover); cb.addWidget(b)
         self.bclear_cover = b
         cov.addLayout(cb)
@@ -2845,6 +2963,36 @@ class TagTab(QWidget):
         if f:
             remember_dir("tag_cover", f)
             self.set_cover_file(f)
+
+    def cover_source(self):
+        """Tlačítko Obal…: zeptá se, odkud obal vzít – z disku, nebo z internetu."""
+        box = QMessageBox(QMessageBox.NoIcon, tr("Obal alba"), f"<b>{tr('Odkud chcete obal alba vybrat?')}</b>", parent=self)
+        box.setIconPixmap(glyph_icon(accent(), "?").pixmap(40, 40))
+        disk = box.addButton(tr("Z disku…"), QMessageBox.AcceptRole)
+        web = box.addButton(tr("Z internetu…"), QMessageBox.AcceptRole)
+        box.addButton(tr("Zrušit"), QMessageBox.RejectRole)
+        box.setDefaultButton(disk)
+        self._src_box = box
+        box.exec()
+        if box.clickedButton() is disk:
+            self.pick_cover()
+        elif box.clickedButton() is web:
+            self.find_cover()
+
+    def find_cover(self):
+        """Obal z internetu – hledá podle Alba a Interpreta alba v polích nahoře, jinak podle vybrané skladby."""
+        rows = sorted({i.row() for i in self.table.selectedIndexes()}) or list(range(min(1, self.table.rowCount())))
+        album = self.album.text().strip() or (self.table.item(rows[0], self.C_ALBUM).text() if rows else "")
+        artist = (self.artist.text().strip() or self.track_artist.text().strip()
+                  or (self.table.item(rows[0], self.C_ARTIST).text() if rows else ""))
+        d = CoverSearchDialog(self, album, artist)
+        self._cover_dlg = d
+        from PySide6.QtWidgets import QDialog
+        if d.exec() == QDialog.Accepted and d.data:
+            self.cover = d.data
+            self.cover_remove = False
+            self.cover_dirty = True
+            self._show_cover()
 
     def set_cover_file(self, f):
         """Obal z obrázku (tlačítko nebo přetažení obrázku na záložku)."""
