@@ -328,6 +328,14 @@ class StereoMeter(QWidget):
         acc = QColor(accent()); groove = pal.color(QPalette.Base); edge = pal.color(QPalette.Mid)
         text = pal.color(QPalette.WindowText)
         r = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        unit_h = 0
+        if self.wide:                                          # malý nápis jednotky nad hodnotami
+            small = QFont(self.font()); small.setPointSizeF(self.font().pointSizeF() * 0.8)
+            p.setFont(small); p.setPen(pal.color(QPalette.PlaceholderText))
+            unit_h = QFontMetrics(small).height() + 2
+            p.drawText(QRectF(r.left(), r.top(), r.width(), unit_h), Qt.AlignCenter, "dBFS")
+            p.setFont(self.font())
+            r = r.adjusted(0, unit_h, 0, 0)
         top_h = fm.height() + 6 if self.wide else 0           # hodnoty nad sloupci
         bot_h = fm.height() + 4 if self.wide else 0           # písmena L / P pod sloupci
         chans = [("L", self.left), (tr("P"), self.right)] if self.wide else [("", max(self.left, self.right))]
