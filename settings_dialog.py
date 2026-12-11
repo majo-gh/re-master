@@ -60,6 +60,7 @@ class SettingsDialog(QDialog):
         self._meter_grp = QButtonGroup(self)
         for b in (self.meter_h, self.meter_l, self.meter_v):
             self._meter_grp.addButton(b)
+        gap = QWidget(); gap.setFixedHeight(8); f.addRow(gap)          # malá mezera nad pozicí úrovně
         f.addRow(tr("Pozice úrovně záznamu:"), mrow)
         self.hide_banner = QCheckBox(tr("Skrýt záhlaví s animací"))
         self.hide_banner.setChecked(self.s.value("ui/hide_banner", "false") == "true")
