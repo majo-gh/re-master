@@ -340,7 +340,36 @@ class SettingsDialog(QDialog):
                     l.setMinimumHeight(l.heightForWidth(l.minimumWidth()))
                 # text nahoru: ve širším okně má méně řádků a zbylé místo nesmí vzniknout nad ním (mezera mezi odstavci)
                 l.setAlignment((l.alignment() & Qt.AlignHorizontal_Mask) | Qt.AlignTop)
-        self.adjustSize()
+        # výška okna podle obsahu právě otevřené záložky (bez prázdného místa dole u kratších záložek)
+        self._width = None
+        self.tabs.currentChanged.connect(self._fit_tab)
+        self.key_tabs.currentChanged.connect(self._fit_tab)
+        self._fit_tab()
+
+    def _fit_tab(self, *_):
+        """Okno má výšku jen podle obsahu otevřené záložky; šířka zůstává stejná pro všechny."""
+        from PySide6.QtWidgets import QSizePolicy
+        if self._width is None:
+            self.adjustSize(); self._width = self.width()     # šířka podle nejširší záložky
+        for tabs in (self.tabs, self.key_tabs):
+            for i in range(tabs.count()):
+                pol = QSizePolicy.Preferred if i == tabs.currentIndex() else QSizePolicy.Ignored
+                tabs.widget(i).setSizePolicy(pol, pol)
+            tabs.updateGeometry()
+        from PySide6.QtCore import QTimer
+        QTimer.singleShot(0, self._fit_now)
+
+    def _fit_now(self):
+        w = self.key_tabs
+        while w is not None and w is not self:      # vnořené záložky: přepočítat všechny úrovně
+            if w.layout() is not None:
+                w.layout().invalidate()
+            w.updateGeometry(); w = w.parentWidget()
+        lay = self.layout()
+        lay.invalidate(); lay.activate()
+        self.setMinimumHeight(0)
+        h = lay.totalMinimumSize().height() if hasattr(lay, "totalMinimumSize") else lay.minimumSize().height()
+        self.resize(self._width, h)
 
     def showEvent(self, e):
         import sys as _sys
