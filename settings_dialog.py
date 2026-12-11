@@ -71,6 +71,9 @@ class SettingsDialog(QDialog):
         self.tray = QCheckBox(tr("Při zavření minimalizovat do oznamovací oblasti"))
         self.tray.setChecked(self.s.value("ui/tray", "false") == "true")
         f.addRow("", ui.with_help(self.tray, "tray"))
+        self.no_help = QCheckBox(tr("Nezobrazovat kontextovou nápovědu"))
+        self.no_help.setChecked(self.s.value("ui/no_help", "false") == "true")
+        f.addRow("", ui.with_help(self.no_help, "no_help"))
         # --- samostatná oblast: volby týkající se záložek
         tg = QGroupBox(tr("Záložky")); tf = QFormLayout(tg)
         self.tabs_top = QRadioButton(tr("Nahoře")); self.tabs_bottom = QRadioButton(tr("Dole"))
@@ -215,6 +218,9 @@ class SettingsDialog(QDialog):
         self.confirm = QCheckBox(tr("Před vypálením zobrazit potvrzení"))
         self.confirm.setChecked(self.s.value("cd/confirm", "true") == "true")
         f.addRow("", ui.with_help(self.confirm, "confirm"))
+        self.burn_check = QCheckBox(tr("Před vypálením zkontrolovat skladby"))
+        self.burn_check.setChecked(self.s.value("cd/check", "true") == "true")
+        f.addRow("", ui.with_help(self.burn_check, "burn_check"))
         self.burner = QComboBox()
         self.burner.addItem(tr("Vestavěná aplikace (CDRDAO)"), "cdrdao")
         self.burner.addItem(tr("Externí aplikace ImgBurn") + ("" if find_imgburn() else tr(" (není nainstalována)")), "imgburn")
@@ -430,6 +436,7 @@ class SettingsDialog(QDialog):
         if self.work.text().strip():
             self.s.setValue("cd/work", self.work.text().strip())
         self.s.setValue("cd/confirm", "true" if self.confirm.isChecked() else "false")
+        self.s.setValue("cd/check", "true" if self.burn_check.isChecked() else "false")
         self.s.setValue("upd/days", self.upd.currentData())
         self.s.setValue("ui/hide_banner", "true" if self.hide_banner.isChecked() else "false")
         self.s.setValue("flow/chain", "true" if self.chain.isChecked() else "false")
@@ -443,6 +450,7 @@ class SettingsDialog(QDialog):
         self.s.setValue("widget/transparency", self.w_op.value())
         self.s.setValue("widget/top", "true" if self.w_top.isChecked() else "false")
         self.s.setValue("ui/header_sort", "false" if self.header_sort.isChecked() else "true")
+        self.s.setValue("ui/no_help", "true" if self.no_help.isChecked() else "false")
         self.s.setValue("ui/remember_files", "true" if self.remember.isChecked() else "false")
         for ev, c in self.snd.items():
             self.s.setValue(f"notify/{ev}", c.currentData() if c.currentData() != CUSTOM else "")

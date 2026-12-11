@@ -206,6 +206,26 @@ def help_button(key):
     return b
 
 
+class _NoTips(QObject):
+    """Volba Nezobrazovat kontextovou nápovědu (Vzhled a chování): popisky po najetí myší se neukazují.
+    Otazníky (?) dál fungují – nápověda u nich se ukáže po najetí i kliknutí."""
+    _inst = None
+    on = False
+
+    @classmethod
+    def apply(cls):
+        if cls._inst is None:
+            cls._inst = cls(QApplication.instance())
+            QApplication.instance().installEventFilter(cls._inst)
+        cls.on = QSettings("Hudebnik", "Hudebnik").value("ui/no_help", "false") == "true"
+
+    def eventFilter(self, obj, e):
+        from PySide6.QtCore import QEvent
+        if self.on and e.type() == QEvent.ToolTip and obj.objectName() != "helpBtn":
+            return True
+        return False
+
+
 def with_help(widget, key):
     row = QHBoxLayout()
     row.setSpacing(6)
@@ -806,6 +826,7 @@ def order_tip(w, before=""):
 
 
 def refresh_key_tips(root):
+    _NoTips.apply()
     for w in root.findChildren(QWidget):
         a = w.property("keyAction")
         if a:
@@ -2029,29 +2050,42 @@ class Levels(QObject):
         else:
             self.q.put((path, key))
 
+    def now(self, path):
+        """(LUFS, špička) hned – z paměti, nebo změří (pro kontrolu před vypálením)."""
+        try:
+            key = (path_key(path), os.path.getmtime(path))
+        except OSError:
+            return (None, None)
+        if key not in self.cache:
+            self._compute(path, key)
+        return self.cache[key]
+
     def _run(self):
-        import numpy as np
         while True:
             path, key = self.q.get()
             if key not in self.cache:
-                try:
-                    import soundfile as sf, pyloudnorm as pyln
-                    x, sr = sf.read(path, dtype="float64", always_2d=True)
-                    lufs = pyln.Meter(sr).integrated_loudness(x)
-                    pk = float(np.abs(x).max()) if len(x) else 0.0
-                    self.cache[key] = (round(lufs, 1) if np.isfinite(lufs) else None,
-                                       round(20 * np.log10(pk), 1) if pk > 0 else None)
-                except Exception:
-                    try:     # MP3, M4A … přes společné načítání aplikace
-                        from core.audio_utils import load_audio, SR
-                        import pyloudnorm as pyln
-                        x = load_audio(path).astype(np.float64)
-                        lufs = pyln.Meter(SR).integrated_loudness(x); pk = float(np.abs(x).max())
-                        self.cache[key] = (round(lufs, 1) if np.isfinite(lufs) else None,
-                                           round(20 * np.log10(pk), 1) if pk > 0 else None)
-                    except Exception:
-                        self.cache[key] = (None, None)
+                self._compute(path, key)
             self.done.emit(path, *self.cache[key])
+
+    def _compute(self, path, key):
+        import numpy as np
+        try:
+            import soundfile as sf, pyloudnorm as pyln
+            x, sr = sf.read(path, dtype="float64", always_2d=True)
+            lufs = pyln.Meter(sr).integrated_loudness(x)
+            pk = float(np.abs(x).max()) if len(x) else 0.0
+            self.cache[key] = (round(lufs, 1) if np.isfinite(lufs) else None,
+                               round(20 * np.log10(pk), 1) if pk > 0 else None)
+        except Exception:
+            try:     # MP3, M4A … přes společné načítání aplikace
+                from core.audio_utils import load_audio, SR
+                import pyloudnorm as pyln
+                x = load_audio(path).astype(np.float64)
+                lufs = pyln.Meter(SR).integrated_loudness(x); pk = float(np.abs(x).max())
+                self.cache[key] = (round(lufs, 1) if np.isfinite(lufs) else None,
+                                   round(20 * np.log10(pk), 1) if pk > 0 else None)
+            except Exception:
+                self.cache[key] = (None, None)
 
 
 def _sort_key(kind, it):
@@ -2272,6 +2306,11 @@ class MovableTable(QTableWidget):
 _DUR = {}
 
 
+def escape_html(t):
+    from html import escape
+    return escape(t)
+
+
 def track_seconds(path):
     """Délka skladby v sekundách (z hlavičky souboru, pamatuje se); None, když ji nejde zjistit."""
     try:
@@ -2434,6 +2473,7 @@ class ListUndo:
 
 
 WARN_COLOR = "#F0A04B"     # oranžová pro varování (špička 0,0 v seznamu, zprávy v protokolu)
+ERROR_COLOR = "#D85A30"    # červená pro chyby (Nevejde se na CD, vypálit nejde)
 
 
 class LogBox(QPlainTextEdit):
@@ -3304,8 +3344,85 @@ class CdTab(QWidget):
     def burn_clicked(self):
         if self.burning:
             self.abort()
-        elif self.confirm_burn():
+            return
+        go = self.check_before_burn()
+        if go == "burn" or (go and self.confirm_burn()):
             self.run(True)
+
+    def burn_problems(self):
+        """Kontrola skladeb před vypálením: [(úroveň, text)]. 2 = chyba (vypálit nejde), 1 = upozornění, 0 = informace."""
+        from core.cdburn import total_seconds
+        from core.audio_utils import fmt_time
+        tracks = self.tracks()
+        if not tracks:
+            return []
+        out = []
+        name = lambda x: os.path.splitext(os.path.basename(x["path"]))[0]
+        listing = lambda xs: "".join(f"<br>&nbsp;&nbsp;• {escape_html(name(x))}" for x in xs[:6]) + \
+            (f"<br>&nbsp;&nbsp;• {tr('a další: {n}', n=len(xs) - 6)}" if len(xs) > 6 else "")
+        missing = [x for x in tracks if not os.path.exists(x["path"])]
+        if missing:
+            out.append((2, tr("Soubor už na disku není (smazaný nebo přesunutý):") + listing(missing)))
+        if not self.is_mp3():
+            t, cap = total_seconds(tracks), self.capacity()
+            if t > cap:
+                out.append((2, tr("Skladby se nevejdou na CD: trvají {t}, vejde se {cap}. Odeberte některé skladby.",
+                                     t=fmt_time(t), cap=fmt_time(cap))))
+            short = [x for x in tracks if x["duration"] < 4]
+            if short:
+                out.append((1, tr("Skladba kratší než 4 sekundy – některé přehrávače ji přeskočí:") + listing(short)))
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        try:
+            peaks = {x["path"]: Levels.get().now(x["path"])[1] for x in tracks if x not in missing}
+            hot = [x for x in tracks if peaks.get(x["path"]) is not None and peaks[x["path"]] > -0.05]
+        finally:
+            QApplication.restoreOverrideCursor()
+        if hot:
+            out.append((1, tr("Skladba naráží na maximum (špička 0,0 dBFS) a může znít přebuzeně – "
+                                  "pomůže ji nejdřív remasterovat:") + listing(hot)))
+        if not self.is_mp3() and not self.album.text().strip() and not self.performer.text().strip():
+            out.append((0, tr("CD-TEXT není vyplněný (Album, Interpret) – přehrávač ukáže jen čísla stop.")))
+        return out
+
+    def check_before_burn(self):
+        """Vrátí "burn" (vypálit hned – uživatel potvrdil v kontrole), True (pokračovat k potvrzení), nebo False."""
+        if self.s.value("cd/check", "true") != "true":
+            return True
+        problems = self.burn_problems()
+        if not problems:
+            return True
+        top = max(lv for lv, _ in problems)
+        errors = top == 2
+        color = {2: ERROR_COLOR, 1: WARN_COLOR, 0: accent()}
+        mark = {2: "✕", 1: "⚠", 0: "ⓘ"}
+        items = ""
+        for title, lvls, hc in ((tr("Tohle vypálit nejde:"), (2,), ERROR_COLOR), (tr("Tohle vypálit jde:"), (1, 0), accent())):
+            part = [(v, t) for v, t in problems if v in lvls]
+            if part:
+                gap = "margin-top:14px" if items else "margin-top:0"
+                items += f"<p style='{gap}'><b style='color:{hc}'>{title}</b></p>" + "".join(
+                    f"<p style='margin-top:6px'><span style='color:{color[v]}'>{mark[v]}</span>&nbsp; {t}</p>" for v, t in part)
+        from PySide6.QtWidgets import QDialog, QDialogButtonBox
+        box = QDialog(self); box.setWindowTitle(tr("Kontrola před vypálením"))
+        lay = QHBoxLayout(box); lay.setContentsMargins(18, 18, 18, 14); lay.setSpacing(16)
+        ic = QLabel(); ic.setPixmap(glyph_icon(color[top], "i" if top == 0 else "!").pixmap(40, 40))   # barvy jako v protokolu
+        ic.setAlignment(Qt.AlignTop)
+        lay.addWidget(ic)
+        col = QVBoxLayout(); lay.addLayout(col, 1)
+        lab = QLabel(items); lab.setWordWrap(True); lab.setFixedWidth(520)
+        lab.setTextFormat(Qt.RichText)
+        from PySide6.QtGui import QTextDocument
+        doc = QTextDocument(); doc.setDefaultFont(lab.font()); doc.setHtml(items); doc.setTextWidth(520)
+        lab.setMinimumHeight(int(doc.size().height()) + 4)       # celý seznam, nic se neusekne
+        col.addWidget(lab)
+        bb = QDialogButtonBox()
+        go = None if errors else bb.addButton(tr("Vypálit"), QDialogButtonBox.AcceptRole)
+        back = bb.addButton(tr("Zpět k úpravám"), QDialogButtonBox.RejectRole)
+        back.setDefault(True); back.setFocus()
+        bb.accepted.connect(box.accept); bb.rejected.connect(box.reject)
+        col.addSpacing(6); col.addWidget(bb)
+        self._check_box = box
+        return "burn" if box.exec() == QDialog.Accepted and go is not None else False
 
     def confirm_burn(self):
         """Potvrzení před vypálením (vypnout jde v Nastavení → Vypalování)."""
@@ -3456,6 +3573,7 @@ class CdTab(QWidget):
         for _, _, title, artist, dur, p in rows:
             r = self.table.rowCount(); self.table.insertRow(r)
             self._set_row(r, [title, artist, fmt_time(dur), "2", p], dur)
+            Levels.get().measure(p)          # špička na pozadí – kontrola před vypálením pak nečeká
         self.table.blockSignals(False)
         self.update_total()
 
@@ -4092,6 +4210,7 @@ def about_dialog(parent, theme):
 class Main(QMainWindow):
     def __init__(self):
         super().__init__()
+        _NoTips.apply()
         from banner import Banner, Header
         self.setWindowTitle("Re-Master")
         self.resize(920, 780)
