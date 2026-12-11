@@ -360,15 +360,15 @@ class WaveView(QWidget):
     """Průběh skladby (obálka hlasitosti) nad posuvníkem přehrávače; přehraná část v barvě motivu,
     kliknutím se přeskočí na dané místo."""
     seek = Signal(float)
-    BARS = 220
+    BARS = 1600              # jemné rozlišení – zhruba jeden svislý proužek na pixel
 
     class _Done(QObject):
         ready = Signal(str, object)
 
     def __init__(self):
         super().__init__()
-        self.setMinimumHeight(64)
-        self.peaks, self.frac, self.path = [], 0.0, None
+        self.setMinimumHeight(80)
+        self.peaks, self.frac, self.path = [], 0.0, None      # peaks = [(min, max), …] skutečného signálu
         self._done = self._Done(); self._done.ready.connect(self._ready)
         self.setCursor(Qt.PointingHandCursor)
 
@@ -379,12 +379,13 @@ class WaveView(QWidget):
         def job(p=path):
             peaks = []
             try:
-                import numpy as np
                 import soundfile as sf
                 info = sf.info(p)
                 step = max(1, info.frames // self.BARS)
                 for block in sf.blocks(p, blocksize=step, dtype="float32", always_2d=True):
-                    peaks.append(float(np.abs(block).max()) if len(block) else 0.0)
+                    if len(block):
+                        mono = block.mean(axis=1)
+                        peaks.append((float(mono.min()), float(mono.max())))
             except Exception:
                 peaks = []          # formát, který soundfile nepřečte – průběh se jen nezobrazí
             self._done.ready.emit(p, peaks[:self.BARS + 1])
@@ -392,8 +393,8 @@ class WaveView(QWidget):
 
     def _ready(self, path, peaks):
         if path == self.path:
-            top = max(peaks) if peaks else 0
-            self.peaks = [x / top for x in peaks] if top > 0 else []
+            top = max((max(-lo, hi) for lo, hi in peaks), default=0)
+            self.peaks = [(lo / top, hi / top) for lo, hi in peaks] if top > 0 else []
             self.update()
 
     def set_progress(self, frac):
@@ -407,32 +408,29 @@ class WaveView(QWidget):
             self.seek.emit(max(0.0, min(1.0, x / self.width())))
 
     def paintEvent(self, _):
-        from PySide6.QtGui import QPainter
-        from PySide6.QtCore import QRectF
-        p = QPainter(self); p.setRenderHint(QPainter.Antialiasing)
-        r = self.rect(); mid = r.height() / 2
-        acc = QColor(accent()); dim = QColor(self.palette().color(QPalette.Mid))
+        """Skutečný průběh zvuku jako v editorech: hustě vedle sebe svislé proužky od nejnižší
+        po nejvyšší hodnotu signálu v daném místě, na tmavém podkladu."""
+        from PySide6.QtGui import QPainter, QPen
+        from PySide6.QtCore import QLineF
+        p = QPainter(self)
+        r = self.rect(); W, H = r.width(), r.height(); mid = H / 2
+        pal = self.palette()
+        p.fillRect(r, pal.color(QPalette.Base))                       # podklad jako u seznamů
+        acc = QColor(accent()); rest = QColor(acc); rest.setAlpha(110)  # nepřehraná část tlumeněji
         if not self.peaks:
-            p.setPen(dim); p.drawLine(0, int(mid), r.width(), int(mid)); p.end(); return
-        # plná sinusovka: kmitá nahoru i dolů kolem středu, výška podle hlasitosti v daném místě;
-        # plocha mezi křivkou a středem je vyplněná (přehraná část v barvě motivu)
-        import math
-        from PySide6.QtGui import QPainterPath
-        n = len(self.peaks); W = r.width(); amp = mid - 2
-        cycles = max(20, W / 9)                       # počet kmitů přes celou šířku
-        path = QPainterPath(); path.moveTo(0, mid)
-        steps = int(W * 2)
-        for k in range(steps + 1):
-            x = W * k / steps
-            pos = x / W * (n - 1); i = int(pos); t = pos - i
-            v = self.peaks[i] * (1 - t) + self.peaks[min(i + 1, n - 1)] * t      # plynulá obálka
-            path.lineTo(x, mid - v * amp * math.sin(2 * math.pi * cycles * x / W))
-        path.lineTo(W, mid); path.closeSubpath()
+            p.setPen(pal.color(QPalette.Mid)); p.drawLine(0, int(mid), W, int(mid)); p.end(); return
+        n = len(self.peaks); amp = mid - 3
         split = self.frac * W
-        p.save(); p.setClipRect(QRectF(0, 0, split, r.height())); p.fillPath(path, acc); p.restore()
-        p.save(); p.setClipRect(QRectF(split, 0, W - split, r.height())); p.fillPath(path, dim); p.restore()
-        p.setPen(QColor(self.palette().color(QPalette.Text)))
-        x = int(self.frac * r.width()); p.drawLine(x, 0, x, r.height())
+        lines_done, lines_rest = [], []
+        for x in range(W):
+            i0 = int(x * n / W); i1 = max(i0 + 1, int((x + 1) * n / W))
+            lo = min(v[0] for v in self.peaks[i0:i1]); hi = max(v[1] for v in self.peaks[i0:i1])
+            ln = QLineF(x + 0.5, mid - hi * amp, x + 0.5, mid - lo * amp + 0.5)
+            (lines_done if x < split else lines_rest).append(ln)
+        p.setPen(QPen(rest, 1)); p.drawLines(lines_rest)
+        p.setPen(QPen(acc, 1)); p.drawLines(lines_done)
+        p.setRenderHint(QPainter.Antialiasing)
+        p.setPen(QPen(pal.color(QPalette.Text), 1.5)); p.drawLine(QLineF(split, 0, split, H))
         p.end()
 
 
