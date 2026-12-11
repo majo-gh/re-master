@@ -585,7 +585,8 @@ class RecordTab(QWidget):
         for b in list_buttons(self, self.files, self.remove_files, self.delete_files):
             side.addWidget(b)
         side.addStretch(1)
-        side_w = QWidget(); side_w.setLayout(side); side_w.setFixedWidth(160)   # jako na ostatních záložkách
+        side_w = QWidget(); side_w.setLayout(side); side.setContentsMargins(0, 0, 0, 0)
+        self.side_w = side_w                         # šířku sjednotí Main pro všechny záložky
         h.addWidget(side_w)
         bus.saved.connect(self._add_saved)
         self.log = LogBox("rec")
@@ -776,7 +777,7 @@ class RemasterTab(QWidget):
         side.addLayout(with_help(self.bcheck, "silence"))
         side.addStretch(1)
         side_w = QWidget(); side_w.setLayout(side); side.setContentsMargins(0, 0, 0, 0)
-        # šířka podle nejdelšího tlačítka (jako na záložce Vypalování) – víc místa pro seznam
+        self.side_w = side_w                         # šířku sjednotí Main pro všechny záložky
         h.addWidget(side_w)
         lay.addLayout(h, 3)
         self.player = None
@@ -1657,7 +1658,7 @@ class TagTab(QWidget):
             b = QPushButton(text); b.clicked.connect(fn); side.addWidget(b)
         side.addStretch(1)
         side_w = QWidget(); side_w.setLayout(side); side.setContentsMargins(0, 0, 0, 0)
-        # šířka podle nejdelšího tlačítka (jako na záložce Vypalování) – víc místa pro seznam
+        self.side_w = side_w                         # šířku sjednotí Main pro všechny záložky
         h.addWidget(side_w)
         lay.addLayout(h, 3)
         from core import tags as _tags
@@ -2177,7 +2178,9 @@ class CdTab(QWidget):
         b = QPushButton(tr("Nastavit všem")); b.clicked.connect(self.set_all_gaps); side.addWidget(b)
         self.gap_widgets = (gl, self.gap_all, b)
         side.addStretch(1)
-        h.addLayout(side)
+        side_w = QWidget(); side_w.setLayout(side); side.setContentsMargins(0, 0, 0, 0)
+        self.side_w = side_w                         # šířku sjednotí Main pro všechny záložky
+        h.addWidget(side_w)
         lay.addLayout(h, 3)
 
         grp2, g2 = group(tr("Zápis"))
@@ -3034,6 +3037,10 @@ class Main(QMainWindow):
         self.bus.busy.connect(self.banner.set_busy)
         self.bus.busy.connect(self.tab_busy)
         self.bus.status.connect(self.banner.set_status)
+        # tlačítka vedle seznamů mají na všech záložkách stejnou šířku – podle nejširšího sloupce
+        sw = max(t.side_w.sizeHint().width() for t in (self.rec, self.rm, self.tag, self.cd))
+        for t in (self.rec, self.rm, self.tag, self.cd):
+            t.side_w.setFixedWidth(sw)
         self.bus.shutdown.connect(self.header.set_shutdown)
         self.header.power.clicked.connect(lambda: self.rec.shutdown.setChecked(False))
         for t in (self.rec, self.rm, self.tag, self.cd):
