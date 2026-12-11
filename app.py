@@ -180,6 +180,16 @@ def bubble_html(text, width=300):
     return f"<table width='{width}' cellpadding='2'><tr><td>{text}</td></tr></table>"
 
 
+def with_keys(text):
+    """Do textu nápovědy doplní aktuální klávesy z Nastavení: {up}, {down}, {add}, {remove}, {delete}."""
+    if "{" not in text:
+        return text
+    from core import shortcuts as sc
+    for a in ("up", "down", "add", "remove", "delete"):
+        text = text.replace("{" + a + "}", sc.pretty(sc.key(a)))
+    return text
+
+
 def help_button(key):
     """Kulatá ikonka s otazníkem; po najetí nebo kliknutí zobrazí doporučení."""
     from PySide6.QtWidgets import QToolButton, QToolTip
@@ -189,8 +199,8 @@ def help_button(key):
     b.setObjectName("helpBtn")
     b.setFixedSize(20, 20)
     b.setCursor(Qt.WhatsThisCursor)
-    text = bubble(help_text(key))
-    b.setToolTip(text)
+    b.setProperty("helpKey", key)
+    b.setToolTip(bubble(with_keys(help_text(key))))
     b.clicked.connect(lambda: QToolTip.showText(QCursor.pos(), b.toolTip(), b))
     return b
 
@@ -774,11 +784,32 @@ def key_tip(w, action):
     w.setToolTip(f"{sc.label(action)} ({sc.pretty(sc.key(action))})")
 
 
+def order_text():
+    """Věta o změně pořadí skladeb – vždy s aktuálními klávesami z Nastavení."""
+    from core import shortcuts as sc
+    return tr("Pořadí skladeb změníte přetažením myší nebo klávesami {u} / {d}.",
+              u=sc.pretty(sc.key("up")), d=sc.pretty(sc.key("down")))
+
+
+def order_tip(w, before=""):
+    """Bublina s větou o pořadí (případně za textem `before`); obnoví se po změně kláves."""
+    w.setProperty("orderTip", before or " ")
+    w.setToolTip((before + " " if before else "") + order_text())
+
+
 def refresh_key_tips(root):
     for w in root.findChildren(QWidget):
         a = w.property("keyAction")
         if a:
             key_tip(w, a)
+        b = w.property("orderTip")
+        if b:
+            order_tip(w, b.strip())
+        hk = w.property("helpKey")
+        if hk:
+            w.setToolTip(bubble(with_keys(help_text(hk))))
+    for h in root.findChildren(_EmptyHint):
+        h.refresh()
     if PlayerDialog._inst is not None:
         PlayerDialog._inst.keys_changed()
 
@@ -1092,6 +1123,7 @@ class RemasterTab(QWidget):
         h = QHBoxLayout()
         self.files = FileTable()
         list_keys(self.files, lambda: self.remove(), lambda: self.add_files(), self)
+        enable_file_drops(self, self._drop_paths, self.files)        # skladby i složky přetažené z Průzkumníka
         enable_files_menu(self.files, self._files_menu, self.delete_files)
         h.addWidget(self.files, 1)
         side = QVBoxLayout()
@@ -1100,6 +1132,8 @@ class RemasterTab(QWidget):
             act = {tr("▲ Nahoru"): "up", tr("▼ Dolů"): "down", tr("Přidat soubory…"): "add"}.get(text)
             if act:
                 key_tip(b, act)
+            if fn is not None and text == tr("Očíslovat dle pořadí"):
+                order_tip(b, tr("Očísluje skladby od 1 podle pořadí v seznamu (zvlášť pro každé album)."))
         for b in list_buttons(self, self.files, self.remove, self.delete_files):
             side.addWidget(b)
         side.addSpacing(10)
@@ -1191,6 +1225,12 @@ class RemasterTab(QWidget):
             self.forget(res[0])
             self.bus.log.emit("rm", tr("Smazáno do Koše: {n} skladeb", n=len(res[0])))
             self.bus.deleted.emit(res[0])
+
+    def _drop_paths(self, paths):
+        """Přetažené skladby; výstupní složka jako u Přidat složku… (pokud ještě není zvolená)."""
+        self.add_paths(paths)
+        if paths and not self.out.text():
+            self.out.setText(os.path.join(os.path.dirname(paths[0]), "remastered"))
 
     def add_recorded(self, path):
         """Nově nahraná skladba ze záložky Záznam."""
@@ -1410,6 +1450,148 @@ class RemasterTab(QWidget):
             self.bus.log.emit("rm", tr("Původní a remasterovanou verzi porovnáte v přehrávači – tlačítko Přehrát, pak přepínač Původní / Remasterovaná."))
         if not stopped:
             self.bus.notify.emit("rm")
+
+
+IMAGE_EXT = (".jpg", ".jpeg", ".png")
+
+
+def dropped_paths(mime):
+    """Soubory přetažené z Průzkumníka; u složky soubory v ní."""
+    out = []
+    for u in mime.urls() if mime.hasUrls() else []:
+        p = u.toLocalFile()
+        if not p:
+            continue
+        if os.path.isdir(p):          # jako Přidat složku…: jen soubory přímo ve složce (ne např. podsložka remastered)
+            out += [os.path.join(p, f) for f in sorted(os.listdir(p)) if os.path.isfile(os.path.join(p, f))]
+        else:
+            out.append(p)
+    return out
+
+
+class _DropOverlay(QWidget):
+    """Při přetahování souborů přes záložku: čárkovaný rámeček v barvě motivu a popisek, co se stane."""
+
+    def __init__(self, page):
+        super().__init__(page)
+        self.text = ""
+        self.setAttribute(Qt.WA_TransparentForMouseEvents)
+        self.hide()
+
+    def show_text(self, text):
+        self.text = text
+        self.setGeometry(self.parentWidget().rect()); self.raise_(); self.show(); self.update()
+
+    def paintEvent(self, e):
+        from PySide6.QtGui import QPainter, QPen, QColor
+        from PySide6.QtCore import QRectF
+        p = QPainter(self); p.setRenderHint(QPainter.Antialiasing)
+        acc = QColor(accent())
+        bg = QColor(self.palette().color(QPalette.Window)); bg.setAlpha(250)
+        r = QRectF(self.rect()).adjusted(6, 6, -6, -6)
+        p.setBrush(bg); pen = QPen(acc, 2); pen.setDashPattern([5, 4]); p.setPen(pen)
+        p.drawRoundedRect(r, 10, 10)
+        f = self.font(); f.setPointSizeF(f.pointSizeF() * 1.35); f.setBold(True); p.setFont(f)
+        p.setPen(self.palette().color(QPalette.WindowText))
+        p.drawText(r.adjusted(30, 0, -30, 0), Qt.AlignCenter | Qt.TextWordWrap, self.text)
+        p.end()
+
+
+class _FileDrops(QObject):
+    """Přetažení skladeb (a složek) z Průzkumníka kamkoli na záložku; na Tagy i obrázku obalu."""
+
+    def __init__(self, page, add_paths, exts, on_image=None):
+        super().__init__(page)
+        self.page, self.add, self.exts, self.on_image = page, add_paths, exts, on_image
+        self.overlay = _DropOverlay(page)
+        page.setAcceptDrops(True)
+        page.installEventFilter(self)
+
+    def _split(self, mime):
+        paths = dropped_paths(mime)
+        audio = [p for p in paths if p.lower().endswith(self.exts)]
+        image = next((p for p in paths if p.lower().endswith(IMAGE_EXT)), None) if self.on_image else None
+        return audio, image
+
+    def eventFilter(self, obj, e):
+        from PySide6.QtCore import QEvent
+        t = e.type()
+        if t in (QEvent.DragEnter, QEvent.DragMove):
+            if e.source() is not None:           # přetahování uvnitř aplikace (pořadí v seznamu) neřešíme
+                return False
+            audio, image = self._split(e.mimeData())
+            if not audio and not image:
+                e.ignore(); return True
+            e.acceptProposedAction()
+            if t == QEvent.DragEnter:
+                if audio:
+                    msg = tr("Pusťte – do seznamu se přidají skladby: {n}", n=len(audio))
+                else:
+                    msg = tr("Pusťte – obrázek se použije jako obal alba")
+                self.overlay.show_text(msg)
+            return True
+        if t == QEvent.DragLeave:
+            self.overlay.hide(); return False
+        if t == QEvent.Drop:
+            self.overlay.hide()
+            if e.source() is not None:
+                return False
+            audio, image = self._split(e.mimeData())
+            e.acceptProposedAction()
+            if audio:
+                QTimer.singleShot(0, lambda: self.add(audio))
+            elif image:
+                QTimer.singleShot(0, lambda: self.on_image(image))
+            return True
+        return False
+
+
+class _EmptyHint(QObject):
+    """Šedý popisek uprostřed prázdného seznamu: jak do něj skladby dostat."""
+
+    def __init__(self, view, cover):
+        super().__init__(view)
+        from PySide6.QtWidgets import QLabel
+        self.view, self.cover = view, cover
+        self.movable = isinstance(view, MovableTable)      # Tagy a Vypalování: pořadí jde měnit
+        self.lbl = QLabel(view.viewport()); self.lbl.setAlignment(Qt.AlignCenter); self.lbl.setWordWrap(True)
+        self.lbl.setAttribute(Qt.WA_TransparentForMouseEvents)
+        self.lbl.setStyleSheet("color: #888780; background: transparent;")
+        view.viewport().installEventFilter(self)
+        m = view.model()
+        for sig in (m.rowsInserted, m.rowsRemoved, m.modelReset):
+            sig.connect(lambda *_: self.refresh())
+        self.refresh()
+
+    def refresh(self):
+        try:
+            self._refresh()
+        except RuntimeError:          # seznam se právě ruší (zavírání aplikace)
+            pass
+
+    def _refresh(self):
+        from core import shortcuts as sc
+        text = tr("Přetáhněte sem skladby nebo celou složku z Průzkumníka.")
+        if self.cover:
+            text += "\n" + tr("Přetažený obrázek se použije jako obal alba.")
+        text += "\n" + tr("Nebo použijte tlačítko Přidat soubory… ({k}).", k=sc.pretty(sc.key("add")))
+        if self.movable:
+            text += "\n\n" + order_text()
+        self.lbl.setText(text)
+        self.lbl.setGeometry(self.view.viewport().rect().adjusted(20, 0, -20, 0))
+        self.lbl.setVisible(self.view.model().rowCount() == 0)
+
+    def eventFilter(self, obj, e):
+        from PySide6.QtCore import QEvent
+        if e.type() == QEvent.Resize:
+            self.refresh()
+        return False
+
+
+def enable_file_drops(page, add_paths, view, exts=AUDIO_EXT, on_image=None):
+    """Přetažení z Průzkumníka kamkoli na záložku + nápověda v prázdném seznamu."""
+    page._file_drops = _FileDrops(page, add_paths, exts, on_image)
+    view._empty_hint = _EmptyHint(view, on_image is not None)
 
 
 class CoverBox(QLabel):
@@ -1794,9 +1976,14 @@ class MovableTable(QTableWidget):
         self.setDefaultDropAction(Qt.MoveAction)
         self.on_moved = None
 
+    def dragEnterEvent(self, e):
+        if e.source() is not self:
+            return e.ignore()          # soubory z Průzkumníka převezme záložka (enable_file_drops)
+        super().dragEnterEvent(e)
+
     def dropEvent(self, e):
         if e.source() is not self:
-            return super().dropEvent(e)
+            return e.ignore()
         rows = sorted({i.row() for i in self.selectedIndexes()})
         if not rows:
             return
@@ -2045,7 +2232,7 @@ class TagTab(QWidget):
         self.table = MovableTable(0, len(self.COLS))
         self.table.setHorizontalHeaderLabels([tr(c) for c in self.COLS])
         compact_rows(self.table)   # kompaktní řádky
-        self.table.setToolTip(tr("Pořadí skladeb změníte přetažením myší."))
+        order_tip(self.table)
         hh = self.table.horizontalHeader()
         fit_small_columns(self.table, {self.C_NO: "999", self.C_YEAR: "8888", self.C_COVER: "✓"})
         hh.setSectionResizeMode(self.C_TITLE, QHeaderView.Stretch)
@@ -2055,6 +2242,8 @@ class TagTab(QWidget):
         self.table.verticalHeader().setVisible(False)
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
         list_keys(self.table, lambda: self.remove(), lambda: self.add_files(), self, self.move)
+        from core import tags as _t
+        enable_file_drops(self, self.add_paths, self.table, _t.TAG_EXT, self.set_cover_file)
         enable_files_menu(self.table, self._files_menu, self.delete_files)
         self.table.setIconSize(QSize(14, 14))
         self.table.itemChanged.connect(self._item_changed)
@@ -2073,6 +2262,8 @@ class TagTab(QWidget):
             act = {tr("▲ Nahoru"): "up", tr("▼ Dolů"): "down", tr("Přidat soubory…"): "add"}.get(text)
             if act:
                 key_tip(b, act)
+            if fn is not None and text == tr("Očíslovat dle pořadí"):
+                order_tip(b, tr("Očísluje skladby od 1 podle pořadí v seznamu (zvlášť pro každé album)."))
         side.addStretch(1)
         side_w = QWidget(); side_w.setLayout(side); side.setContentsMargins(0, 0, 0, 0)
         self.side_w = side_w                         # šířku sjednotí Main pro všechny záložky
@@ -2188,11 +2379,15 @@ class TagTab(QWidget):
         f, _ = QFileDialog.getOpenFileName(self, tr("Obal alba"), last_dir("tag_cover"), tr("Obrázky (*.jpg *.jpeg *.png)"))
         if f:
             remember_dir("tag_cover", f)
-            with open(f, "rb") as fh:
-                self.cover = fh.read()
-            self.cover_remove = False
-            self.cover_dirty = True
-            self._show_cover()
+            self.set_cover_file(f)
+
+    def set_cover_file(self, f):
+        """Obal z obrázku (tlačítko nebo přetažení obrázku na záložku)."""
+        with open(f, "rb") as fh:
+            self.cover = fh.read()
+        self.cover_remove = False
+        self.cover_dirty = True
+        self._show_cover()
 
     def clear_cover(self):
         self.cover = None
@@ -2574,12 +2769,13 @@ class CdTab(QWidget):
         self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.Stretch)
         self.table.horizontalHeader().setSectionResizeMode(4, QHeaderView.Stretch)
         self.table.on_moved = self.update_total
-        self.table.setToolTip(tr("Pořadí skladeb změníte přetažením myší."))
+        order_tip(self.table)
         fit_small_columns(self.table, {2: "88:88", 3: "10"})
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
         compact_rows(self.table)   # kompaktní řádky
         self.table.itemChanged.connect(lambda *_: self.update_total())
         list_keys(self.table, lambda: self.remove(), lambda: self.add_files(), self, self.move)
+        enable_file_drops(self, self.add_paths, self.table)
         enable_files_menu(self.table, self._files_menu, self.delete_files)
         h.addWidget(self.table, 1)
         side = QVBoxLayout()
@@ -2590,6 +2786,8 @@ class CdTab(QWidget):
             act = {tr("▲ Nahoru"): "up", tr("▼ Dolů"): "down", tr("Přidat soubory…"): "add"}.get(text)
             if act:
                 key_tip(b, act)
+            if fn is not None and text == tr("Očíslovat dle pořadí"):
+                order_tip(b, tr("Očísluje skladby od 1 podle pořadí v seznamu (zvlášť pro každé album)."))
         for b in list_buttons(self, self.table, self.remove, self.delete_files):
             side.addWidget(b)
         side.addSpacing(10)

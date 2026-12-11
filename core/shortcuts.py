@@ -86,7 +86,7 @@ def pretty(k):
     parts = k.split("+") if k != "+" else ["+"]
     if k.endswith("++"):
         parts = k[:-2].split("+") + ["+"]
-    return " + ".join(tr(_NAMES[p]) if p in _NAMES else p for p in parts if p)
+    return "\u00a0+\u00a0".join(tr(_NAMES[p]) if p in _NAMES else p for p in parts if p)   # nezalomí se uprostřed
 
 
 def label(action):
