@@ -1360,7 +1360,9 @@ class LogBox(QPlainTextEdit):
         from PySide6.QtWidgets import QSizePolicy
         self.setReadOnly(True)
         self.key = key
-        self.setMinimumHeight(self.fontMetrics().lineSpacing() * 2 + 12)
+        # vždy jsou vidět přesně alespoň 3 poslední zprávy
+        margin = int(self.document().documentMargin())
+        self.setMinimumHeight(self.fontMetrics().lineSpacing() * 3 + 2 * margin + 2 * self.frameWidth())
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
 
     def appendPlainText(self, text):
