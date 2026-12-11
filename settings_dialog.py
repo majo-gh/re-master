@@ -152,7 +152,7 @@ class SettingsDialog(QDialog):
         self.source.currentIndexChanged.connect(self._source_changed)
         self.load_apps()
         self._source_changed()
-        spot = QLabel("<p style='margin:0 0 10px 0;'>" + tr("<b>Jen aplikace Spotify</b> - nahrává se pouze zvuk z aplikace Spotify, ostatní zvuky z počítače a ostatních aplikací se do záznamu nedostanou. Názvy skladeb se čtou přímo z aplikace Spotify.") + "</p>")
+        spot = WrapLabel("<p style='margin:0;'>" + tr("<b>Jen aplikace Spotify</b> - nahrává se pouze zvuk z aplikace Spotify, ostatní zvuky z počítače a ostatních aplikací se do záznamu nedostanou. Názvy skladeb se čtou přímo z aplikace Spotify.") + "</p>")
         spot.setTextFormat(Qt.RichText); spot.setWordWrap(True); spot.setStyleSheet("color: #888780;")
         spot.setObjectName("spotNote")
         # návod, jak nastavit Spotify – pod otazníkem u popisu volby
@@ -163,7 +163,7 @@ class SettingsDialog(QDialog):
         sh = QToolButton(); sh.setText("?"); sh.setObjectName("helpBtn"); sh.setFixedSize(20, 20)
         sh.setCursor(Qt.WhatsThisCursor); sh.setToolTip(guide)
         sh.clicked.connect(lambda: QToolTip.showText(QCursor.pos(), guide, sh))
-        srow = QHBoxLayout(); srow.setSpacing(6); srow.addWidget(spot, 1); srow.addWidget(sh, 0, Qt.AlignTop)
+        srow = QHBoxLayout(); srow.setSpacing(6); srow.setContentsMargins(0, 0, 0, 4); srow.addWidget(spot, 1); srow.addWidget(sh, 0, Qt.AlignTop)
         f.addRow(srow)
         lines = [tr("<b>Jen vybraná aplikace</b> - nahrává se pouze zvuk z vybrané aplikace (např. Deezer, Apple Music, Tidal nebo webový prohlížeč), ostatní zvuky z počítače se do záznamu nedostanou."),
                  tr("<b>Veškeré zvuky z počítače</b> - nahrává se vše, co v počítači přehrajete. Proto během záznamu nepouštějte jiné zvuky či aplikace."),
@@ -172,11 +172,12 @@ class SettingsDialog(QDialog):
         html = "".join(f"<p style='margin:0 0 10px 0;'>{l}</p>" for l in lines)
         if not supported():
             html += "<p style='margin:0;'>" + tr("Volby <b>Jen aplikace Spotify</b> a <b>Jen vybraná aplikace</b> jsou dostupné pouze pro operační systém Windows 11.") + "</p>"
-        note = QLabel(html)
+        note = WrapLabel(html)
         note.setTextFormat(Qt.RichText)
         note.setWordWrap(True); note.setStyleSheet("color: #888780;")
         f.addRow(note)
         # volby ukládání nahraných skladeb – společná sekce
+        sp = QWidget(); sp.setFixedHeight(6); f.addRow(sp)       # mezera nad oblastí Úpravy skladeb
         box = QGroupBox(tr("Úpravy skladeb")); bl = QVBoxLayout(box); bl.setSpacing(6)
         bl.addLayout(ui.with_help(self.auto_quiet, "auto_quiet"))
         bl.addLayout(ui.with_help(self.skip_ads, "skip_ads"))
@@ -188,6 +189,11 @@ class SettingsDialog(QDialog):
         prem.setStyleSheet("color: #888780; margin-left: 24px;")
         bl.addWidget(prem)
         f.addRow(box)
+        # stejné upozornění jako v okně O aplikaci
+        sp = QWidget(); sp.setFixedHeight(6); f.addRow(sp)
+        legal = QLabel(tr("Záznam ze streamovacích služeb používejte jen pro soukromou potřebu. Podmínky většiny streamovacích služeb nahrávání nepovolují. Vytvořené záznamy nebo média prosím nešiřte dále."))
+        legal.setWordWrap(True); legal.setStyleSheet("color: #888780;")
+        f.addRow(legal)
         self._page(g, title)
 
         # --- vypalování
@@ -328,7 +334,10 @@ class SettingsDialog(QDialog):
         for l in self.findChildren(QLabel):
             if l.wordWrap():
                 l.setMinimumWidth(554 if l.objectName() == "spotNote" else 580)
-                l.setMinimumHeight(l.heightForWidth(l.minimumWidth()))
+                if not isinstance(l, WrapLabel):
+                    l.setMinimumHeight(l.heightForWidth(l.minimumWidth()))
+                # text nahoru: ve širším okně má méně řádků a zbylé místo nesmí vzniknout nad ním (mezera mezi odstavci)
+                l.setAlignment((l.alignment() & Qt.AlignHorizontal_Mask) | Qt.AlignTop)
         self.adjustSize()
 
     def showEvent(self, e):
@@ -443,6 +452,34 @@ class SettingsDialog(QDialog):
         self.accept()
         self.main.apply_settings(theme="dark" if self.dark.isChecked() else "gray" if self.gray.isChecked() else "light",
                                  lang=self.lang.currentData(), accent_name=self.accent.currentData())
+
+
+class WrapLabel(QLabel):
+    """Zalomený popisek, jehož výška přesně odpovídá textu při skutečné šířce
+    (QLabel u textu s tučným písmem počítal o řádek víc a pod textem zůstávala mezera)."""
+
+    def hasHeightForWidth(self):
+        return True
+
+    def heightForWidth(self, w):
+        from PySide6.QtGui import QTextDocument
+        doc = QTextDocument(); doc.setDefaultFont(self.font()); doc.setDocumentMargin(0)
+        doc.setHtml(self.text()); doc.setTextWidth(w)
+        return int(doc.size().height() + 0.99)
+
+    def sizeHint(self):
+        sh = super().sizeHint()
+        sh.setHeight(self.heightForWidth(self.width() if self.width() > 50 else sh.width()))
+        return sh
+
+    def minimumSizeHint(self):
+        return self.sizeHint().__class__(super().minimumSizeHint().width(), self.heightForWidth(max(self.width(), 554)))
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        h = self.heightForWidth(self.width())
+        if self.minimumHeight() != h:
+            self.setMinimumHeight(h); self.setMaximumHeight(h)
 
 
 class KeyEdit(QPushButton):
