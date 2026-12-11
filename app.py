@@ -14,7 +14,7 @@ from PySide6.QtWidgets import (
 )
 
 from core.audio_utils import fmt_time
-from core.i18n import tr, set_lang, help_text
+from core.i18n import tr, set_lang, help_text, WARN
 
 VERSION = "1.16"
 
@@ -769,7 +769,12 @@ class RecordTab(QWidget):
         self.autostop.toggled.connect(self.autostop_s.setEnabled)
         self.autostop.toggled.connect(lambda on: self.s.setValue("rec/autostop", "true" if on else "false"))
         self.autostop_s.valueChanged.connect(lambda v: self.s.setValue("rec/autostop_s", v))
-        stop_row = hrow(self.autostop, self.autostop_s, QLabel(tr("ticha")), help_button("autostop"))
+        self.nodupes = QCheckBox(tr("Přeskočit už nahrané skladby"))
+        self.nodupes.setChecked(self.s.value("rec/nodupes", "true") == "true")
+        self.nodupes.toggled.connect(lambda on: self.s.setValue("rec/nodupes", "true" if on else "false"))
+        gap = QWidget(); gap.setFixedWidth(18)
+        stop_row = hrow(self.autostop, self.autostop_s, QLabel(tr("ticha")), help_button("autostop"),
+                        gap, self.nodupes, help_button("nodupes"))
         stop_row.addStretch(1)
         form.addRow("", stop_row)
         lay.addLayout(form)
@@ -877,7 +882,7 @@ class RecordTab(QWidget):
                 self._clip_logged = name
                 tip = (tr("Ve Spotify vypněte Normalizaci hlasitosti.") if self.source() == "spotify"
                        else tr("Snižte hlasitost v přehrávající aplikaci."))
-                self.bus.log.emit("rec", tr("Pozor: přebuzení ve skladbě „{name}“ – úroveň překročila 0 dBFS.", name=name)
+                self.bus.log.emit("rec", WARN + tr("Pozor: přebuzení ve skladbě „{name}“ – úroveň překročila 0 dBFS.", name=name)
                                   + " " + tip)
         elif self._clip_hold:
             self._clip_hold -= 1
@@ -962,6 +967,7 @@ class RecordTab(QWidget):
                             on_saved=self._saved,
                             on_progress=self._progress,
                             auto_quiet=self.s.value("rec/auto_quiet", "true") == "true",
+                            skip_dupes=self.nodupes.isChecked(),
                             stop_after_silence=self.autostop_s.value() if self.autostop.isChecked() else 0,
                             on_silence_stop=self.bus.silence_stop.emit)
         self.saved = 0
@@ -1686,7 +1692,7 @@ class FileTable(QTableWidget):
                 continue
             self.item(r, 2).setText(num(lufs)); self.item(r, 3).setText(num(peak))
             hot = peak is not None and peak > -0.05
-            self.item(r, 3).setForeground(QColor("#F0A04B") if hot else self.palette().color(QPalette.Text))
+            self.item(r, 3).setForeground(QColor(WARN_COLOR) if hot else self.palette().color(QPalette.Text))
             self.item(r, 3).setToolTip(tr("Skladba naráží na maximum – může být přebuzená.") if hot else "")
 
     def currentItem(self):
@@ -1750,6 +1756,9 @@ class MovableTable(QTableWidget):
             self.on_moved()
 
 
+WARN_COLOR = "#F0A04B"     # oranžová pro varování (špička 0,0 v seznamu, zprávy v protokolu)
+
+
 class LogBox(QPlainTextEdit):
     """Protokol záložky: zabírá zbylé místo a zmenšuje se s velikostí okna."""
 
@@ -1764,7 +1773,11 @@ class LogBox(QPlainTextEdit):
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
 
     def appendPlainText(self, text):
-        super().appendPlainText(text)
+        from html import escape
+        warn = text.startswith(WARN)       # varování (přebuzení, už nahraná skladba) – oranžově jako špička 0,0 v seznamu
+        body = escape(text[len(WARN):] if warn else text).replace("\n", "<br>")
+        color = f"color:{WARN_COLOR};" if warn else ""
+        self.appendHtml(f"<span style='{color}white-space:pre-wrap'>{body}</span>")
         sb = self.verticalScrollBar(); sb.setValue(sb.maximum())     # vždy ukázat novou zprávu, i když uživatel odroloval jinam
 
     cleared = None                       # funkce volaná po smazání protokolu (Main vrátí záhlaví do výchozího stavu)

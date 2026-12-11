@@ -10,7 +10,7 @@ import time
 
 import numpy as np
 
-from .i18n import tr
+from .i18n import tr, WARN
 
 from .audio_utils import SR, write_audio, trim_silence, safe_filename, peak_db, fmt_time
 from .splitter import TrackSplitter
@@ -23,12 +23,13 @@ class Recorder:
     def __init__(self, out_dir, album="", year="", genre="", bits=16,
                  save_partial=False, min_length=30.0, start_number=1, source="spotify", app="", fmt=None,
                  log=print, on_level=None, on_levels=None, on_now_playing=None, on_saved=None, on_progress=None,
-                 stop_after_silence=0, on_silence_stop=None, auto_quiet=True):
+                 stop_after_silence=0, on_silence_stop=None, auto_quiet=True, skip_dupes=False):
         self.out_dir = out_dir
         self.album, self.year, self.genre = album, year, genre
         self.bits = bits
         self.save_partial = save_partial
         self.auto_quiet = auto_quiet    # přebuzenou skladbu (špičky nad 0 dBFS) před uložením ztišit
+        self.skip_dupes = skip_dupes    # skladbu, která už je v cílové složce nahraná, znovu neukládat
         self.min_length = min_length
         self.number = start_number
         self.source = source
@@ -243,6 +244,21 @@ class Recorder:
             except Exception as e:
                 self.log(tr("Chyba při ukládání: {e}", e=e))
 
+    def _already(self, title, artist):
+        """Název souboru, pod kterým je stejná skladba (název + interpret) už v cílové složce, jinak None.
+        Číslo stopy na začátku názvu a velikost písmen se neberou v úvahu."""
+        import re
+        want = safe_filename(f"{title} - {artist}").casefold()
+        try:
+            names = os.listdir(self.out_dir)
+        except OSError:
+            return None
+        for f in sorted(names):
+            stem, ext = os.path.splitext(f)
+            if ext.lower() in (".flac", ".mp3") and re.sub(r"^\d+\.\s*", "", stem).casefold() == want:
+                return f
+        return None
+
     def _save(self, audio, key, partial):
         if key is None:
             return  # reklama / ticho mezi skladbami
@@ -255,6 +271,12 @@ class Recorder:
         if dur < self.min_length:
             self.log(tr("Vynechávám krátký úsek ({dur} s): {title}", dur=f"{dur:.1f}", title=title))
             return
+        same = self._already(title, artist)
+        if same:
+            if self.skip_dupes:
+                self.log(WARN + tr("Přeskakuji „{title}“ – už je nahraná jako {file}.", title=title, file=same))
+                return
+            self.log(WARN + tr("Pozor: „{title}“ už je nahraná jako {file} – ukládám znovu.", title=title, file=same))
         # přebuzení: zachycený zvuk je s plovoucí čárkou, takže špičky nad 0 dBFS se dají zachránit
         # rovnoměrným ztišením celé skladby (jinak by se při uložení uřízly)
         pk = float(np.abs(y).max()) if len(y) else 0.0
@@ -265,10 +287,10 @@ class Recorder:
                 over = over.replace(".", ",")
             if self.auto_quiet:
                 y = y * (10 ** (-0.1 / 20) / pk)
-                self.log(tr("Skladba „{title}“ byla přebuzená o {db} dB – automaticky ztišena, bez zkreslení.",
+                self.log(WARN + tr("Skladba „{title}“ byla přebuzená o {db} dB – automaticky ztišena, bez zkreslení.",
                             title=title, db=over))
             else:
-                self.log(tr("Skladba „{title}“ je přebuzená o {db} dB – špičky nad 0 dBFS se při uložení uříznou.",
+                self.log(WARN + tr("Skladba „{title}“ je přebuzená o {db} dB – špičky nad 0 dBFS se při uložení uříznou.",
                             title=title, db=over))
         name = safe_filename(f"{self.number:02d}. {title} - {artist}" if self.number else f"{title} - {artist}")
         path = os.path.join(self.out_dir, name + (".mp3" if self.fmt == "mp3" else ".flac"))
