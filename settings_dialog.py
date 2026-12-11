@@ -131,6 +131,8 @@ class SettingsDialog(QDialog):
         else:
             self.source.setCurrentIndex(max(0, self.source.findData(src)))
         f.addRow(tr("Zdroj zvuku:"), self.source)
+        self.auto_quiet = QCheckBox(tr("Automaticky ztišit přebuzenou skladbu"))
+        self.auto_quiet.setChecked(self.s.value("rec/auto_quiet", "true") == "true")
         # výběr aplikace (jen pro zdroj „Jen vybraná aplikace“)
         self.app = QComboBox(); self.app.setMinimumWidth(320)
         refresh = QPushButton("⟳"); refresh.setFixedWidth(32); refresh.setToolTip(tr("Obnovit seznam aplikací"))
@@ -169,6 +171,7 @@ class SettingsDialog(QDialog):
         note.setTextFormat(Qt.RichText)
         note.setWordWrap(True); note.setStyleSheet("color: #888780;")
         f.addRow(note)
+        f.addRow(ui.with_help(self.auto_quiet, "auto_quiet"))
         self._page(g, title)
 
         # --- vypalování
@@ -342,6 +345,7 @@ class SettingsDialog(QDialog):
 
     def save(self):
         self.s.setValue("rec/source", self.source.currentData())
+        self.s.setValue("rec/auto_quiet", "true" if self.auto_quiet.isChecked() else "false")
         self.s.setValue("rec/meter", "horizontal" if self.meter_h.isChecked() else "left" if self.meter_l.isChecked() else "vertical")
         if self.app.currentData():
             self.s.setValue("rec/app", self.app.currentData())

@@ -482,6 +482,7 @@ T = {
 }
 
 HELP = {
+    'auto_quiet': 'Jeśli utwór jest przesterowany (szczyty powyżej 0 dBFS, zwykle gdy w Spotify włączona jest *Normalizacja głośności*), przed zapisaniem cały utwór zostaje równomiernie ściszony tak, aby najwyższy szczyt wypadł na −0,1 dBFS. Nic nie zostaje obcięte ani zniekształcone, utwór będzie tylko nieznacznie cichszy. Bez tej opcji szczyty powyżej 0 dBFS zostaną przy zapisie obcięte, a dźwięk zniekształcony.',
     'autostop': 'Nagrywanie zatrzyma się samo, gdy przez podaną liczbę sekund nie gra żaden dźwięk – na przykład gdy skończy się album lub playlista. Ostatni utwór zostanie zapisany w całości, a cisza na jego końcu zostanie przycięta. Cisza jest liczona dopiero od pierwszego dźwięku, więc możesz spokojnie najpierw uruchomić nagrywanie, a dopiero potem odtwarzanie. Uwaga: pauza dłuższa niż podany czas również zakończy nagrywanie.',
     'shutdown': 'Po zakończeniu nagrywania komputer sam się wyłączy – przydaje się np. przy nagrywaniu całego albumu w nocy razem z opcją *Zatrzymaj nagrywanie po … ciszy*. Przed wyłączeniem przez 20 sekund wyświetla się odliczanie, podczas którego można wyłączenie anulować. Dopóki opcja jest włączona, w nagłówku obok menu świeci pomarańczowa ikona zasilania. Opcja nie jest zapisywana i po następnym uruchomieniu programu jest wyłączona.',
     'icons_only': 'Karty głównego okna pokażą tylko ikonę bez nazwy. Nazwa pojawi się po najechaniu myszą. Karty w *Ustawieniach* pozostają z nazwami.',

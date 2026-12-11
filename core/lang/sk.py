@@ -482,6 +482,7 @@ T = {
 }
 
 HELP = {
+    'auto_quiet': 'Ak je skladba prebudená (špičky presahujú 0 dBFS, typicky keď má Spotify zapnutú *Normalizáciu hlasitosti*), pred uložením sa celá rovnomerne stíši tak, aby najvyššia špička vyšla na −0,1 dBFS. Nič sa neoreže ani neskreslí, skladba bude len nepatrne tichšia. Bez tejto voľby sa špičky nad 0 dBFS pri uložení orežú a zvuk sa skreslí.',
     'autostop': 'Záznam sa sám zastaví, keď po zadaný počet sekúnd nehrá žiadny zvuk – napríklad keď dohrá album alebo playlist. Posledná skladba sa uloží celá a ticho na jej konci sa oreže. Ticho sa začne počítať až od prvého zvuku, takže môžete v pokoji spustiť záznam a až potom prehrávanie. Pozor, pauza dlhšia ako zadaný čas záznam tiež ukončí.',
     'shutdown': 'Po skončení záznamu sa počítač sám vypne – hodí sa napríklad pri nahrávaní celého albumu cez noc spolu s voľbou *Zastaviť záznam po … ticha*. Pred vypnutím sa na 20 sekúnd zobrazí odpočet, počas ktorého možno vypnutie zrušiť. Kým je voľba zapnutá, svieti v záhlaví vedľa ponuky oranžová ikona vypínača. Voľba sa neukladá a po ďalšom spustení programu je vypnutá.',
     'icons_only': 'Karty hlavného okna ukážu len ikonu bez názvu. Názov sa zobrazí po prejdení myšou. Karty v *Nastaveniach* zostávajú s názvami.',

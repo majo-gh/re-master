@@ -359,7 +359,7 @@ class StereoMeter(QWidget):
             p.fillPath(path, groove); p.setPen(edge); p.drawPath(path)
             frac = max(0.0, min(1.0, (db + 60) / 60))
             fill = QRectF(bar.left(), bar.bottom() - bar.height() * frac, bar.width(), bar.height() * frac)
-            p.save(); p.setClipPath(path); p.fillRect(fill, QColor(ABORT_RED) if self.clip else acc); p.restore()
+            p.save(); p.setClipPath(path); p.fillRect(fill, acc.lighter(130) if self.clip else acc); p.restore()
             if self.wide:
                 p.setPen(text)
                 p.drawText(QRectF(x, r.top(), bw, top_h), Qt.AlignCenter, f"{round(db)}")
@@ -744,8 +744,8 @@ class RecordTab(QWidget):
         self.set_meter_mode()
 
     def _level_in(self, d):
-        if d >= -0.1:
-            self._clip_hit = True          # signál dosáhl 0 dBFS – přebuzení
+        if d > 0.0:
+            self._clip_hit = True          # signál překročil 0 dBFS – přebuzení
         self._lvl_in = max(self._lvl_in, float(max(-60.0, min(0.0, d))))   # špička od posledního překreslení
 
     def _levels_in(self, left, right):
@@ -775,16 +775,20 @@ class RecordTab(QWidget):
             name = self.now.text()
             if name != self._clip_logged:
                 self._clip_logged = name
-                self.bus.log.emit("rec", tr("Pozor: přebuzení ve skladbě „{name}“ – úroveň dosáhla 0 dBFS, "
-                                            "zvuk může být zkreslený.", name=name))
+                tip = (tr("Ve Spotify vypněte Normalizaci hlasitosti.") if self.source() == "spotify"
+                       else tr("Snižte hlasitost v přehrávající aplikaci."))
+                self.bus.log.emit("rec", tr("Pozor: přebuzení ve skladbě „{name}“ – úroveň překročila 0 dBFS.", name=name)
+                                  + " " + tip)
         elif self._clip_hold:
             self._clip_hold -= 1
             if self._clip_hold == 0:
                 self._set_clip(False)
 
     def _set_clip(self, on):
-        red = (f"QProgressBar::chunk {{ background: {ABORT_RED}; border-radius: 3px; }}" if on else "")
-        self.meter.setStyleSheet(red); self.hmeter.setStyleSheet(red)
+        # přebuzení: stejná barva motivu, jen světlejší
+        light = (f"QProgressBar::chunk {{ background: {QColor(accent()).lighter(130).name()}; border-radius: 3px; }}"
+                 if on else "")
+        self.meter.setStyleSheet(light); self.hmeter.setStyleSheet(light)
         self.hmeter.setFormat(tr("%v dBFS – přebuzení") if on else "%v dBFS")
         self.side_meter.set_clip(on)
 
@@ -860,6 +864,7 @@ class RecordTab(QWidget):
                             on_now_playing=self._now_playing,
                             on_saved=self._saved,
                             on_progress=self._progress,
+                            auto_quiet=self.s.value("rec/auto_quiet", "true") == "true",
                             stop_after_silence=self.autostop_s.value() if self.autostop.isChecked() else 0,
                             on_silence_stop=self.bus.silence_stop.emit)
         self.saved = 0
