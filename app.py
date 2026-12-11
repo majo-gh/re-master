@@ -359,7 +359,7 @@ class StereoMeter(QWidget):
             p.fillPath(path, groove); p.setPen(edge); p.drawPath(path)
             frac = max(0.0, min(1.0, (db + 60) / 60))
             fill = QRectF(bar.left(), bar.bottom() - bar.height() * frac, bar.width(), bar.height() * frac)
-            p.save(); p.setClipPath(path); p.fillRect(fill, acc.lighter(130) if self.clip else acc); p.restore()
+            p.save(); p.setClipPath(path); p.fillRect(fill, acc.lighter(175) if self.clip else acc); p.restore()
             if self.wide:
                 p.setPen(text)
                 p.drawText(QRectF(x, r.top(), bw, top_h), Qt.AlignCenter, f"{round(db)}")
@@ -786,7 +786,7 @@ class RecordTab(QWidget):
 
     def _set_clip(self, on):
         # přebuzení: stejná barva motivu, jen světlejší
-        light = (f"QProgressBar::chunk {{ background: {QColor(accent()).lighter(130).name()}; border-radius: 3px; }}"
+        light = (f"QProgressBar::chunk {{ background: {QColor(accent()).lighter(175).name()}; border-radius: 3px; }}"
                  if on else "")
         self.meter.setStyleSheet(light); self.hmeter.setStyleSheet(light)
         self.hmeter.setFormat(tr("%v dBFS – přebuzení") if on else "%v dBFS")
