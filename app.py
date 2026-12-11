@@ -483,6 +483,7 @@ class PlayerDialog(QWidget):
         self.wave = WaveView()            # průběh skladby nad posuvníkem
         self.wave.seek.connect(lambda f: self.player.setPosition(int(f * self.player.duration())))
         self.slider = QSlider(Qt.Horizontal); self.slider.setRange(0, 0)
+        self.slider.setMinimumHeight(22)      # kolečko posuvníku se celé vejde (jinak bylo nahoře uříznuté)
         self.time = QLabel("0:00 / 0:00"); self.time.setMinimumWidth(90); self.time.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
         lay.addWidget(self.wave)          # přes celou šířku okna
         row = QHBoxLayout(); row.addWidget(self.slider, 1); row.addWidget(self.time)
@@ -1624,15 +1625,20 @@ ABORT_RED = "#D93B2B"    # přerušení zápisu – červený vykřičník ve v�
 
 def warn_icon(color="#EF9F27"):
     """Malý oranžový vykřičník pro skladby s nalezeným problémem."""
+    return glyph_icon(color, "!")
+
+
+def glyph_icon(color, glyph):
+    """Plné kolečko v dané barvě s bílým znakem (!, ?, i, ×) – i ikony dialogů v barvě vzhledu."""
     from PySide6.QtGui import QPixmap, QPainter, QIcon, QFont
     icon = QIcon()
-    for size in (32, 96):
+    for size in (32, 64, 96):
         k = size / 32
         pm = QPixmap(size, size); pm.fill(Qt.transparent)
         p = QPainter(pm); p.setRenderHint(QPainter.Antialiasing)
         p.setPen(Qt.NoPen); p.setBrush(QColor(color)); p.drawEllipse(3 * k, 3 * k, 26 * k, 26 * k)
         f = QFont(); f.setPixelSize(int(20 * k)); f.setBold(True); p.setFont(f); p.setPen(QColor("#FFFFFF"))
-        p.drawText(pm.rect(), Qt.AlignCenter, "!")
+        p.drawText(pm.rect(), Qt.AlignCenter, glyph)
         p.end()
         icon.addPixmap(pm)
     return icon
@@ -2404,7 +2410,7 @@ class CdTab(QWidget):
         msg = (tr("Přerušit zkušební zápis?") if sim else
                tr("Přerušit zápis? Rozpracované médium CD-R/DVD±R bude nejspíš nepoužitelné."))
         box = QMessageBox(QMessageBox.NoIcon, tr("Přerušit zápis"), msg, QMessageBox.Yes | QMessageBox.No, self)
-        box.setIconPixmap(warn_icon(ABORT_RED).pixmap(48, 48))     # stejný červený vykřičník jako na tlačítku
+        box.setIconPixmap(warn_icon(accent()).pixmap(48, 48))      # vykřičník v barvě vzhledu jako ostatní dialogy
         box.setDefaultButton(QMessageBox.No)
         if box.exec() != QMessageBox.Yes:
             return
@@ -2927,8 +2933,23 @@ def icon_color():
     return CURRENT_ICON[0]
 
 
+def dialog_style():
+    """Fusion, jen ikony v dialozích (otazník, informace, upozornění, chyba) jsou v barvě vzhledu."""
+    from PySide6.QtWidgets import QProxyStyle, QStyle
+
+    class DialogIconStyle(QProxyStyle):
+        GLYPHS = {QStyle.SP_MessageBoxQuestion: "?", QStyle.SP_MessageBoxInformation: "i",
+                  QStyle.SP_MessageBoxWarning: "!", QStyle.SP_MessageBoxCritical: "×"}
+
+        def standardIcon(self, sp, opt=None, widget=None):
+            if sp in self.GLYPHS:
+                return glyph_icon(accent(), self.GLYPHS[sp])
+            return super().standardIcon(sp, opt, widget)
+    return DialogIconStyle("Fusion")
+
+
 def apply_theme(app, theme, accent_name="green"):
-    app.setStyle("Fusion")
+    app.setStyle(dialog_style())
     pal = QPalette()
     if theme == "dark":
         base, win, text, mid, btn = "#191919", "#232323", "#E6E4DD", "#5F5E5A", "#2C2C2A"
