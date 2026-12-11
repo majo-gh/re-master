@@ -310,17 +310,25 @@ def power_off():
         subprocess.Popen(["shutdown", "/s", "/t", "0"], creationflags=0x08000000)   # bez okna konzole
 
 
-HOT_DB = -3          # od této úrovně je konec ukazatele světlejší (blízko 0 dBFS)
+HOT_DB = -6          # od této úrovně ukazatel plynule světlá až po 0 dBFS
+
+
+def hot_color(db):
+    """Barva ukazatele na dané úrovni: pod HOT_DB barva motivu, k 0 dBFS plynule světlejší."""
+    c = QColor(accent()); hi = c.lighter(175)
+    t = max(0.0, min(1.0, (db - HOT_DB) / -HOT_DB))
+    return QColor.fromRgbF(c.redF() + (hi.redF() - c.redF()) * t, c.greenF() + (hi.greenF() - c.greenF()) * t,
+                           c.blueF() + (hi.blueF() - c.blueF()) * t)
 
 
 def hot_style(value, vertical=False):
-    """Styl ukazatele: část nad HOT_DB světlejší, zbytek v barvě motivu. Prázdný = běžný vzhled."""
+    """Styl ukazatele: nad HOT_DB plynulý přechod do světlejší barvy. Prázdný = běžný vzhled."""
     if value <= HOT_DB:
         return ""
     c = QColor(accent()); pos = (HOT_DB + 60) / (value + 60)
     a = "x1:0, y1:0, x2:1, y2:0" if not vertical else "x1:0, y1:1, x2:0, y2:0"
     return (f"QProgressBar::chunk {{ border-radius: 3px; background: qlineargradient({a}, stop:0 {c.name()}, "
-            f"stop:{pos:.3f} {c.name()}, stop:{min(1, pos + 0.001):.3f} {c.lighter(175).name()}, stop:1 {c.lighter(175).name()}); }}")
+            f"stop:{pos:.3f} {c.name()}, stop:1 {hot_color(value).name()}); }}")
 
 
 class StereoMeter(QWidget):
@@ -373,9 +381,11 @@ class StereoMeter(QWidget):
             frac = max(0.0, min(1.0, (db + 60) / 60))
             fill = QRectF(bar.left(), bar.bottom() - bar.height() * frac, bar.width(), bar.height() * frac)
             p.save(); p.setClipPath(path); p.fillRect(fill, acc)
-            if db > HOT_DB:                       # konec ukazatele kolem 0 dBFS světlejší
-                zf = (HOT_DB + 60) / 60
-                p.fillRect(QRectF(bar.left(), bar.bottom() - bar.height() * frac, bar.width(), bar.height() * (frac - zf)), acc.lighter(175))
+            if db > HOT_DB:                       # ke konci kolem 0 dBFS plynule světlejší
+                from PySide6.QtGui import QLinearGradient
+                y0 = bar.bottom() - bar.height() * (HOT_DB + 60) / 60
+                g = QLinearGradient(0, y0, 0, bar.top()); g.setColorAt(0, acc); g.setColorAt(1, hot_color(0))
+                p.fillRect(QRectF(bar.left(), bar.bottom() - bar.height() * frac, bar.width(), y0 - (bar.bottom() - bar.height() * frac)), g)
             p.restore()
             if self.wide:
                 p.setPen(text)
