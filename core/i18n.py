@@ -420,6 +420,8 @@ EN.update({   # klávesové zkratky (1.17)
     "Přetáhněte sem skladby nebo celou složku z Průzkumníka.": "Drag tracks or a whole folder here from File Explorer.",
     "Kliknutím seřadíte seznam podle tohoto sloupce, dalším kliknutím obráceně.": "Click to sort the list by this column, click again for reverse order.",
     "Vypnout řazení sloupců": "Turn off column sorting",
+    "Skladeb: {n}": "Tracks: {n}", "Celkem: {t}": "Total: {t}", "Označeno: {n} · {t}": "Selected: {n} · {t}",
+    "Počet skladeb v seznamu a jejich celková délka. Když označíte víc skladeb, ukáže se i jejich počet a délka.": "Number of tracks in the list and their total length. When you select several tracks, their number and length are shown too.",
     "Vrátit zpět": "Undo", "Vrátit zpět odebrání skladeb nebo změnu pořadí": "Undo removing tracks or changing the order",
     "Odebráno ze seznamu – skladby: {n}. Vrátit zpět můžete klávesou {k}.": "Removed from the list – tracks: {n}. You can undo it with {k}.",
     "Vráceno zpět původní pořadí skladeb.": "The previous track order has been restored.",

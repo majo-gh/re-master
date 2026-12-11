@@ -919,6 +919,7 @@ class RecordTab(QWidget):
         self.bplay = QPushButton(); self.bplay.clicked.connect(self.play_selected)   # vždy v okně přehrávače
         side.addWidget(self.bplay); self._play_ui()
         side.addStretch(1)
+        side.addWidget(list_total(self.files, lambda r: self.files.item(r).text()))
         side_w = QWidget(); side_w.setLayout(side); side.setContentsMargins(0, 0, 0, 0)
         self.side_w = side_w                         # šířku sjednotí Main pro všechny záložky
         h.addWidget(side_w)
@@ -1160,6 +1161,7 @@ class RemasterTab(QWidget):
         self.bcheck = QPushButton(tr("Zkontrolovat ticho")); self.bcheck.clicked.connect(self.check_silence)
         side.addLayout(with_help(self.bcheck, "silence"))
         side.addStretch(1)
+        side.addWidget(list_total(self.files, lambda r: self.files.item(r).text()))
         side_w = QWidget(); side_w.setLayout(side); side.setContentsMargins(0, 0, 0, 0)
         self.side_w = side_w                         # šířku sjednotí Main pro všechny záložky
         h.addWidget(side_w)
@@ -2267,6 +2269,68 @@ class MovableTable(QTableWidget):
             self.on_moved()
 
 
+_DUR = {}
+
+
+def track_seconds(path):
+    """Délka skladby v sekundách (z hlavičky souboru, pamatuje se); None, když ji nejde zjistit."""
+    try:
+        key = (path_key(path), os.path.getmtime(path))
+    except (OSError, TypeError, AttributeError):       # řádek se ještě plní
+        return None
+    if key not in _DUR:
+        try:
+            import soundfile as sf
+            _DUR[key] = sf.info(path).duration
+        except Exception:
+            try:
+                from mutagen import File
+                _DUR[key] = File(path).info.length
+            except Exception:
+                _DUR[key] = None
+    return _DUR[key]
+
+
+def list_total(table, path_of):
+    """Popisek pod tlačítky vedle seznamu: počet skladeb a jejich celková délka, u více označených i jejich součet.
+    Nezabírá místo seznamu a obnoví se sám po přidání, odebrání i označení skladeb."""
+    from core.audio_utils import fmt_time
+    lab = QLabel()
+    lab.setObjectName("listTotal")
+    lab.setStyleSheet("QLabel#listTotal { color: palette(placeholder-text); }")
+    lab.setToolTip(bubble(tr("Počet skladeb v seznamu a jejich celková délka. Když označíte víc skladeb, "
+                             "ukáže se i jejich počet a délka.")))
+    pending = []
+
+    def sums(rows):
+        secs = [track_seconds(path_of(r)) for r in rows]
+        return len(rows), sum(x for x in secs if x)
+
+    def update():
+        pending.clear()
+        try:
+            n, t = sums(range(table.rowCount()))
+        except RuntimeError:
+            return
+        lines = [tr("Skladeb: {n}", n=n), tr("Celkem: {t}", t=fmt_time(t))]
+        sel = sorted({i.row() for i in table.selectedIndexes()})
+        if len(sel) > 1:
+            k, ts = sums(sel)
+            lines.append(tr("Označeno: {n} · {t}", n=k, t=fmt_time(ts)))
+        lab.setText("\n".join(lines) if n else "")
+
+    def later(*_):
+        if not pending:
+            pending.append(1)
+            QTimer.singleShot(0, update)
+
+    m = table.model()
+    m.rowsInserted.connect(later); m.rowsRemoved.connect(later); m.modelReset.connect(later)
+    table.itemSelectionChanged.connect(later)
+    later()
+    return lab
+
+
 class ListUndo:
     """Vrátit zpět (výchozí Ctrl + Z): vrátí do seznamu naposledy odebrané skladby nebo předchozí pořadí
     (posun, přetažení, seřazení podle sloupce). Úpravy tagů napsané mezitím zůstanou. Skladby smazané
@@ -2625,6 +2689,7 @@ class TagTab(QWidget):
             if fn is not None and text == tr("Očíslovat dle pořadí"):
                 order_tip(b, tr("Očísluje skladby od 1 podle pořadí v seznamu (zvlášť pro každé album)."))
         side.addStretch(1)
+        side.addWidget(list_total(self.table, self._path))
         side_w = QWidget(); side_w.setLayout(side); side.setContentsMargins(0, 0, 0, 0)
         self.side_w = side_w                         # šířku sjednotí Main pro všechny záložky
         h.addWidget(side_w)
