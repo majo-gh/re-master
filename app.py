@@ -363,38 +363,46 @@ class WaveView(QWidget):
     BARS = 1600              # jemné rozlišení – zhruba jeden svislý proužek na pixel
 
     class _Done(QObject):
-        ready = Signal(str, object)
+        ready = Signal(str, object, int)
 
     def __init__(self):
         super().__init__()
         self.setMinimumHeight(80)
         self.peaks, self.frac, self.path = [], 0.0, None      # peaks = [(min, max), …] skutečného signálu
+        self.total = 0                                        # kolik proužků bude po načtení celé skladby
         self._done = self._Done(); self._done.ready.connect(self._ready)
         self.setCursor(Qt.PointingHandCursor)
 
     def load(self, path):
-        self.path, self.peaks, self.frac = path, [], 0.0
+        self.path, self.peaks, self.frac, self.total = path, [], 0.0, 0
         self.update()
 
         def job(p=path):
+            # průběh se načítá postupně – křivka se během načítání zleva doprava vybarvuje
             peaks = []
             try:
                 import soundfile as sf
                 info = sf.info(p)
                 step = max(1, info.frames // self.BARS)
+                total = min(self.BARS + 1, -(-info.frames // step))
                 for block in sf.blocks(p, blocksize=step, dtype="float32", always_2d=True):
+                    if self.path != p:
+                        return              # mezitím otevřená jiná skladba
                     if len(block):
                         mono = block.mean(axis=1)
                         peaks.append((float(mono.min()), float(mono.max())))
+                    if len(peaks) % 40 == 0:
+                        self._done.ready.emit(p, list(peaks[:total]), total)
+                self._done.ready.emit(p, peaks[:total], total)
             except Exception:
-                peaks = []          # formát, který soundfile nepřečte – průběh se jen nezobrazí
-            self._done.ready.emit(p, peaks[:self.BARS + 1])
+                self._done.ready.emit(p, [], 0)   # formát, který soundfile nepřečte – průběh se nezobrazí
         threading.Thread(target=job, daemon=True).start()
 
-    def _ready(self, path, peaks):
+    def _ready(self, path, peaks, total):
         if path == self.path:
             top = max((max(-lo, hi) for lo, hi in peaks), default=0)
             self.peaks = [(lo / top, hi / top) for lo, hi in peaks] if top > 0 else []
+            self.total = max(total, len(self.peaks))
             self.update()
 
     def set_progress(self, frac):
@@ -419,11 +427,13 @@ class WaveView(QWidget):
         acc = QColor(accent()); rest = QColor(acc); rest.setAlpha(110)  # nepřehraná část tlumeněji
         if not self.peaks:
             p.setPen(pal.color(QPalette.Mid)); p.drawLine(0, int(mid), W, int(mid)); p.end(); return
-        n = len(self.peaks); amp = mid - 3
+        n = self.total or len(self.peaks); have = len(self.peaks); amp = mid - 3
         split = self.frac * W
         lines_done, lines_rest = [], []
         for x in range(W):
             i0 = int(x * n / W); i1 = max(i0 + 1, int((x + 1) * n / W))
+            if i0 >= have:                  # ještě nenačtená část – zatím jen středová čára
+                p.setPen(pal.color(QPalette.Mid)); p.drawLine(QLineF(x, mid, W, mid)); break
             lo = min(v[0] for v in self.peaks[i0:i1]); hi = max(v[1] for v in self.peaks[i0:i1])
             ln = QLineF(x + 0.5, mid - hi * amp, x + 0.5, mid - lo * amp + 0.5)
             (lines_done if x < split else lines_rest).append(ln)
@@ -464,8 +474,7 @@ class PlayerDialog(QWidget):
         self.wave.seek.connect(lambda f: self.player.setPosition(int(f * self.player.duration())))
         self.slider = QSlider(Qt.Horizontal); self.slider.setRange(0, 0)
         self.time = QLabel("0:00 / 0:00"); self.time.setMinimumWidth(90); self.time.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
-        wrow = QHBoxLayout(); wrow.addWidget(self.wave, 1); wrow.addSpacing(90 + 6)   # stejně široké jako posuvník
-        lay.addLayout(wrow)
+        lay.addWidget(self.wave)          # přes celou šířku okna
         row = QHBoxLayout(); row.addWidget(self.slider, 1); row.addWidget(self.time)
         lay.addLayout(row)
         self.bplay = QPushButton(); self.bplay.clicked.connect(self.toggle)
