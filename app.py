@@ -2523,6 +2523,9 @@ class CdTab(QWidget):
         gl = QLabel(tr("Mezera pro všechny:")); side.addWidget(gl); side.addWidget(self.gap_all)
         b = QPushButton(tr("Nastavit všem")); b.clicked.connect(self.set_all_gaps); side.addWidget(b)
         self.gap_widgets = (gl, self.gap_all, b)
+        side.addSpacing(10)
+        self.bm3u = QPushButton(tr("Uložit seznam…")); self.bm3u.clicked.connect(self.save_m3u)
+        side.addLayout(with_help(self.bm3u, "m3u"))
         side.addStretch(1)
         side_w = QWidget(); side_w.setLayout(side); side.setContentsMargins(0, 0, 0, 0)
         self.side_w = side_w                         # šířku sjednotí Main pro všechny záložky
@@ -2797,6 +2800,42 @@ class CdTab(QWidget):
     def _files_menu(self, pos):
         files_menu(self, self.table, pos, [self.table.item(r, 4).text() for r in sel_rows(self.table)],
                    self.remove, self.delete_files)
+
+    def save_m3u(self):
+        """Seznam skladeb v aktuálním pořadí jako playlist M3U (UTF-8) – přehraje ho běžný přehrávač i autorádio."""
+        rows = [r for r in range(self.table.rowCount()) if self.table.item(r, 4)]
+        if not rows:
+            QMessageBox.information(self, tr("Playlist"), tr("Seznam je prázdný – nejprve přidejte skladby."))
+            return
+        first = self.table.item(rows[0], 4).text()
+        from core.audio_utils import safe_filename
+        name = safe_filename(self.album.text().strip() or tr("Playlist"))
+        start = os.path.join(os.path.dirname(first), name + ".m3u8")
+        path, _ = QFileDialog.getSaveFileName(self, tr("Uložit seznam"), start, tr("Playlist M3U (*.m3u8 *.m3u)"))
+        if not path:
+            return
+        if not path.lower().endswith((".m3u", ".m3u8")):
+            path += ".m3u8"
+        base = os.path.dirname(path)
+        lines = ["#EXTM3U"]
+        for r in rows:
+            f = self.table.item(r, 4).text()
+            mins = self.table.item(r, 2).text() if self.table.item(r, 2) else ""
+            try:
+                m, sec = mins.split(":"); secs = int(m) * 60 + int(sec)
+            except ValueError:
+                secs = -1
+            artist = self.table.item(r, 1).text() if self.table.item(r, 1) else ""
+            title = self.table.item(r, 0).text() if self.table.item(r, 0) else os.path.basename(f)
+            lines.append(f"#EXTINF:{secs},{artist + ' - ' if artist else ''}{title}")
+            try:
+                rel = os.path.relpath(f, base)       # relativní cesta: playlist funguje i po přesunu celé složky
+            except ValueError:
+                rel = f                              # jiný disk ve Windows
+            lines.append(rel if not rel.startswith("..") else f)
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write("\n".join(lines) + "\n")
+        self.bus.log.emit("cd", tr("Seznam uložen: {name} ({n} skladeb)", name=os.path.basename(path), n=len(rows)))
 
     def delete_files(self):
         res = trash_files(self, [self.table.item(r, 4).text() for r in sel_rows(self.table)])
