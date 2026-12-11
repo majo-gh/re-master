@@ -509,7 +509,7 @@ class PlayerDialog(QWidget):
         groove = pal.color(QPalette.Button).name(); mid = pal.color(QPalette.Mid).name(); acc = accent()
         self.slider.setStyleSheet(
             f"QSlider::groove:horizontal {{ height: 6px; background: {groove}; border: 1px solid {mid}; border-radius: 3px; }}"
-            f"QSlider::sub-page:horizontal {{ background: {acc}; border-radius: 3px; }}"
+            f"QSlider::sub-page:horizontal {{ background: {groove}; border: 1px solid {mid}; border-radius: 3px; }}"   # přehranou část ukazuje průběh nad ním
             f"QSlider::handle:horizontal {{ background: {acc}; width: 14px; margin: -5px 0; border-radius: 7px; }}")
         from banner import tab_icon
         self.bfirst.setIcon(tab_icon("playstart", icon_color()))
