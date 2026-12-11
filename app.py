@@ -414,11 +414,23 @@ class WaveView(QWidget):
         acc = QColor(accent()); dim = QColor(self.palette().color(QPalette.Mid))
         if not self.peaks:
             p.setPen(dim); p.drawLine(0, int(mid), r.width(), int(mid)); p.end(); return
-        n = len(self.peaks); w = r.width() / n
-        for i, v in enumerate(self.peaks):
-            h = max(1.5, v * (r.height() - 4))
-            col = acc if (i + 0.5) / n <= self.frac else dim
-            p.fillRect(QRectF(i * w + w * 0.15, mid - h / 2, max(1.0, w * 0.7), h), col)
+        # plná sinusovka: kmitá nahoru i dolů kolem středu, výška podle hlasitosti v daném místě;
+        # plocha mezi křivkou a středem je vyplněná (přehraná část v barvě motivu)
+        import math
+        from PySide6.QtGui import QPainterPath
+        n = len(self.peaks); W = r.width(); amp = mid - 2
+        cycles = max(20, W / 9)                       # počet kmitů přes celou šířku
+        path = QPainterPath(); path.moveTo(0, mid)
+        steps = int(W * 2)
+        for k in range(steps + 1):
+            x = W * k / steps
+            pos = x / W * (n - 1); i = int(pos); t = pos - i
+            v = self.peaks[i] * (1 - t) + self.peaks[min(i + 1, n - 1)] * t      # plynulá obálka
+            path.lineTo(x, mid - v * amp * math.sin(2 * math.pi * cycles * x / W))
+        path.lineTo(W, mid); path.closeSubpath()
+        split = self.frac * W
+        p.save(); p.setClipRect(QRectF(0, 0, split, r.height())); p.fillPath(path, acc); p.restore()
+        p.save(); p.setClipRect(QRectF(split, 0, W - split, r.height())); p.fillPath(path, dim); p.restore()
         p.setPen(QColor(self.palette().color(QPalette.Text)))
         x = int(self.frac * r.width()); p.drawLine(x, 0, x, r.height())
         p.end()
