@@ -318,6 +318,11 @@ class StereoMeter(QWidget):
         super().__init__()
         self.left = self.right = -60.0
         self.wide = True
+        self.clip = False          # přebuzení – sloupce krátce zčervenají
+
+    def set_clip(self, on):
+        if on != self.clip:
+            self.clip = on; self.update()
 
     def set_wide(self, wide):
         self.wide = wide; self.update()
@@ -354,7 +359,7 @@ class StereoMeter(QWidget):
             p.fillPath(path, groove); p.setPen(edge); p.drawPath(path)
             frac = max(0.0, min(1.0, (db + 60) / 60))
             fill = QRectF(bar.left(), bar.bottom() - bar.height() * frac, bar.width(), bar.height() * frac)
-            p.save(); p.setClipPath(path); p.fillRect(fill, acc); p.restore()
+            p.save(); p.setClipPath(path); p.fillRect(fill, QColor(ABORT_RED) if self.clip else acc); p.restore()
             if self.wide:
                 p.setPen(text)
                 p.drawText(QRectF(x, r.top(), bw, top_h), Qt.AlignCenter, f"{round(db)}")
@@ -727,6 +732,7 @@ class RecordTab(QWidget):
         # ukazatel hlasitosti s balistikou: rychlý náběh, pomalý pokles, překreslení 25× za sekundu –
         # jinak by skákal s každým blokem zvuku a blikal
         self._lvl_in, self._lvl_shown = -60.0, -60.0
+        self._clip_hit, self._clip_hold, self._clip_logged = False, 0, None     # hlídání přebuzení
         bus.level.connect(self._level_in)
         # ukazatel L/P pod záložkami vlevo (umístí ho Main); stejná balistika jako hlavní ukazatel
         self.side_meter = StereoMeter()
@@ -738,6 +744,8 @@ class RecordTab(QWidget):
         self.set_meter_mode()
 
     def _level_in(self, d):
+        if d >= -0.1:
+            self._clip_hit = True          # signál dosáhl 0 dBFS – přebuzení
         self._lvl_in = max(self._lvl_in, float(max(-60.0, min(0.0, d))))   # špička od posledního překreslení
 
     def _levels_in(self, left, right):
@@ -758,6 +766,27 @@ class RecordTab(QWidget):
             lr.append(n if n > sh else max(n, sh - 1.2))
         self._lr_in, self._lr_shown = [-60.0, -60.0], lr
         self.side_meter.set_levels(*lr)
+        # přebuzení: ukazatele na 2 s zčervenají, do protokolu jedna zpráva pro každou skladbu
+        if self._clip_hit:
+            self._clip_hit = False
+            if self._clip_hold == 0:
+                self._set_clip(True)
+            self._clip_hold = 50
+            name = self.now.text()
+            if name != self._clip_logged:
+                self._clip_logged = name
+                self.bus.log.emit("rec", tr("Pozor: přebuzení ve skladbě „{name}“ – úroveň dosáhla 0 dBFS, "
+                                            "zvuk může být zkreslený.", name=name))
+        elif self._clip_hold:
+            self._clip_hold -= 1
+            if self._clip_hold == 0:
+                self._set_clip(False)
+
+    def _set_clip(self, on):
+        red = (f"QProgressBar::chunk {{ background: {ABORT_RED}; border-radius: 3px; }}" if on else "")
+        self.meter.setStyleSheet(red); self.hmeter.setStyleSheet(red)
+        self.hmeter.setFormat(tr("%v dBFS – přebuzení") if on else "%v dBFS")
+        self.side_meter.set_clip(on)
 
     def set_meter_mode(self, under_tabs=None):
         """Ukazatel úrovně vodorovně nad seznamem, nebo svisle vlevo / vpravo podél seznamu (Nastavení);
