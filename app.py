@@ -4,9 +4,10 @@ import sys
 import threading
 import traceback
 
-from PySide6.QtCore import QObject, Qt, Signal, QSettings, QSize, QRect, QTimer, QUrl
+from PySide6.QtCore import QObject, QPoint, Qt, Signal, QSettings, QSize, QRect, QTimer, QUrl
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QIcon, QPalette, QDesktopServices
 from PySide6.QtWidgets import (
+    QFrame,
     QApplication, QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog, QFormLayout,
     QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMainWindow, QMessageBox,
     QPlainTextEdit, QProgressBar, QPushButton, QSpinBox, QTableWidget, QTableWidgetItem,
@@ -185,7 +186,7 @@ def with_keys(text):
     if "{" not in text:
         return text
     from core import shortcuts as sc
-    for a in ("up", "down", "add", "remove", "delete"):
+    for a in ("up", "down", "add", "remove", "delete", "find"):
         text = text.replace("{" + a + "}", sc.pretty(sc.key(a)))
     return text
 
@@ -767,6 +768,9 @@ def files_menu(parent, view, pos, paths, remove, delete, play=None, extra=()):
     if extra:
         menu.addSeparator()
     menu.addAction(tr("Přehrát"), play or (lambda: PlayerDialog.open(paths[0], parent)))
+    if getattr(view, "_search", None):
+        from core import shortcuts as _sc
+        menu.addAction(tr("Hledat v seznamu…") + "\t" + _sc.pretty(_sc.key("find")), view._search.open_bar)
     menu.addAction(tr("Otevřít složku"), lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(os.path.dirname(paths[0]))))
     menu.addSeparator()
     from core import shortcuts as sc
@@ -811,6 +815,9 @@ def refresh_key_tips(root):
     for t in root.findChildren(QTableWidget):
         if getattr(t, "_sort_apply", None):
             t._sort_apply()
+    for ed in root.findChildren(QWidget):
+        if ed.property("searchBox"):
+            ed._placeholder()
     for h in root.findChildren(_EmptyHint):
         h.refresh()
     if PlayerDialog._inst is not None:
@@ -899,7 +906,7 @@ class RecordTab(QWidget):
         # nabídka pravým tlačítkem a Shift+Delete: smazat nahrané skladby i z disku (do Koše)
         enable_files_menu(self.files, self._files_menu, self.delete_files)
         h = QHBoxLayout()
-        h.addWidget(self.files, 1)
+        h.addWidget(with_search(self.files, self), 1)
         side = QVBoxLayout(); side.setContentsMargins(0, 0, 0, 0)
         for b in list_buttons(self, self.files, self.remove_files, self.delete_files):
             side.addWidget(b)
@@ -1128,7 +1135,7 @@ class RemasterTab(QWidget):
         list_keys(self.files, lambda: self.remove(), lambda: self.add_files(), self)
         enable_file_drops(self, self._drop_paths, self.files)        # skladby i složky přetažené z Průzkumníka
         enable_files_menu(self.files, self._files_menu, self.delete_files)
-        h.addWidget(self.files, 1)
+        h.addWidget(with_search(self.files, self), 1)
         side = QVBoxLayout()
         for text, fn in ((tr("Přidat soubory…"), self.add_files), (tr("Přidat složku…"), self.add_folder)):
             b = QPushButton(text); b.clicked.connect(fn); side.addWidget(b)
@@ -1708,21 +1715,27 @@ class _InsertKey(QObject):
         self.pages = []
 
     @classmethod
-    def register(cls, page, fn):
+    def register(cls, page, fn, action="add"):
+        """action: "add" (přidat skladby) nebo "find" (hledat v seznamu) – klávesy z Nastavení."""
         if cls._inst is None:
             cls._inst = cls()
             QApplication.instance().installEventFilter(cls._inst)
-        cls._inst.pages.append((page, fn))
+        cls._inst.pages.append((page, fn, action))
 
     def eventFilter(self, obj, e):
         from PySide6.QtCore import QEvent
         from core import shortcuts
-        if e.type() != QEvent.KeyPress or shortcuts.action(e, shortcuts.LISTS) != "add":
+        if e.type() != QEvent.KeyPress:
+            return False
+        act = shortcuts.action(e, shortcuts.LISTS)
+        if act not in ("add", "find"):
             return False
         if QApplication.activeModalWidget() is not None or QApplication.activePopupWidget() is not None:
             return False
         fw = QApplication.focusWidget()
-        for page, fn in self.pages:
+        for page, fn, a in self.pages:
+            if a != act:
+                continue
             try:
                 if not page.isVisible():
                     continue
@@ -1732,6 +1745,137 @@ class _InsertKey(QObject):
             except RuntimeError:          # záložka už neexistuje (např. po změně jazyka)
                 continue
         return False
+
+
+def _plain(t):
+    """Text pro hledání: malá písmena bez diakritiky (hledání „cerveny“ najde „Červený“)."""
+    import unicodedata
+    return "".join(c for c in unicodedata.normalize("NFD", t.casefold()) if unicodedata.category(c) != "Mn")
+
+
+class _SearchBar(QFrame):
+    """Malé plovoucí okénko pro hledání (jako ve Firefoxu po Ctrl + F). Nezabírá místo: objeví se jen po klávese
+    pro hledání, za úchyt jde přetáhnout kamkoli na obrazovku (i mimo seznam), Esc nebo × ho zavře."""
+
+    def __init__(self, table):
+        from PySide6.QtWidgets import QLineEdit, QToolButton
+        super().__init__(table)
+        self.table = table
+        self.setObjectName("searchBar")
+        self.setAutoFillBackground(True)
+        h = QHBoxLayout(self); h.setContentsMargins(4, 5, 5, 5); h.setSpacing(6)
+        grip = QLabel("⠿"); grip.setCursor(Qt.SizeAllCursor); grip.setStyleSheet("color: #888780; font-size: 16px; padding: 0 2px;")
+        grip.setToolTip(tr("Přetažením okénko posunete kamkoli na obrazovku."))
+        grip.installEventFilter(self); self.grip = grip; self._drag = None
+        self.pos_key = None          # kde si pamatovat umístění (nastaví with_search)
+        h.addWidget(grip)
+        self.ed = QLineEdit(); self.ed.setClearButtonEnabled(True); self.ed.setMinimumWidth(220)
+        self.info = QLabel(""); self.info.setStyleSheet("color: #888780;")
+        close = QToolButton(); close.setText("✕"); close.setAutoRaise(True); close.setToolTip(tr("Zavřít hledání (Esc)"))
+        close.clicked.connect(self.close_bar)
+        h.addWidget(self.ed, 1); h.addWidget(self.info); h.addWidget(help_button("search")); h.addWidget(close)
+        self.ed.setProperty("searchBox", True)
+        self.ed._placeholder = self.placeholder
+        self.placeholder()
+        self.ed.textChanged.connect(self.apply)
+        self.ed.keyPressEvent = self._key
+        table.installEventFilter(self)
+        m = table.model()
+        m.rowsInserted.connect(lambda *_: QTimer.singleShot(0, self.apply))
+        m.rowsRemoved.connect(lambda *_: QTimer.singleShot(0, self.apply))
+        m.dataChanged.connect(lambda *_: self.ed.text() and self.apply())
+        table.selectionModel().selectionChanged.connect(self.drop_hidden)
+        self.hide()
+
+    def placeholder(self):
+        self.ed.setPlaceholderText(tr("Hledat v seznamu…"))
+
+    def open_bar(self):
+        if self.parent() is not self.table.window():           # samostatné okénko nad oknem aplikace
+            self.setParent(self.table.window(), Qt.Tool | Qt.FramelessWindowHint)
+        bg = self.table.palette().color(QPalette.Window).name()      # barvy podle aktuálního motivu
+        self.setStyleSheet(f"QFrame#searchBar {{ background: {bg}; border: 1px solid {accent()}; border-radius: 6px; }}")
+        self.place(); self.show(); self.raise_(); self.activateWindow()
+        self.ed.setFocus(); self.ed.selectAll()
+
+    def close_bar(self):
+        self.ed.clear(); self.hide()
+        if self.table.isVisible():
+            self.table.window().activateWindow(); self.table.setFocus()
+
+    def place(self):
+        """Umístění: naposledy přetažené místo na obrazovce, jinak pravý horní roh seznamu."""
+        self.adjustSize()
+        w = max(self.sizeHint().width(), 380); h = self.sizeHint().height()
+        hh = self.table.horizontalHeader()
+        p = self.table.mapToGlobal(QPoint(self.table.width() - w - 10, hh.height() + 6))
+        saved = QSettings("Hudebnik", "Hudebnik").value(self.pos_key) if self.pos_key else None
+        if saved:
+            try:
+                p = QPoint(*(int(v) for v in str(saved).split(",")))
+            except ValueError:
+                pass
+        scr = QApplication.screenAt(p) or QApplication.primaryScreen()      # monitor mezitím odpojený → zpět na obrazovku
+        r = scr.availableGeometry()
+        p = QPoint(max(r.left(), min(p.x(), r.right() - w)), max(r.top(), min(p.y(), r.bottom() - h)))
+        self.setGeometry(p.x(), p.y(), w, h)
+
+    def eventFilter(self, obj, e):
+        from PySide6.QtCore import QEvent
+        t = e.type()
+        if obj is self.table:
+            if t == QEvent.Hide and self.isVisible():       # jiná záložka nebo zavřené okno: hledání se zavře
+                self.close_bar()
+            return False
+        if obj is self.grip:               # přetahování okénka za úchyt – kamkoli na obrazovku
+            if t == QEvent.MouseButtonPress and e.button() == Qt.LeftButton:
+                self._drag = e.globalPosition().toPoint() - self.pos(); return True
+            if t == QEvent.MouseMove and self._drag is not None:
+                self.move(e.globalPosition().toPoint() - self._drag); return True
+            if t == QEvent.MouseButtonRelease and self._drag is not None:
+                self._drag = None
+                if self.pos_key:
+                    QSettings("Hudebnik", "Hudebnik").setValue(self.pos_key, f"{self.x()},{self.y()}")
+                return True
+        return False
+
+    def _key(self, e):
+        from PySide6.QtWidgets import QLineEdit
+        if e.key() == Qt.Key_Escape:
+            self.close_bar(); return
+        if e.key() in (Qt.Key_Down, Qt.Key_Return, Qt.Key_Enter):    # do seznamu na první nalezenou skladbu
+            for r in range(self.table.rowCount()):
+                if not self.table.isRowHidden(r):
+                    self.table.setFocus(); self.table.selectRow(r); return
+        QLineEdit.keyPressEvent(self.ed, e)
+
+    def apply(self, *_):
+        words = _plain(self.ed.text()).split()
+        t = self.table; n, shown = t.rowCount(), 0
+        for r in range(n):
+            ok = True
+            if words:
+                hay = " ".join(_plain(QTableWidgetItem.text(t.item(r, c)) if t.item(r, c) else "") for c in range(t.columnCount()))
+                ok = all(w in hay for w in words)
+            t.setRowHidden(r, not ok); shown += ok
+        self.info.setText(tr("{a} z {n}", a=shown, n=n) if words else "")
+        self.drop_hidden()
+
+    def drop_hidden(self, *_):
+        """Skryté (nenalezené) skladby nesmí zůstat označené – Odebrat / Smazat se jich nedotkne."""
+        from PySide6.QtCore import QItemSelectionModel
+        sm = self.table.selectionModel()
+        for r in {i.row() for i in sm.selectedIndexes() if self.table.isRowHidden(i.row())}:
+            sm.select(self.table.model().index(r, 0), QItemSelectionModel.Deselect | QItemSelectionModel.Rows)
+
+
+def with_search(table, page):
+    """Hledání v seznamu: plovoucí lišta nad seznamem, otevře ji klávesa z Nastavení (výchozí Ctrl + F)
+    nebo položka v nabídce pravého tlačítka. Vrací seznam beze změny – nezabírá žádné místo."""
+    table._search = _SearchBar(table)
+    table._search.pos_key = "ui/search_pos"     # místo okénka na obrazovce (společné pro všechny záložky)
+    _InsertKey.register(page, table._search.open_bar, "find")
+    return table
 
 
 def fit_small_columns(table, samples, pad=12):
@@ -2338,7 +2482,7 @@ class TagTab(QWidget):
         enable_files_menu(self.table, self._files_menu, self.delete_files)
         self.table.setIconSize(QSize(14, 14))
         self.table.itemChanged.connect(self._item_changed)
-        h.addWidget(self.table, 1)
+        h.addWidget(with_search(self.table, self), 1)
         side = QVBoxLayout()
         for text, fn in ((tr("Přidat soubory…"), self.add_files), (tr("Přidat složku…"), self.add_folder),
                          (tr("▲ Nahoru"), lambda: self.move(-1)), (tr("▼ Dolů"), lambda: self.move(1)),
@@ -2870,7 +3014,7 @@ class CdTab(QWidget):
         enable_file_drops(self, self.add_paths, self.table)
         enable_header_sort(self.table, {0: "text", 1: "text", 2: "time", 3: "num", 4: "text"}, self.update_total)
         enable_files_menu(self.table, self._files_menu, self.delete_files)
-        h.addWidget(self.table, 1)
+        h.addWidget(with_search(self.table, self), 1)
         side = QVBoxLayout()
         for text, fn in ((tr("Přidat soubory…"), self.add_files), (tr("Přidat složku…"), self.add_folder),
                          (tr("▲ Nahoru"), lambda: self.move(-1)), (tr("▼ Dolů"), lambda: self.move(1)),

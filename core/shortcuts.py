@@ -24,6 +24,7 @@ ACTIONS = (
     ("add", LISTS, "Přidat skladby do seznamu", "Ins"),
     ("remove", LISTS, "Odebrat označené skladby ze seznamu", "Del"),
     ("delete", LISTS, "Smazat označené skladby z disku (do Koše)", "Shift+Del"),
+    ("find", LISTS, "Hledat v seznamu", "Ctrl+F"),
     ("up", LISTS, "Posunout označenou skladbu nahoru", "Ctrl+Up"),
     ("down", LISTS, "Posunout označenou skladbu dolů", "Ctrl+Down"),
 )
