@@ -1576,18 +1576,73 @@ class _PathItem(QTableWidgetItem):
         return self.path
 
 
+class Levels(QObject):
+    """Měření hlasitosti (LUFS) a špičky skladeb na pozadí, výsledky se pamatují (cesta + čas změny)."""
+    done = Signal(str, object, object)
+    _inst = None
+
+    @classmethod
+    def get(cls):
+        if cls._inst is None:
+            cls._inst = cls()
+        return cls._inst
+
+    def __init__(self):
+        super().__init__()
+        import queue
+        self.q = queue.Queue(); self.cache = {}
+        threading.Thread(target=self._run, daemon=True).start()
+
+    def measure(self, path):
+        try:
+            key = (path_key(path), os.path.getmtime(path))
+        except OSError:
+            return
+        if key in self.cache:
+            QTimer.singleShot(0, lambda: self.done.emit(path, *self.cache[key]))
+        else:
+            self.q.put((path, key))
+
+    def _run(self):
+        import numpy as np
+        while True:
+            path, key = self.q.get()
+            if key not in self.cache:
+                try:
+                    import soundfile as sf, pyloudnorm as pyln
+                    x, sr = sf.read(path, dtype="float64", always_2d=True)
+                    lufs = pyln.Meter(sr).integrated_loudness(x)
+                    pk = float(np.abs(x).max()) if len(x) else 0.0
+                    self.cache[key] = (round(lufs, 1) if np.isfinite(lufs) else None,
+                                       round(20 * np.log10(pk), 1) if pk > 0 else None)
+                except Exception:
+                    try:     # MP3, M4A … přes společné načítání aplikace
+                        from core.audio_utils import load_audio, SR
+                        import pyloudnorm as pyln
+                        x = load_audio(path).astype(np.float64)
+                        lufs = pyln.Meter(SR).integrated_loudness(x); pk = float(np.abs(x).max())
+                        self.cache[key] = (round(lufs, 1) if np.isfinite(lufs) else None,
+                                           round(20 * np.log10(pk), 1) if pk > 0 else None)
+                    except Exception:
+                        self.cache[key] = (None, None)
+            self.done.emit(path, *self.cache[key])
+
+
 class FileTable(QTableWidget):
     """Seznam souborů vzhledem stejný jako tabulky na záložkách Tagy a Vypalování
     (záhlaví sloupců, mřížka, nízké řádky). Navenek se chová jako dřívější QListWidget."""
     itemDoubleClicked2 = Signal(object)
 
     def __init__(self):
-        super().__init__(0, 3)
-        self.setHorizontalHeaderLabels([tr("Název"), tr("Délka"), tr("Soubor")])
+        super().__init__(0, 5)
+        self.setHorizontalHeaderLabels([tr("Název"), tr("Délka"), "LUFS", tr("Špička"), tr("Soubor")])
+        self.horizontalHeaderItem(2).setToolTip(bubble(tr("Vnímaná hlasitost skladby v LUFS. Čím vyšší číslo (blíž k nule), tím hlasitější skladba. Streamovací služby používají −14 LUFS.")))
+        self.horizontalHeaderItem(3).setToolTip(bubble(tr("Nejvyšší špička skladby v dBFS. Hodnota 0,0 znamená, že skladba naráží na maximum a může být přebuzená – takovou hodnotu aplikace zvýrazní.")))
         hh = self.horizontalHeader()
         hh.setSectionResizeMode(0, QHeaderView.Stretch)
-        hh.setSectionResizeMode(2, QHeaderView.Stretch)
-        fit_small_columns(self, {1: "88:88"})
+        hh.setSectionResizeMode(4, QHeaderView.Stretch)
+        fit_small_columns(self, {1: "88:88", 2: "−88,8", 3: "−88,8"})
+        Levels.get().done.connect(self._levels)
         self.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.setSelectionMode(QAbstractItemView.ExtendedSelection)
         self.setEditTriggers(QAbstractItemView.NoEditTriggers)
@@ -1617,7 +1672,22 @@ class FileTable(QTableWidget):
         d = QTableWidgetItem("" if dur is None else f"{int(dur // 60)}:{int(dur % 60):02d}")
         d.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter)
         self.setItem(r, 1, d)
-        self.setItem(r, 2, QTableWidgetItem(path))
+        for c in (2, 3):
+            it = QTableWidgetItem("…"); it.setTextAlignment(Qt.AlignRight | Qt.AlignVCenter); self.setItem(r, c, it)
+        self.setItem(r, 4, QTableWidgetItem(path))
+        Levels.get().measure(path)
+
+    def _levels(self, path, lufs, peak):
+        """Výsledek měření hlasitosti (z vlákna na pozadí) – doplní řádky s touto skladbou."""
+        key = path_key(path)
+        num = lambda v: "" if v is None else f"{0.0 if abs(v) < 0.05 else v:.1f}".replace("-", "−").replace(".", ",")
+        for r in range(self.rowCount()):
+            if path_key(self.item(r).text()) != key:
+                continue
+            self.item(r, 2).setText(num(lufs)); self.item(r, 3).setText(num(peak))
+            hot = peak is not None and peak > -0.05
+            self.item(r, 3).setForeground(QColor("#F0A04B") if hot else self.palette().color(QPalette.Text))
+            self.item(r, 3).setToolTip(tr("Skladba naráží na maximum – může být přebuzená.") if hot else "")
 
     def currentItem(self):
         r = self.currentRow()

@@ -425,7 +425,7 @@ HELP = {
                     "Čím nižší číslo, tím tišší výsledek: −14 LUFS odpovídá hlasitosti streamovacích služeb a šetří dynamiku "
                     "i analogovou techniku, běžná komerční CD mívají −9 až −10 LUFS. *Max. špička* určuje, jak blízko maximu "
                     "(0 dBFS) smí být nejhlasitější místo skladby, doporučená hodnota −0,5 dBFS chrání před přebuzením. "
-                    "Pokud si nejste jistí, ponechte výchozí hodnoty −14 LUFS a −0,5 dBFS.",
+                    "Pokud si nejste jistí, ponechte výchozí hodnoty −14 LUFS a −0,5 dBFS. V seznamu skladeb vidíte u každé skladby její současnou hlasitost (sloupec *LUFS*) a nejvyšší špičku (sloupec *Špička*); špička 0,0 se zvýrazní, protože skladba může být přebuzená.",
         "verify": "Po vypálení aplikace přečte z disku seznam stop a CD-TEXT a porovná je s tím, co mělo být zapsáno.",
     },
     "en": {
@@ -456,7 +456,7 @@ HELP = {
                     "The lower the number, the quieter the result: −14 LUFS matches streaming services and preserves "
                     "dynamics as well as analog equipment, while typical commercial CDs are around −9 to −10 LUFS. Max. peak "
                     "sets how close to the maximum (0 dBFS) the loudest point of a track may get; the recommended −0.5 dBFS "
-                    "prevents clipping. If you're not sure, keep the defaults of −14 LUFS and −0.5 dBFS.",
+                    "prevents clipping. If you're not sure, keep the defaults of −14 LUFS and −0.5 dBFS. The track list shows each track's current loudness (*LUFS* column) and highest peak (*Peak* column); a peak of 0.0 is highlighted because the track may be clipping.",
         "verify": "After burning, the application reads the track list and CD-TEXT back from the disc and compares them with what should have been written.",
     },
 }
