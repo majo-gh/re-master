@@ -454,6 +454,10 @@ EN.update({   # klávesové zkratky (1.17)
     "Pořadí skladeb změníte přetažením myší nebo klávesami {u} / {d}.": "Change the order of tracks by dragging with the mouse or with the keys {u} / {d}.",
     "Očísluje skladby od 1 podle pořadí v seznamu (zvlášť pro každé album).": "Numbers the tracks from 1 in the order of the list (separately for each album).",
     "Nebo použijte tlačítko Přidat soubory… ({k}).": "Or use the Add files… button ({k}).",
+    "Zelená fajfka u názvu znamená, že je skladba hotová – remastering proběhl a výsledek je uložený ve výstupní složce. Kam se uložila, uvidíte po najetí myší na skladbu.": "A green check mark by the title means the track is done – it has been remastered and the result is saved in the output folder. Hover over the track to see where.",
+    "Hotovo – remasterováno do {path}": "Done – remastered to {path}",
+    "Zelená fajfka u názvu znamená, že jsou tagy skladby uložené. Oranžová tužka znamená, že změněné tagy ještě čekají na tlačítko *Uložit tagy*.": "A green check mark by the title means the track's tags are saved. An orange pencil means changed tags are still waiting for the *Save tags* button.",
+    "Hotovo – tagy jsou uložené": "Done – tags are saved",
 })
 
 

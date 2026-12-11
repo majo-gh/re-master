@@ -1207,7 +1207,7 @@ class RemasterTab(QWidget):
         self.cancel = threading.Event()
         lay = QVBoxLayout(self)
         h = QHBoxLayout()
-        self.files = FileTable()
+        self.files = FileTable(tr("Zelená fajfka u názvu znamená, že je skladba hotová – remastering proběhl a výsledek je uložený ve výstupní složce. Kam se uložila, uvidíte po najetí myší na skladbu."))
         list_keys(self.files, lambda: self.remove(), lambda: self.add_files(), self)
         ListUndo(self.files, self, lambda r: self.files.item(r).text(),
                  lambda kind, paths: self.gone.difference_update(path_key(p) for p in paths))
@@ -1536,6 +1536,13 @@ class RemasterTab(QWidget):
         # dál jdou jen skladby, které v seznamu zůstaly (odebrané během remasteringu ne)
         have = {self.files.item(i).text() for i in range(self.files.count())}
         out = [dst for src, dst in getattr(self, "produced", []) if src in have and os.path.isfile(dst)]
+        # zelená fajfka u hotových skladeb (zůstává i po posunu v seznamu)
+        for r in range(self.files.count()):
+            it = self.files.item(r)
+            dst = next((d for s_, d in getattr(self, "produced", []) if s_ == it.text() and os.path.isfile(d)), None)
+            if dst:
+                it.setIcon(done_icon())
+                it.setToolTip(tr("Hotovo – remasterováno do {path}", path=dst))
         if out:
             self.bus.remastered.emit(out)
             self.bus.log.emit("rm", tr("Původní a remasterovanou verzi porovnáte v přehrávači – tlačítko Přehrát, pak přepínač Původní / Remasterovaná."))
@@ -2224,9 +2231,11 @@ class FileTable(QTableWidget):
     (záhlaví sloupců, mřížka, nízké řádky). Navenek se chová jako dřívější QListWidget."""
     itemDoubleClicked2 = Signal(object)
 
-    def __init__(self):
+    def __init__(self, name_tip=""):
         super().__init__(0, 5)
         self.setHorizontalHeaderLabels([tr("Název"), tr("Délka"), "LUFS", tr("Špička"), tr("Soubor")])
+        if name_tip:
+            self.horizontalHeaderItem(0).setToolTip(bubble(name_tip))
         self.horizontalHeaderItem(2).setToolTip(bubble(tr("Vnímaná hlasitost skladby v LUFS. Čím vyšší číslo (blíž k nule), tím hlasitější skladba. Streamovací služby používají −14 LUFS.")))
         self.horizontalHeaderItem(3).setToolTip(bubble(tr("Nejvyšší špička skladby v dBFS. Hodnota 0,0 znamená, že skladba naráží na maximum a může být přebuzená – takovou hodnotu aplikace zvýrazní.")))
         hh = self.horizontalHeader()
@@ -2638,6 +2647,26 @@ def glyph_icon(color, glyph):
     return icon
 
 
+def done_icon():
+    """Zelená fajfka – skladba je hotová (remasterovaná, tagy uložené). Zelená ve všech vzhledech."""
+    from PySide6.QtGui import QPixmap, QPainter, QPen
+    from PySide6.QtCore import QPointF
+    icon = QIcon()
+    for size in (32, 96):
+        k = size / 32
+        pm = QPixmap(size, size); pm.fill(Qt.transparent)
+        p = QPainter(pm); p.setRenderHint(QPainter.Antialiasing)
+        p.setPen(Qt.NoPen); p.setBrush(QColor(DONE_GREEN)); p.drawEllipse(QPointF(16 * k, 16 * k), 13 * k, 13 * k)
+        pen = QPen(QColor("#FFFFFF"), 3.4 * k); pen.setCapStyle(Qt.RoundCap); pen.setJoinStyle(Qt.RoundJoin); p.setPen(pen)
+        p.drawPolyline([QPointF(10 * k, 16.5 * k), QPointF(14.5 * k, 21 * k), QPointF(22 * k, 12 * k)])
+        p.end()
+        icon.addPixmap(pm)
+    return icon
+
+
+DONE_GREEN = "#2EA44F"
+
+
 def pending_icon(color="#EF9F27"):
     """Malá oranžová tužka – tag skladby je změněný a čeká na uložení."""
     from PySide6.QtGui import QPixmap, QPainter, QPen
@@ -2813,6 +2842,7 @@ class TagTab(QWidget):
         self.chain = None          # funkce z hlavního okna: je zapnuté předávání do další záložky?
         self.meta = {}             # cesta -> dict(albumartist, cover: None=beze změny / bytes / b"" = odebrat, has_cover)
         self.orig = {}             # cesta -> tagy uložené v souboru (pro ikonu „čeká na uložení“ a Neukládat tag)
+        self.saved = set()         # cesty skladeb, jejichž tagy se v této relaci uložily (zelená fajfka)
         self._pending_busy = False
         self.result = None
         lay = QVBoxLayout(self)
@@ -2858,6 +2888,7 @@ class TagTab(QWidget):
         h = QHBoxLayout()
         self.table = MovableTable(0, len(self.COLS))
         self.table.setHorizontalHeaderLabels([tr(c) for c in self.COLS])
+        self.table.horizontalHeaderItem(self.C_TITLE).setToolTip(bubble(tr("Zelená fajfka u názvu znamená, že jsou tagy skladby uložené. Oranžová tužka znamená, že změněné tagy ještě čekají na tlačítko *Uložit tagy*.")))
         compact_rows(self.table)   # kompaktní řádky
         order_tip(self.table)
         hh = self.table.horizontalHeader()
@@ -3205,8 +3236,10 @@ class TagTab(QWidget):
         self._pending_busy = True                  # setIcon vyvolá itemChanged
         try:
             on = self.is_pending(r)
-            it.setIcon(pending_icon() if on else QIcon())
-            it.setToolTip(tr("Změněné tagy čekají na uložení") if on else "")
+            done = not on and self._path(r) in self.saved
+            it.setIcon(pending_icon() if on else done_icon() if done else QIcon())
+            it.setToolTip(tr("Změněné tagy čekají na uložení") if on
+                          else tr("Hotovo – tagy jsou uložené") if done else "")
         finally:
             self._pending_busy = False
 
@@ -3330,7 +3363,7 @@ class TagTab(QWidget):
         self.bsave.setEnabled(False); self.bclear.setEnabled(False)
         self.bar.setRange(0, n); self.bar.setValue(0)
         bus = self.bus
-        self.result = dict(ok=0, n=n, paths={}, old={r: p for r, _, p, _, _ in items})
+        self.result = dict(ok=0, n=n, paths={}, saved=set(), old={r: p for r, _, p, _, _ in items})
 
         def job():
             from core import tags
@@ -3343,6 +3376,7 @@ class TagTab(QWidget):
                         p = tags.rename(p, d, pattern)
                     self.result["paths"][r] = p
                     self.result["ok"] += 1
+                    self.result["saved"].add(p)
                 except ValueError:
                     self.result["paths"][r] = p
                     bus.log.emit("tag", tr("{name}: formát WAV tagy nepodporuje – přeskočeno", name=name))
@@ -3368,6 +3402,9 @@ class TagTab(QWidget):
             r = row_of.get(old)
             if r is not None:
                 live[i] = p
+                self.saved.discard(old)
+                if p in res.get("saved", ()):
+                    self.saved.add(p)
                 m = self.meta.pop(old, {})
                 if m.get("cover") is not None:
                     m["has_cover"] = bool(m["cover"]); m["cover"] = None
