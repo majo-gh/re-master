@@ -84,6 +84,9 @@ class SettingsDialog(QDialog):
         self.remember = QCheckBox(tr("Pamatovat si přidané soubory v záložkách"))
         self.remember.setChecked(self.s.value("ui/remember_files", "true") == "true")
         tf.addRow("", ui.with_help(self.remember, "remember"))
+        self.header_sort = QCheckBox(tr("Vypnout řazení sloupců"))
+        self.header_sort.setChecked(self.s.value("ui/header_sort", "true") != "true")
+        tf.addRow("", ui.with_help(self.header_sort, "header_sort"))
         self.chain = QCheckBox(tr("Přidávat zpracované soubory do dalších záložek"))
         self.chain.setChecked(self.s.value("flow/chain", "true") == "true")
         tf.addRow("", ui.with_help(self.chain, "chain"))
@@ -407,8 +410,6 @@ class SettingsDialog(QDialog):
         self.s.setValue("rec/source", self.source.currentData())
         from core import shortcuts as sc
         sc.set_keys({a: ed.key for a, ed in self.key_edits.items()})
-        import sys as _sys
-        _sys.modules[type(self.main).__module__].refresh_key_tips(self.main)
         self.s.setValue("rec/auto_quiet", "true" if self.auto_quiet.isChecked() else "false")
         self.s.setValue("rec/skip_ads", "true" if self.skip_ads.isChecked() else "false")
         self.s.setValue("rec/meter", "horizontal" if self.meter_h.isChecked() else "left" if self.meter_l.isChecked() else "vertical")
@@ -432,9 +433,13 @@ class SettingsDialog(QDialog):
         self.s.setValue("widget/compact", "true" if self.w_compact.isChecked() else "false")
         self.s.setValue("widget/transparency", self.w_op.value())
         self.s.setValue("widget/top", "true" if self.w_top.isChecked() else "false")
+        self.s.setValue("ui/header_sort", "false" if self.header_sort.isChecked() else "true")
         self.s.setValue("ui/remember_files", "true" if self.remember.isChecked() else "false")
         for ev, c in self.snd.items():
             self.s.setValue(f"notify/{ev}", c.currentData() if c.currentData() != CUSTOM else "")
+        self.s.sync()
+        import sys as _sys
+        _sys.modules[type(self.main).__module__].refresh_key_tips(self.main)   # klávesy a řazení v textech hned
         self.accept()
         self.main.apply_settings(theme="dark" if self.dark.isChecked() else "gray" if self.gray.isChecked() else "light",
                                  lang=self.lang.currentData(), accent_name=self.accent.currentData())

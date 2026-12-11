@@ -808,6 +808,9 @@ def refresh_key_tips(root):
         hk = w.property("helpKey")
         if hk:
             w.setToolTip(bubble(with_keys(help_text(hk))))
+    for t in root.findChildren(QTableWidget):
+        if getattr(t, "_sort_apply", None):
+            t._sort_apply()
     for h in root.findChildren(_EmptyHint):
         h.refresh()
     if PlayerDialog._inst is not None:
@@ -1644,6 +1647,8 @@ class _ListKeys(QObject):
         if fn:
             if a in ("up", "down"):
                 fn()                     # posun hned, ať jde držet klávesu
+                if getattr(obj, "_sort_reset", None):
+                    obj._sort_reset()
                 from PySide6.QtCore import QItemSelectionModel
                 r = obj.currentRow()     # označená zůstane jen posunutá skladba
                 if r >= 0:
@@ -1885,6 +1890,87 @@ class Levels(QObject):
             self.done.emit(path, *self.cache[key])
 
 
+def _sort_key(kind, it):
+    """Klíč pro řazení buňky: text (čísla v názvech přirozeně: 2 < 10), čas m:ss, číslo (−14,2). Prázdné vždy na konec."""
+    import re
+    t = (it.data(Qt.DisplayRole) or "").strip() if it is not None else ""
+    if kind == "time":
+        d = it.data(Qt.UserRole) if it is not None else None
+        if isinstance(d, (int, float)):
+            return (0, float(d))
+        m = re.fullmatch(r"(\d+):(\d\d)", t)
+        return (0, int(m[1]) * 60 + int(m[2])) if m else (1, 0)
+    if kind == "num":
+        try:
+            return (0, float(t.replace("−", "-").replace(",", ".")))
+        except ValueError:
+            return (1, 0)
+    if not t or t == "–":
+        return (1, [])
+    return (0, [(0, int(x), "") if x.isdigit() else (1, 0, x) for x in re.split(r"(\d+)", t.casefold()) if x])
+
+
+def enable_header_sort(table, kinds, on_sorted=None):
+    """Kliknutí na záhlaví sloupce seřadí seznam podle něj (další kliknutí obráceně).
+    Seřadí se jednou – pořadí jde pak dál měnit ručně (myší, klávesami); šipka v záhlaví pak zmizí."""
+    hh = table.horizontalHeader()
+    state = {"col": None, "desc": False}
+    tips = {c: table.horizontalHeaderItem(c).toolTip() for c in kinds if table.horizontalHeaderItem(c) is not None}
+
+    def apply():
+        """Zapnutí / vypnutí řazení podle Nastavení (Vzhled a chování)."""
+        on = QSettings("Hudebnik", "Hudebnik").value("ui/header_sort", "true") == "true"
+        hh.setSectionsClickable(on)
+        tip = tr("Kliknutím seřadíte seznam podle tohoto sloupce, dalším kliknutím obráceně.")
+        for c, old in tips.items():
+            new = old if not on else bubble(tip) if not old else old.replace("</td></tr></table>", "<br><br>" + tip + "</td></tr></table>")
+            table.horizontalHeaderItem(c).setToolTip(new)
+        if not on:
+            reset()
+
+    def clicked(c):
+        if c not in kinds or table.rowCount() < 2 or not hh.sectionsClickable():
+            return
+        state["desc"] = (not state["desc"]) if state["col"] == c else False
+        state["col"] = c
+        n, cols = table.rowCount(), table.columnCount()
+        order = sorted(range(n), key=lambda r: _sort_key(kinds[c], table.item(r, c)), reverse=state["desc"])
+        if state["desc"]:            # prázdné hodnoty i obráceně na konec
+            order = [r for r in order if _sort_key(kinds[c], table.item(r, c))[0] == 0] + \
+                    [r for r in order if _sort_key(kinds[c], table.item(r, c))[0] != 0]
+        sel = {r for r in (i.row() for i in table.selectedIndexes())}
+        cur = table.currentRow()
+        blocked = table.blockSignals(True)
+        rows = [[QTableWidget.takeItem(table, r, k) for k in range(cols)] for r in range(n)]   # FileTable má vlastní takeItem(row)
+        for new, old in enumerate(order):
+            for k, it in enumerate(rows[old]):
+                table.setItem(new, k, it)
+        table.blockSignals(blocked)
+        table.clearSelection()
+        from PySide6.QtCore import QItemSelectionModel
+        for new, old in enumerate(order):
+            if old in sel:
+                table.selectionModel().select(table.model().index(new, 0), QItemSelectionModel.Select | QItemSelectionModel.Rows)
+            if old == cur:
+                table.selectionModel().setCurrentIndex(table.model().index(new, 0), QItemSelectionModel.NoUpdate)
+        hh.setSortIndicatorShown(True)
+        # šipka nahoru = od nejmenšího (jako v Průzkumníku); styl Fusion kreslí šipky obráceně
+        hh.setSortIndicator(c, Qt.AscendingOrder if state["desc"] else Qt.DescendingOrder)
+        if on_sorted:
+            on_sorted()
+
+    def reset(*_):
+        """Ruční změna pořadí nebo nové skladby: seznam už není seřazený – šipka zmizí."""
+        state["col"] = None
+        hh.setSortIndicatorShown(False)
+
+    hh.sectionClicked.connect(clicked)
+    table.model().rowsInserted.connect(reset)
+    table._sort_reset = reset
+    table._sort_apply = apply
+    apply()
+
+
 class FileTable(QTableWidget):
     """Seznam souborů vzhledem stejný jako tabulky na záložkách Tagy a Vypalování
     (záhlaví sloupců, mřížka, nízké řádky). Navenek se chová jako dřívější QListWidget."""
@@ -1906,6 +1992,7 @@ class FileTable(QTableWidget):
         self.setIconSize(QSize(12, 12))           # malá ikonka výsledku kontroly ticha – řádek zůstane nízký
         compact_rows(self)
         self.cellDoubleClicked.connect(lambda r, c: self.itemDoubleClicked2.emit(self.item(r)))
+        enable_header_sort(self, {0: "text", 1: "time", 2: "num", 3: "num", 4: "text"})
 
     # --- rozhraní jako QListWidget (položka = buňka s názvem, text() = cesta)
     def count(self):
@@ -2008,6 +2095,8 @@ class MovableTable(QTableWidget):
         for k in range(len(rows)):
             self.selectionModel().select(self.model().index(target + k, 0),
                                          QItemSelectionModel.Select | QItemSelectionModel.Rows)
+        if getattr(self, "_sort_reset", None):
+            self._sort_reset()
         if self.on_moved:
             self.on_moved()
 
@@ -2244,6 +2333,8 @@ class TagTab(QWidget):
         list_keys(self.table, lambda: self.remove(), lambda: self.add_files(), self, self.move)
         from core import tags as _t
         enable_file_drops(self, self.add_paths, self.table, _t.TAG_EXT, self.set_cover_file)
+        enable_header_sort(self.table, {self.C_NO: "num", self.C_TITLE: "text", self.C_ARTIST: "text", self.C_ALBUM: "text",
+                                        self.C_YEAR: "num", self.C_GENRE: "text", self.C_COVER: "text", self.C_FILE: "text"})
         enable_files_menu(self.table, self._files_menu, self.delete_files)
         self.table.setIconSize(QSize(14, 14))
         self.table.itemChanged.connect(self._item_changed)
@@ -2590,6 +2681,7 @@ class TagTab(QWidget):
                 self.table.removeRow(r)
 
     def move(self, step):
+        self.table._sort_reset()          # ruční posun: seznam už není seřazený podle sloupce
         r = self.table.currentRow(); t = r + step
         if r < 0 or not 0 <= t < self.table.rowCount():
             return
@@ -2776,6 +2868,7 @@ class CdTab(QWidget):
         self.table.itemChanged.connect(lambda *_: self.update_total())
         list_keys(self.table, lambda: self.remove(), lambda: self.add_files(), self, self.move)
         enable_file_drops(self, self.add_paths, self.table)
+        enable_header_sort(self.table, {0: "text", 1: "text", 2: "time", 3: "num", 4: "text"}, self.update_total)
         enable_files_menu(self.table, self._files_menu, self.delete_files)
         h.addWidget(self.table, 1)
         side = QVBoxLayout()
@@ -3054,6 +3147,7 @@ class CdTab(QWidget):
             self.add_paths([os.path.join(d, f) for f in os.listdir(d)])
 
     def move(self, step):
+        self.table._sort_reset()          # ruční posun: seznam už není seřazený podle sloupce
         r = self.table.currentRow(); t = r + step
         if r < 0 or not 0 <= t < self.table.rowCount():
             return
