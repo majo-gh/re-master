@@ -584,6 +584,9 @@ class RecordTab(QWidget):
         side = QVBoxLayout(); side.setContentsMargins(0, 0, 0, 0)
         for b in list_buttons(self, self.files, self.remove_files, self.delete_files):
             side.addWidget(b)
+        side.addSpacing(10)
+        self.bplay = QPushButton(); self.bplay.clicked.connect(self.play_selected)   # vždy v okně přehrávače
+        side.addWidget(self.bplay); self._play_ui()
         side.addStretch(1)
         side_w = QWidget(); side_w.setLayout(side); side.setContentsMargins(0, 0, 0, 0)
         self.side_w = side_w                         # šířku sjednotí Main pro všechny záložky
@@ -645,6 +648,17 @@ class RecordTab(QWidget):
 
     def _files_menu(self, pos):
         files_menu(self, self.files, pos, self._sel_paths(), self.remove_files, self.delete_files)
+
+    def _play_ui(self):
+        from banner import tab_icon
+        self.bplay.setText(tr("Přehrát")); self.bplay.setIcon(tab_icon("play", icon_color()))
+
+    def play_selected(self):
+        it = self.files.currentItem() or (self.files.item(0) if self.files.count() else None)
+        if it is None:
+            QMessageBox.information(self, tr("Záznam"), tr("Vyberte v seznamu skladbu, kterou chcete přehrát."))
+            return
+        PlayerDialog.open(it.text(), self)
 
     def remove_files(self):
         """Odebere označené skladby ze seznamu. Už předané do Remasteringu odtud zmizí také."""
@@ -780,7 +794,6 @@ class RemasterTab(QWidget):
         self.side_w = side_w                         # šířku sjednotí Main pro všechny záložky
         h.addWidget(side_w)
         lay.addLayout(h, 3)
-        self.player = None
         self.checking = False
         self.files.itemDoubleClicked2.connect(lambda it: self.play(it.text()))
         self._play_ui(False)
@@ -887,16 +900,13 @@ class RemasterTab(QWidget):
             self.files.takeItem(r)
 
     # --- poslech vybrané skladby
-    def _play_ui(self, playing):
+    # --- poslech vybrané skladby – vždy v okně přehrávače
+    def _play_ui(self, playing=False):
         from banner import tab_icon
-        self.bplay.setText(tr("Zastavit přehrávání") if playing else tr("Přehrát"))
-        self.bplay.setIcon(tab_icon("stopfill", ABORT_RED) if playing else tab_icon("play", icon_color()))
+        self.bplay.setText(tr("Přehrát"))
+        self.bplay.setIcon(tab_icon("play", icon_color()))
 
     def toggle_play(self):
-        from PySide6.QtMultimedia import QMediaPlayer
-        if self.player and self.player.playbackState() == QMediaPlayer.PlayingState:
-            self.player.stop()
-            return
         it = self.files.currentItem() or (self.files.item(0) if self.files.count() else None)
         if it is None:
             QMessageBox.information(self, tr("Remastering"), tr("Vyberte v seznamu skladbu, kterou chcete přehrát."))
@@ -904,20 +914,7 @@ class RemasterTab(QWidget):
         self.play(it.text())
 
     def play(self, path):
-        from PySide6.QtMultimedia import QMediaPlayer, QAudioOutput
-        from PySide6.QtCore import QUrl
-        if self.player is None:
-            self.player = QMediaPlayer(self)
-            self.audio_out = QAudioOutput(self)
-            self.player.setAudioOutput(self.audio_out)
-            self.player.playbackStateChanged.connect(
-                lambda st: self._play_ui(st == QMediaPlayer.PlayingState))
-            self.player.errorOccurred.connect(
-                lambda *_: self.bus.log.emit("rm", tr("Skladbu nelze přehrát: {e}", e=self.player.errorString())))
-        self.player.stop()
-        self.player.setSource(QUrl.fromLocalFile(path))
-        self.player.play()
-        self.status.setText(tr("Přehrávám: {name}", name=os.path.basename(path)))
+        PlayerDialog.open(path, self)
 
     # --- kontrola ticha na začátku a konci
     def check_silence(self):
@@ -3101,12 +3098,17 @@ class Main(QMainWindow):
         # zastavení – červená ikona ve všech vzhledech (jako Přerušit zápis)
         for btn in (self.rec.bstop, self.rm.bstop):
             btn.setIcon(tab_icon("stopfill", ABORT_RED))
-        pl = self.rm.player
-        self.rm._play_ui(bool(pl) and pl.playbackState() == pl.PlaybackState.PlayingState)
+        self.rm._play_ui(); self.rec._play_ui()
 
     def tab_busy(self, tab, busy):
         """Probíhající proces: oranžová tečka u ikony záložky."""
         self._tab_busy[tab] = bool(busy)
+        # Přehrát není dostupné během záznamu ani remasteringu; záznam navíc přehrávač zastaví,
+        # aby se přehrávaná skladba nenahrála
+        locked = self._tab_busy.get("rec") or self._tab_busy.get("rm")
+        self.rec.bplay.setEnabled(not locked); self.rm.bplay.setEnabled(not locked)
+        if tab == "rec" and busy and PlayerDialog._inst is not None:
+            PlayerDialog._inst.player.pause()
         self.update_tab_icons()
 
     version = VERSION
