@@ -596,8 +596,24 @@ class PlayerDialog(QWidget):
         self.blast = QPushButton(tr("Posledních 6 s")); self.blast.clicked.connect(self.play_last)
         brow = QHBoxLayout(); brow.addWidget(self.bfirst, 1); brow.addWidget(self.bplay, 2); brow.addWidget(self.blast, 1)
         self.keys_help = help_button("player_keys"); brow.addWidget(self.keys_help)
-        self.keys_changed()
         lay.addLayout(brow)
+        # hlasitost poslechu a opakování (pamatují se)
+        st = QSettings("Hudebnik", "Hudebnik")
+        self.bmute = QPushButton(); self.bmute.setCheckable(True); self.bmute.setFixedWidth(36)
+        self.bmute.setChecked(st.value("player/mute", "false") == "true"); self.bmute.toggled.connect(self._vol_changed)
+        self.vol = QSlider(Qt.Horizontal); self.vol.setRange(0, 100); self.vol.setFixedWidth(150)
+        self.vol.setValue(int(st.value("player/volume", 80))); self.vol.valueChanged.connect(self._vol_changed)
+        self.vol_lbl = QLabel(); self.vol_lbl.setMinimumWidth(44)
+        self.brepeat = QPushButton(tr("Opakovat")); self.brepeat.setCheckable(True)
+        self.brepeat.setChecked(st.value("player/repeat", "false") == "true")
+        self.brepeat.toggled.connect(lambda on: QSettings("Hudebnik", "Hudebnik").setValue("player/repeat", "true" if on else "false"))
+        self.brepeat.toggled.connect(lambda *_: self._style())
+        vrow = QHBoxLayout(); vrow.setSpacing(6)
+        vrow.addWidget(QLabel(tr("Hlasitost:"))); vrow.addWidget(self.bmute); vrow.addWidget(self.vol); vrow.addWidget(self.vol_lbl)
+        vrow.addStretch(1); vrow.addWidget(self.brepeat)
+        lay.addLayout(vrow)
+        self.keys_changed()
+        self._volume()
         self._dragging = False
         self.slider.sliderPressed.connect(lambda: setattr(self, "_dragging", True))
         self.slider.sliderReleased.connect(self._seek_released)
@@ -618,6 +634,14 @@ class PlayerDialog(QWidget):
         seg = (f"QPushButton {{ background: {btn}; border: 1px solid {mid}; padding: 4px 12px; color: {txt}; }}"
                f"QPushButton:checked {{ background: {acc}; border-color: {acc}; color: white; font-weight: bold; }}")
         self.borig.setStyleSheet(seg + "QPushButton { border-top-left-radius: 4px; border-bottom-left-radius: 4px; border-right: none; }")
+        self.vol.setStyleSheet(
+            f"QSlider::groove:horizontal {{ height: 6px; background: {groove}; border: 1px solid {mid}; border-radius: 3px; }}"
+            f"QSlider::sub-page:horizontal {{ background: {acc}; border: 1px solid {acc}; border-radius: 3px; }}"
+            f"QSlider::handle:horizontal {{ background: {acc}; width: 14px; margin: -5px 0; border-radius: 7px; }}")
+        self.brepeat.setStyleSheet(seg + "QPushButton { border-radius: 4px; }")
+        self.bmute.setStyleSheet(seg + "QPushButton { border-radius: 4px; padding: 4px; }")
+        from banner import tab_icon as _ti
+        self.brepeat.setIcon(_ti("repeat", "white" if self.brepeat.isChecked() else icon_color()))
         self.brm.setStyleSheet(seg + "QPushButton { border-top-right-radius: 4px; border-bottom-right-radius: 4px; }")
         from banner import tab_icon
         self.bfirst.setIcon(tab_icon("playstart", icon_color()))
@@ -655,6 +679,9 @@ class PlayerDialog(QWidget):
 
     def _media_status(self, st):
         from PySide6.QtMultimedia import QMediaPlayer
+        if st == QMediaPlayer.EndOfMedia and self.brepeat.isChecked() and self.stop_at is None:
+            self.player.setPosition(0); self.player.play()          # opakovat skladbu dokola
+            return
         if st in (QMediaPlayer.LoadedMedia, QMediaPlayer.BufferedMedia) and self._seek_to is not None:
             self.player.setPosition(self._seek_to); self._seek_to = None
             if self._resume:
@@ -670,7 +697,17 @@ class PlayerDialog(QWidget):
                 g = 10 ** (-diff / 20)
             elif diff < 0 and not on_rm:
                 g = 10 ** (diff / 20)
-        self.out.setVolume(g)
+        self.out.setVolume(g * self.vol.value() / 100)
+        self.out.setMuted(self.bmute.isChecked())
+        from banner import tab_icon
+        self.bmute.setIcon(tab_icon("mute" if self.bmute.isChecked() or not self.vol.value() else "volume",
+                                    "white" if self.bmute.isChecked() else icon_color()))
+        self.vol_lbl.setText(f"{self.vol.value()} %")
+
+    def _vol_changed(self, *_):
+        st = QSettings("Hudebnik", "Hudebnik")
+        st.setValue("player/volume", self.vol.value()); st.setValue("player/mute", "true" if self.bmute.isChecked() else "false")
+        self._volume()
 
     def toggle(self):
         from PySide6.QtMultimedia import QMediaPlayer
@@ -730,6 +767,13 @@ class PlayerDialog(QWidget):
         elif a == "compare" and self.pair:
             self._switch(0 if path_key(self.path) == path_key(self.pair["dst"]) else 1)
             (self.brm if path_key(self.path) == path_key(self.pair["dst"]) else self.borig).setChecked(True)
+        elif a in ("vol_up", "vol_down"):
+            self.bmute.setChecked(False)
+            self.vol.setValue(self.vol.value() + (5 if a == "vol_up" else -5))
+        elif a == "mute":
+            self.bmute.toggle()
+        elif a == "repeat":
+            self.brepeat.toggle()
         elif a == "close":
             self.close()
         else:
@@ -739,10 +783,14 @@ class PlayerDialog(QWidget):
         """Po změně kláves v Nastavení: nápověda a popisky tlačítek ukazují aktuální klávesy."""
         from core import shortcuts as sc
         self.keys_help.setToolTip(bubble("*" + tr("Klávesové zkratky přehrávače") + "*\n" + sc.help_lines(sc.PLAYER)
-                                         + "\n\n" + tr("Klávesy si můžete změnit v Nastavení → Klávesové zkratky.")))
+                                         + "\n\n" + tr("*Hlasitost* a *Opakovat* si přehrávač pamatuje i po zavření.")
+                                         + "\n" + tr("Klávesy si můžete změnit v Nastavení → Klávesové zkratky.")))
         self.bplay.setToolTip(tr("Přehrát / pozastavit") + f" ({sc.pretty(sc.key('play'))})")
         self.bfirst.setToolTip(tr("Přehraje začátek skladby – kontrola ticha na začátku") + f" ({sc.pretty(sc.key('first'))})")
         self.blast.setToolTip(tr("Přehraje konec skladby – kontrola ticha na konci") + f" ({sc.pretty(sc.key('last'))})")
+        self.bmute.setToolTip(tr("Ztlumit / zrušit ztlumení") + f" ({sc.pretty(sc.key('mute'))})")
+        self.vol.setToolTip(tr("Hlasitost poslechu") + f" ({sc.pretty(sc.key('vol_up'))} / {sc.pretty(sc.key('vol_down'))})")
+        self.brepeat.setToolTip(tr("Po skončení přehrát skladbu znovu od začátku") + f" ({sc.pretty(sc.key('repeat'))})")
 
     def closeEvent(self, e):
         self.player.stop()

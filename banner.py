@@ -573,6 +573,20 @@ def tab_icon(kind, color, busy=False, size=18):
         path = QPainterPath(QPointF(3, 3.5)); path.lineTo(11.5, 9); path.lineTo(3, 14.5); path.closeSubpath()
         p.drawPath(path)
         p.drawLine(QPointF(14.5, 3.5), QPointF(14.5, 14.5))
+    elif kind in ("volume", "mute"):             # reproduktor (+ vlny, nebo křížek při ztlumení)
+        path = QPainterPath(QPointF(2.5, 7)); path.lineTo(5.5, 7); path.lineTo(9.5, 3.5); path.lineTo(9.5, 14.5)
+        path.lineTo(5.5, 11); path.lineTo(2.5, 11); path.closeSubpath()
+        p.drawPath(path)
+        if kind == "volume":
+            p.drawArc(QRectF(8, 6, 6, 6), -60 * 16, 120 * 16)
+            p.drawArc(QRectF(7.5, 3.5, 9.5, 11), -60 * 16, 120 * 16)
+        else:
+            p.drawLine(QPointF(12, 6.5), QPointF(16.5, 11.5)); p.drawLine(QPointF(16.5, 6.5), QPointF(12, 11.5))
+    elif kind == "repeat":                       # dvě šipky do kruhu – opakovat
+        p.drawArc(QRectF(2.5, 3.5, 13, 11), 30 * 16, 150 * 16)
+        p.drawArc(QRectF(2.5, 3.5, 13, 11), 210 * 16, 150 * 16)
+        p.drawLine(QPointF(15.2, 6), QPointF(15.2, 3)); p.drawLine(QPointF(15.2, 6), QPointF(12.2, 6.2))
+        p.drawLine(QPointF(2.8, 12), QPointF(2.8, 15)); p.drawLine(QPointF(2.8, 12), QPointF(5.8, 11.8))
     elif kind == "pause":                        # dva plné sloupky – pozastavení
         p.setBrush(col); p.drawRoundedRect(QRectF(4.5, 4, 3.4, 10), 1, 1); p.drawRoundedRect(QRectF(10.1, 4, 3.4, 10), 1, 1)
     elif kind == "record":                       # plné kolečko – nahrávání
