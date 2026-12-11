@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (
     QApplication, QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog, QFormLayout,
     QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMainWindow, QMessageBox,
     QPlainTextEdit, QProgressBar, QPushButton, QSpinBox, QTableWidget, QTableWidgetItem,
-    QTabBar, QTabWidget, QVBoxLayout, QWidget, QAbstractItemView,
+    QTabBar, QTabWidget, QVBoxLayout, QWidget, QAbstractItemView, QAbstractSpinBox, QTextEdit,
 )
 
 from core.audio_utils import fmt_time
@@ -186,7 +186,7 @@ def with_keys(text):
     if "{" not in text:
         return text
     from core import shortcuts as sc
-    for a in ("up", "down", "add", "remove", "delete", "find"):
+    for a in ("up", "down", "add", "remove", "delete", "find", "undo"):
         text = text.replace("{" + a + "}", sc.pretty(sc.key(a)))
     return text
 
@@ -776,6 +776,10 @@ def files_menu(parent, view, pos, paths, remove, delete, play=None, extra=()):
     from core import shortcuts as sc
     menu.addAction(tr("Odebrat ze seznamu") + "\t" + sc.pretty(sc.key("remove")), remove)
     menu.addAction(tr("Smazat z disku…") + "\t" + sc.pretty(sc.key("delete")), delete)
+    undo = getattr(view, "_undo", None)
+    if undo is not None:
+        a = menu.addAction(tr("Vrátit zpět") + "\t" + sc.pretty(sc.key("undo")), undo.undo)
+        a.setEnabled(bool(undo.stack))
     parent._menu = menu
     menu.popup(view.viewport().mapToGlobal(pos))
     return menu
@@ -903,6 +907,7 @@ class RecordTab(QWidget):
         self.files.itemDoubleClicked2.connect(
             lambda it: QDesktopServices.openUrl(QUrl.fromLocalFile(it.text())))
         list_keys(self.files, self.remove_files, lambda: None)
+        ListUndo(self.files, self, lambda r: self.files.item(r).text())
         # nabídka pravým tlačítkem a Shift+Delete: smazat nahrané skladby i z disku (do Koše)
         enable_files_menu(self.files, self._files_menu, self.delete_files)
         h = QHBoxLayout()
@@ -1017,6 +1022,7 @@ class RecordTab(QWidget):
         """Odebere označené skladby ze seznamu. Už předané do Remasteringu odtud zmizí také."""
         rows = sorted({i.row() for i in self.files.selectedIndexes()}, reverse=True)
         paths = [self.files.item(r).text() for r in rows]
+        self.files._undo.save_removed(rows)
         for r in rows:
             self.files.takeItem(r)
         if paths:
@@ -1133,6 +1139,8 @@ class RemasterTab(QWidget):
         h = QHBoxLayout()
         self.files = FileTable()
         list_keys(self.files, lambda: self.remove(), lambda: self.add_files(), self)
+        ListUndo(self.files, self, lambda r: self.files.item(r).text(),
+                 lambda kind, paths: self.gone.difference_update(path_key(p) for p in paths))
         enable_file_drops(self, self._drop_paths, self.files)        # skladby i složky přetažené z Průzkumníka
         enable_files_menu(self.files, self._files_menu, self.delete_files)
         h.addWidget(with_search(self.files, self), 1)
@@ -1219,6 +1227,7 @@ class RemasterTab(QWidget):
         self.gone.update(gone)
 
     def clear_all(self):
+        self.files._undo.save_removed(range(self.files.count()))
         self.gone.update(path_key(self.files.item(i).text()) for i in range(self.files.count()))
         self.files.clear()
 
@@ -1263,6 +1272,7 @@ class RemasterTab(QWidget):
                 self.out.setText(os.path.join(d, "remastered"))
 
     def remove(self):
+        self.files._undo.save_removed(it.row() for it in self.files.selectedItems())
         for r in sorted({it.row() for it in self.files.selectedItems()}, reverse=True):
             self.gone.add(path_key(self.files.item(r).text()))     # odebraná během remasteringu se už nezpracuje ani nepředá
             self.files.takeItem(r)
@@ -1716,7 +1726,7 @@ class _InsertKey(QObject):
 
     @classmethod
     def register(cls, page, fn, action="add"):
-        """action: "add" (přidat skladby) nebo "find" (hledat v seznamu) – klávesy z Nastavení."""
+        """action: "add" (přidat skladby), "find" (hledat v seznamu) nebo "undo" (vrátit zpět) – klávesy z Nastavení."""
         if cls._inst is None:
             cls._inst = cls()
             QApplication.instance().installEventFilter(cls._inst)
@@ -1728,11 +1738,13 @@ class _InsertKey(QObject):
         if e.type() != QEvent.KeyPress:
             return False
         act = shortcuts.action(e, shortcuts.LISTS)
-        if act not in ("add", "find"):
+        if act not in ("add", "find", "undo"):
             return False
         if QApplication.activeModalWidget() is not None or QApplication.activePopupWidget() is not None:
             return False
         fw = QApplication.focusWidget()
+        if act == "undo" and isinstance(fw, (QLineEdit, QTextEdit, QPlainTextEdit, QAbstractSpinBox)):
+            return False                  # v textovém poli vrací Ctrl + Z psaní, ne seznam
         for page, fn, a in self.pages:
             if a != act:
                 continue
@@ -1981,6 +1993,12 @@ class _PathItem(QTableWidgetItem):
     def text(self):
         return self.path
 
+    def clone(self):
+        it = _PathItem(self.path)
+        for role in (Qt.ForegroundRole, Qt.DecorationRole, Qt.ToolTipRole):
+            it.setData(role, self.data(role))
+        return it
+
 
 class Levels(QObject):
     """Měření hlasitosti (LUFS) a špičky skladeb na pozadí, výsledky se pamatují (cesta + čas změny)."""
@@ -2077,6 +2095,8 @@ def enable_header_sort(table, kinds, on_sorted=None):
             return
         state["desc"] = (not state["desc"]) if state["col"] == c else False
         state["col"] = c
+        if getattr(table, "_undo", None):
+            table._undo.save_order()
         n, cols = table.rowCount(), table.columnCount()
         order = sorted(range(n), key=lambda r: _sort_key(kinds[c], table.item(r, c)), reverse=state["desc"])
         if state["desc"]:            # prázdné hodnoty i obráceně na konec
@@ -2223,6 +2243,8 @@ class MovableTable(QTableWidget):
         target = self.rowCount() if not idx.isValid() else idx.row()
         if idx.isValid() and self.dropIndicatorPosition() == QAbstractItemView.BelowItem:
             target += 1
+        if getattr(self, "_undo", None):
+            self._undo.save_order()
         blocked = self.blockSignals(True)          # během přesunu nejsou řádky úplné – nevolat itemChanged
         taken = [[self.takeItem(r, c) for c in range(self.columnCount())] for r in rows]
         for r in reversed(rows):
@@ -2243,6 +2265,108 @@ class MovableTable(QTableWidget):
             self._sort_reset()
         if self.on_moved:
             self.on_moved()
+
+
+class ListUndo:
+    """Vrátit zpět (výchozí Ctrl + Z): vrátí do seznamu naposledy odebrané skladby nebo předchozí pořadí
+    (posun, přetažení, seřazení podle sloupce). Úpravy tagů napsané mezitím zůstanou. Skladby smazané
+    z disku se nevracejí (jsou v Koši)."""
+
+    def __init__(self, table, page, path_of, after=None):
+        self.t, self.page, self.path_of, self.after = table, page, path_of, after
+        self.stack = []
+        self._last = 0.0
+        table._undo = self
+        _InsertKey.register(page, self.undo, "undo")
+
+    def _log(self, text):
+        log = getattr(self.page, "log", None)
+        if log is not None:
+            log.appendPlainText(text)
+
+    def _key(self, r):
+        return path_key(self.path_of(r))
+
+    def _push(self, entry):
+        self.stack.append(entry)
+        del self.stack[:-30]
+
+    def save_removed(self, rows):
+        """Volat před odebráním řádků `rows` ze seznamu."""
+        from core import shortcuts as sc
+        rows = sorted(set(rows))
+        if not rows:
+            return
+        cols = self.t.columnCount()
+        cl = lambda it: it.clone() if it is not None else None
+        self._push(("remove", [(r, [cl(QTableWidget.item(self.t, r, c)) for c in range(cols)]) for r in rows]))
+        self._log(tr("Odebráno ze seznamu – skladby: {n}. Vrátit zpět můžete klávesou {k}.",
+                     n=len(rows), k=sc.pretty(sc.key("undo"))))
+
+    def save_order(self, burst=False):
+        """Volat před změnou pořadí. burst=True: držená klávesa posunu = jeden krok zpět."""
+        import time
+        now = time.monotonic()
+        same = burst and self.stack and self.stack[-1][0] == "order" and now - self._last < 1.5
+        self._last = now
+        if not same and self.t.rowCount() > 1:
+            self._push(("order", [self._key(r) for r in range(self.t.rowCount())]))
+
+    def undo(self):
+        if not self.stack:
+            return
+        from PySide6.QtCore import QItemSelectionModel
+        kind, data = self.stack.pop()
+        t, cols = self.t, self.t.columnCount()
+        back = []
+        blocked = t.blockSignals(True)
+        if kind == "remove":
+            have = {self._key(r) for r in range(t.rowCount())}
+            for r, items in data:                 # vzestupně: každá skladba na své původní místo
+                row = min(r, t.rowCount())
+                t.insertRow(row)
+                for c, it in enumerate(items):
+                    if it is not None:
+                        t.setItem(row, c, it)
+                p = self.path_of(row)
+                if path_key(p) in have or not os.path.exists(p):    # mezitím smazaná z disku nebo znovu přidaná
+                    t.removeRow(row)
+                    continue
+                have.add(path_key(p)); back.append(row)
+        else:
+            pos = {k: i for i, k in enumerate(data)}
+            n = t.rowCount()
+            keys = [self._key(r) for r in range(n)]
+            cur = t.currentRow()
+            order = sorted(range(n), key=lambda r: pos.get(keys[r], len(data) + r))   # nově přidané zůstanou na konci
+            rows = [[QTableWidget.takeItem(t, r, c) for c in range(cols)] for r in range(n)]
+            for new, old in enumerate(order):
+                for c, it in enumerate(rows[old]):
+                    t.setItem(new, c, it)
+                if old == cur:
+                    back = [new]
+        t.blockSignals(blocked)
+        t.clearSelection()
+        for k, r in enumerate(back):
+            t.selectionModel().select(t.model().index(r, 0), QItemSelectionModel.Select | QItemSelectionModel.Rows)
+            if k == 0:
+                t.selectionModel().setCurrentIndex(t.model().index(r, 0), QItemSelectionModel.NoUpdate)
+                t.scrollTo(t.model().index(r, 0))
+        if getattr(t, "_sort_reset", None):
+            t._sort_reset()
+        if isinstance(t, FileTable):              # hlasitost změřená až po odebrání se doplní
+            for r in back:
+                if kind == "remove" and t.item(r, 2) is not None and t.item(r, 2).text() == "…":
+                    Levels.get().measure(self.path_of(r))
+        if self.after:
+            self.after(kind, [self.path_of(r) for r in back] if kind == "remove" else [])
+        if kind == "order":
+            self._log(tr("Vráceno zpět původní pořadí skladeb."))
+        elif back:
+            self._log(tr("Vráceno zpět do seznamu – skladby: {n}.", n=len(back)))
+        else:
+            self._log(tr("Skladby už nejde vrátit zpět – mezitím byly smazány z disku nebo jsou v seznamu."))
+        t.setFocus()
 
 
 WARN_COLOR = "#F0A04B"     # oranžová pro varování (špička 0,0 v seznamu, zprávy v protokolu)
@@ -2475,6 +2599,7 @@ class TagTab(QWidget):
         self.table.verticalHeader().setVisible(False)
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
         list_keys(self.table, lambda: self.remove(), lambda: self.add_files(), self, self.move)
+        ListUndo(self.table, self, self._path, lambda kind, paths: self.show_selected())
         from core import tags as _t
         enable_file_drops(self, self.add_paths, self.table, _t.TAG_EXT, self.set_cover_file)
         enable_header_sort(self.table, {self.C_NO: "num", self.C_TITLE: "text", self.C_ARTIST: "text", self.C_ALBUM: "text",
@@ -2829,6 +2954,7 @@ class TagTab(QWidget):
         r = self.table.currentRow(); t = r + step
         if r < 0 or not 0 <= t < self.table.rowCount():
             return
+        self.table._undo.save_order(burst=True)
         a, b = self._row(r), self._row(t)
         self._set_row(r, b); self._set_row(t, a)
         self._cover_cell(r); self._cover_cell(t)
@@ -2836,6 +2962,7 @@ class TagTab(QWidget):
         self.table.selectRow(t)
 
     def remove(self):
+        self.table._undo.save_removed(i.row() for i in self.table.selectedIndexes())
         for r in sorted({i.row() for i in self.table.selectedIndexes()}, reverse=True):
             self.table.removeRow(r)
 
@@ -3011,6 +3138,7 @@ class CdTab(QWidget):
         compact_rows(self.table)   # kompaktní řádky
         self.table.itemChanged.connect(lambda *_: self.update_total())
         list_keys(self.table, lambda: self.remove(), lambda: self.add_files(), self, self.move)
+        ListUndo(self.table, self, lambda r: self.table.item(r, 4).text(), lambda kind, paths: self.update_total())
         enable_file_drops(self, self.add_paths, self.table)
         enable_header_sort(self.table, {0: "text", 1: "text", 2: "time", 3: "num", 4: "text"}, self.update_total)
         enable_files_menu(self.table, self._files_menu, self.delete_files)
@@ -3295,6 +3423,7 @@ class CdTab(QWidget):
         r = self.table.currentRow(); t = r + step
         if r < 0 or not 0 <= t < self.table.rowCount():
             return
+        self.table._undo.save_order(burst=True)
         self.table.blockSignals(True)
         a, da = self._row(r); b, db_ = self._row(t)
         self._set_row(r, b, db_); self._set_row(t, a, da)
@@ -3303,6 +3432,7 @@ class CdTab(QWidget):
         self.update_total()
 
     def remove(self):
+        self.table._undo.save_removed(i.row() for i in self.table.selectedIndexes())
         for r in sorted({i.row() for i in self.table.selectedIndexes()}, reverse=True):
             self.table.removeRow(r)
         self.update_total()
