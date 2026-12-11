@@ -356,6 +356,74 @@ class StereoMeter(QWidget):
         p.end()
 
 
+class WaveView(QWidget):
+    """Průběh skladby (obálka hlasitosti) nad posuvníkem přehrávače; přehraná část v barvě motivu,
+    kliknutím se přeskočí na dané místo."""
+    seek = Signal(float)
+    BARS = 220
+
+    class _Done(QObject):
+        ready = Signal(str, object)
+
+    def __init__(self):
+        super().__init__()
+        self.setMinimumHeight(64)
+        self.peaks, self.frac, self.path = [], 0.0, None
+        self._done = self._Done(); self._done.ready.connect(self._ready)
+        self.setCursor(Qt.PointingHandCursor)
+
+    def load(self, path):
+        self.path, self.peaks, self.frac = path, [], 0.0
+        self.update()
+
+        def job(p=path):
+            peaks = []
+            try:
+                import numpy as np
+                import soundfile as sf
+                info = sf.info(p)
+                step = max(1, info.frames // self.BARS)
+                for block in sf.blocks(p, blocksize=step, dtype="float32", always_2d=True):
+                    peaks.append(float(np.abs(block).max()) if len(block) else 0.0)
+            except Exception:
+                peaks = []          # formát, který soundfile nepřečte – průběh se jen nezobrazí
+            self._done.ready.emit(p, peaks[:self.BARS + 1])
+        threading.Thread(target=job, daemon=True).start()
+
+    def _ready(self, path, peaks):
+        if path == self.path:
+            top = max(peaks) if peaks else 0
+            self.peaks = [x / top for x in peaks] if top > 0 else []
+            self.update()
+
+    def set_progress(self, frac):
+        frac = max(0.0, min(1.0, frac))
+        if abs(frac - self.frac) > 0.001:
+            self.frac = frac; self.update()
+
+    def mousePressEvent(self, e):
+        x = e.position().x() if hasattr(e, "position") else e.x()
+        if self.width() > 0:
+            self.seek.emit(max(0.0, min(1.0, x / self.width())))
+
+    def paintEvent(self, _):
+        from PySide6.QtGui import QPainter
+        from PySide6.QtCore import QRectF
+        p = QPainter(self); p.setRenderHint(QPainter.Antialiasing)
+        r = self.rect(); mid = r.height() / 2
+        acc = QColor(accent()); dim = QColor(self.palette().color(QPalette.Mid))
+        if not self.peaks:
+            p.setPen(dim); p.drawLine(0, int(mid), r.width(), int(mid)); p.end(); return
+        n = len(self.peaks); w = r.width() / n
+        for i, v in enumerate(self.peaks):
+            h = max(1.5, v * (r.height() - 4))
+            col = acc if (i + 0.5) / n <= self.frac else dim
+            p.fillRect(QRectF(i * w + w * 0.15, mid - h / 2, max(1.0, w * 0.7), h), col)
+        p.setPen(QColor(self.palette().color(QPalette.Text)))
+        x = int(self.frac * r.width()); p.drawLine(x, 0, x, r.height())
+        p.end()
+
+
 class PlayerDialog(QWidget):
     """Malý přehrávač: posuvník, přehrát/pozastavit a poslech prvních / posledních 6 sekund
     (kontrola ticha na začátku a konci skladby). Jedno okno pro celou aplikaci."""
@@ -382,8 +450,12 @@ class PlayerDialog(QWidget):
         self.name = QLabel(); self.name.setStyleSheet("font-size: 14px; font-weight: bold;")
         self.name.setWordWrap(True)
         lay.addWidget(self.name)
+        self.wave = WaveView()            # průběh skladby nad posuvníkem
+        self.wave.seek.connect(lambda f: self.player.setPosition(int(f * self.player.duration())))
         self.slider = QSlider(Qt.Horizontal); self.slider.setRange(0, 0)
         self.time = QLabel("0:00 / 0:00"); self.time.setMinimumWidth(90); self.time.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
+        wrow = QHBoxLayout(); wrow.addWidget(self.wave, 1); wrow.addSpacing(90 + 6)   # stejně široké jako posuvník
+        lay.addLayout(wrow)
         row = QHBoxLayout(); row.addWidget(self.slider, 1); row.addWidget(self.time)
         lay.addLayout(row)
         self.bplay = QPushButton(); self.bplay.clicked.connect(self.toggle)
@@ -419,6 +491,7 @@ class PlayerDialog(QWidget):
         self.name.setText(os.path.splitext(os.path.basename(path))[0])
         self.setToolTip(path)
         self._style()
+        self.wave.load(path)
         self.player.setSource(QUrl.fromLocalFile(path))
         self.player.play()
 
@@ -450,6 +523,8 @@ class PlayerDialog(QWidget):
             self.stop_at = None; self.player.pause()
         if not self._dragging:
             self.slider.setValue(pos)
+        d = self.player.duration()
+        self.wave.set_progress(pos / d if d > 0 else 0.0)
         f = lambda ms: f"{int(ms // 60000)}:{int(ms // 1000 % 60):02d}"
         self.time.setText(f"{f(pos)} / {f(self.player.duration())}")
 
