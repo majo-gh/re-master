@@ -434,7 +434,7 @@ class WaveView(QWidget):
         r = self.rect(); W, H = r.width(), r.height(); mid = H / 2
         pal = self.palette()
         p.fillRect(r, pal.color(QPalette.Base))                       # podklad jako u seznamů
-        acc = QColor(accent()); rest = QColor(acc); rest.setAlpha(110)  # nepřehraná část tlumeněji
+        acc = QColor(accent())
         if not self.peaks:
             p.setPen(pal.color(QPalette.Mid)); p.drawLine(0, int(mid), W, int(mid)); p.end(); return
         n = self.total or len(self.peaks); have = len(self.peaks); amp = mid - 3
@@ -447,8 +447,21 @@ class WaveView(QWidget):
             lo = min(v[0] for v in self.peaks[i0:i1]); hi = max(v[1] for v in self.peaks[i0:i1])
             ln = QLineF(x + 0.5, mid - hi * amp, x + 0.5, mid - lo * amp + 0.5)
             (lines_done if x < split else lines_rest).append(ln)
-        p.setPen(QPen(rest, 1)); p.drawLines(lines_rest)
-        p.setPen(QPen(acc, 1)); p.drawLines(lines_done)
+        # dynamické barvy: svislý přechod od tmavšího odstínu barvy motivu u středu po světlejší,
+        # do teplejšího tónu posunutý odstín na špičkách – hlasitá místa tak září víc než tichá
+        from PySide6.QtGui import QLinearGradient, QBrush
+        h, sat, val, _ = acc.getHsvF()
+        core = QColor.fromHsvF(h, min(1.0, sat * 1.1), val * 0.45)
+        body = QColor(acc)
+        tip = QColor.fromHsvF((h + 0.14) % 1.0, sat * 0.7, 1.0)
+
+        def brush(alpha):
+            g = QLinearGradient(0, mid - amp, 0, mid + amp)
+            for pos, c in ((0.08, tip), (0.32, body), (0.5, core), (0.68, body), (0.92, tip)):
+                c = QColor(c); c.setAlpha(alpha); g.setColorAt(pos, c)
+            return QBrush(g)
+        p.setPen(QPen(brush(95), 1)); p.drawLines(lines_rest)
+        p.setPen(QPen(brush(255), 1)); p.drawLines(lines_done)
         p.setRenderHint(QPainter.Antialiasing)
         p.setPen(QPen(pal.color(QPalette.Text), 1.5)); p.drawLine(QLineF(split, 0, split, H))
         p.end()
