@@ -278,11 +278,10 @@ class SettingsDialog(QDialog):
         # --- klávesové zkratky
         from core import shortcuts as sc
         g = QWidget(); v = QVBoxLayout(g); title = tr("Klávesové zkratky")
-        self.key_edits = {}; key_labels = []
+        self.key_edits = {}
+        self.key_tabs = QTabWidget()          # Přehrávač / Seznamy skladeb na vlastních záložkách – dialog je nižší
         for grp, name in sc.GROUPS:
-            if grp != sc.GROUPS[0][0]:
-                v.addSpacing(14)           # části mírně oddělené
-            box = QGroupBox(tr(name)); f = QFormLayout(box)
+            box = QWidget(); f = QFormLayout(box); f.setContentsMargins(12, 12, 12, 12)
             for a, ag, desc, default in sc.ACTIONS:
                 if ag != grp:
                     continue
@@ -291,13 +290,10 @@ class SettingsDialog(QDialog):
                 rst.setToolTip(tr("Vrátit výchozí klávesu: {k}", k=sc.pretty(default)))
                 rst.clicked.connect(lambda _=False, a=a: self._key_set(a, sc.DEFAULTS[a]))
                 row = QHBoxLayout(); row.addWidget(ed); row.addWidget(rst); row.addStretch(1)
-                lbl = QLabel(tr(desc) + ":"); key_labels.append(lbl)
-                f.addRow(lbl, row)
+                f.addRow(QLabel(tr(desc) + ":"), row)
                 self.key_edits[a] = ed
-            v.addWidget(box)
-        lw = max(l.sizeHint().width() for l in key_labels)
-        for l in key_labels:
-            l.setMinimumWidth(lw)          # klávesy obou částí pod sebou v jednom sloupci
+            self.key_tabs.addTab(box, tr(name))
+        v.addWidget(self.key_tabs)
         v.addSpacing(14)                   # tlačítko platí pro obě části, ne jen pro seznamy
         self.key_msg = QLabel(""); self.key_msg.setStyleSheet("color: #F0A04B;"); self.key_msg.hide()
         v.addWidget(self.key_msg)
