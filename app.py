@@ -235,6 +235,11 @@ def sel_rows(view):
     return sorted({i.row() for i in view.selectedIndexes()})
 
 
+def path_key(p):
+    """Porovnatelná podoba cesty: ve Windows nezáleží na lomítkách ani velikosti písmen."""
+    return os.path.normcase(os.path.normpath(p)) if p else p
+
+
 def trash_files(parent, paths):
     """Po potvrzení přesune soubory do Koše. Vrátí (smazané, nesmazané názvy), nebo None při zrušení."""
     from PySide6.QtCore import QFile
@@ -248,6 +253,7 @@ def trash_files(parent, paths):
     box.setDefaultButton(QMessageBox.No)
     if box.exec() != QMessageBox.Yes:
         return None
+    PlayerDialog.forget(paths)      # přehrávaný soubor by ve Windows nešel smazat – přehrávač ho nejdřív pustí
     gone, failed = [], []
     for p in paths:
         ok = True
@@ -405,6 +411,10 @@ class WaveView(QWidget):
             self.total = max(total, len(self.peaks))
             self.update()
 
+    def load_none(self):
+        self.path, self.peaks, self.frac, self.total = None, [], 0.0, 0
+        self.update()
+
     def set_progress(self, frac):
         frac = max(0.0, min(1.0, frac))
         if abs(frac - self.frac) > 0.001:
@@ -557,6 +567,15 @@ class PlayerDialog(QWidget):
     def closeEvent(self, e):
         self.player.stop()
         super().closeEvent(e)
+
+    @classmethod
+    def forget(cls, paths):
+        """Mazaná skladba: přehrávač ji zastaví, uvolní soubor a zavře se."""
+        me = cls._inst
+        if me is None or not me.wave.path or path_key(me.wave.path) not in {path_key(p) for p in paths}:
+            return
+        from PySide6.QtCore import QUrl
+        me.player.stop(); me.player.setSource(QUrl()); me.wave.load_none(); me.hide()
 
 
 def with_selection(parent, view, fn):
@@ -774,9 +793,9 @@ class RecordTab(QWidget):
             self.bus.deleted.emit(res[0])
 
     def forget(self, paths):
-        gone = set(paths)
+        gone = {path_key(p) for p in paths}
         for r in reversed(range(self.files.count())):
-            if self.files.item(r).text() in gone:
+            if path_key(self.files.item(r).text()) in gone:
                 self.files.takeItem(r)
 
     def _add_saved(self, path):
@@ -944,14 +963,14 @@ class RemasterTab(QWidget):
 
     def forget(self, paths):
         """Skladby odebrané nebo smazané na záložce Záznam zmizí i odsud."""
-        gone = set(paths)
+        gone = {path_key(p) for p in paths}
         for r in reversed(range(self.files.count())):
-            if self.files.item(r).text() in gone:
+            if path_key(self.files.item(r).text()) in gone:
                 self.files.takeItem(r)
         self.gone.update(gone)
 
     def clear_all(self):
-        self.gone.update(self.files.item(i).text() for i in range(self.files.count()))
+        self.gone.update(path_key(self.files.item(i).text()) for i in range(self.files.count()))
         self.files.clear()
 
     def _sel_paths(self):
@@ -990,7 +1009,7 @@ class RemasterTab(QWidget):
 
     def remove(self):
         for r in sorted({it.row() for it in self.files.selectedItems()}, reverse=True):
-            self.gone.add(self.files.item(r).text())     # odebraná během remasteringu se už nezpracuje ani nepředá
+            self.gone.add(path_key(self.files.item(r).text()))     # odebraná během remasteringu se už nezpracuje ani nepředá
             self.files.takeItem(r)
 
     # --- poslech vybrané skladby
@@ -1144,7 +1163,7 @@ class RemasterTab(QWidget):
             for i, f in enumerate(files, 1):
                 if cancel.is_set():
                     break
-                if f in gone:
+                if path_key(f) in gone:
                     continue        # mezitím odebraná ze seznamu
                 name = os.path.basename(f)
                 bus.progress.emit("rm", i, len(files), name)
@@ -2063,9 +2082,9 @@ class TagTab(QWidget):
             self.bus.deleted.emit(res[0])
 
     def forget(self, paths):
-        gone = set(paths)
+        gone = {path_key(p) for p in paths}
         for r in reversed(range(self.table.rowCount())):
-            if self._path(r) in gone:
+            if path_key(self._path(r)) in gone:
                 self.table.removeRow(r)
 
     def move(self, step):
@@ -2550,9 +2569,9 @@ class CdTab(QWidget):
             self.bus.deleted.emit(res[0])
 
     def forget(self, paths):
-        gone = set(paths)
+        gone = {path_key(p) for p in paths}
         for r in reversed(range(self.table.rowCount())):
-            if self.table.item(r, 4) and self.table.item(r, 4).text() in gone:
+            if self.table.item(r, 4) and path_key(self.table.item(r, 4).text()) in gone:
                 self.table.removeRow(r)
         self.update_total()
 
