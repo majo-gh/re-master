@@ -563,9 +563,11 @@ class PlayerDialog(QWidget):
         self.bplay = QPushButton(); self.bplay.clicked.connect(self.toggle)
         self.bfirst = QPushButton(tr("Prvních 6 s")); self.bfirst.clicked.connect(self.play_first)
         self.blast = QPushButton(tr("Posledních 6 s")); self.blast.clicked.connect(self.play_last)
-        self.bfirst.setToolTip(tr("Přehraje začátek skladby – kontrola ticha na začátku"))
-        self.blast.setToolTip(tr("Přehraje konec skladby – kontrola ticha na konci"))
         brow = QHBoxLayout(); brow.addWidget(self.bfirst, 1); brow.addWidget(self.bplay, 2); brow.addWidget(self.blast, 1)
+        brow.addWidget(help_button("player_keys"))
+        self.bplay.setToolTip(tr("Přehrát / pozastavit (mezerník)"))
+        self.bfirst.setToolTip(tr("Přehraje začátek skladby – kontrola ticha na začátku (Home)"))
+        self.blast.setToolTip(tr("Přehraje konec skladby – kontrola ticha na konci (End)"))
         lay.addLayout(brow)
         self._dragging = False
         self.slider.sliderPressed.connect(lambda: setattr(self, "_dragging", True))
@@ -680,6 +682,28 @@ class PlayerDialog(QWidget):
         playing = self.player.playbackState() == QMediaPlayer.PlayingState
         self.bplay.setText(tr("Pozastavit") if playing else tr("Přehrát"))
         self.bplay.setIcon(tab_icon("pause" if playing else "play", icon_color()))
+
+    def keyPressEvent(self, e):
+        """Klávesové zkratky přehrávače (seznam je v nápovědě s otazníkem)."""
+        k, shift = e.key(), bool(e.modifiers() & Qt.ShiftModifier)
+        step = 30000 if shift else 5000
+        pos, dur = self.player.position(), self.player.duration()
+        if k == Qt.Key_Space:
+            self.toggle()
+        elif k in (Qt.Key_Left, Qt.Key_Right):
+            self.stop_at = None
+            self.player.setPosition(max(0, min(dur, pos + (step if k == Qt.Key_Right else -step))))
+        elif k == Qt.Key_Home:
+            self.play_first()
+        elif k == Qt.Key_End:
+            self.play_last()
+        elif k == Qt.Key_O and self.pair:
+            self._switch(0 if path_key(self.path) == path_key(self.pair["dst"]) else 1)
+            (self.brm if path_key(self.path) == path_key(self.pair["dst"]) else self.borig).setChecked(True)
+        elif k == Qt.Key_Escape:
+            self.close()
+        else:
+            super().keyPressEvent(e)
 
     def closeEvent(self, e):
         self.player.stop()
