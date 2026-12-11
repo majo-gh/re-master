@@ -472,6 +472,10 @@ class RecordTab(QWidget):
         self.minlen.setFixedWidth(90)
         self.partial = QCheckBox(tr("Ukládat i neúplné skladby"))
         part = with_help(self.partial, "partial"); part.insertSpacing(0, 10)
+        # po skončení záznamu vypnout počítač – zcela vpravo (jen pro tento běh programu, neukládá se)
+        self.shutdown = QCheckBox(tr("Vypnout počítač"))
+        self.shutdown.toggled.connect(self.bus.shutdown.emit)
+        part.addWidget(self.shutdown); part.addWidget(help_button("shutdown"))
         form.addRow(tr("Formát:"), hrow(self.bits, help_button("format"), tr("Nejkratší skladba:"), self.minlen, (part, 1)))
         # automatické zastavení po tichu (např. když dohraje album)
         self.autostop = QCheckBox(tr("Zastavit záznam po"))
@@ -482,12 +486,7 @@ class RecordTab(QWidget):
         self.autostop.toggled.connect(self.autostop_s.setEnabled)
         self.autostop.toggled.connect(lambda on: self.s.setValue("rec/autostop", "true" if on else "false"))
         self.autostop_s.valueChanged.connect(lambda v: self.s.setValue("rec/autostop_s", v))
-        # po skončení záznamu vypnout počítač (jen pro tento běh programu, neukládá se)
-        self.shutdown = QCheckBox(tr("Vypnout počítač"))
-        self.shutdown.toggled.connect(self.bus.shutdown.emit)
-        gap = QWidget(); gap.setFixedWidth(18)
-        stop_row = hrow(self.autostop, self.autostop_s, QLabel(tr("ticha")), help_button("autostop"),
-                        gap, self.shutdown, help_button("shutdown"))
+        stop_row = hrow(self.autostop, self.autostop_s, QLabel(tr("ticha")), help_button("autostop"))
         stop_row.addStretch(1)
         form.addRow("", stop_row)
         lay.addLayout(form)
@@ -2790,8 +2789,7 @@ def apply_theme(app, theme, accent_name="green"):
                       f"QMenu::separator {{ height: 1px; background: {mid}; margin: 5px 6px; }}"
 
                       f"QToolButton#settingsBtn {{ padding: 7px; border: 1px solid {mid}; border-radius: 6px; }}"
-                      f"QToolButton#powerBtn {{ padding: 7px; border: 1px solid #E8833A; border-radius: 6px; background: {mix(win, '#E8833A', 0.16)}; }}"
-                      f"QToolButton#powerBtn:hover {{ background: {mix(win, '#E8833A', 0.28)}; }}"
+                      f"QToolButton#powerBtn {{ padding: 7px; border: none; background: transparent; }}"
                       f"QToolButton#settingsBtn::menu-indicator {{ image: none; width: 0; }}"
                       f"QToolButton#settingsBtn:hover {{ border-color: {hl}; background: {mix(win, hl, 0.10)}; }}"
                       f"QToolButton#settingsBtn:pressed {{ border: 2px solid {hl}; background: {mix(win, hl, 0.22)}; padding: 6px; }}"
