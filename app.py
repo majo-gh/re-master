@@ -499,6 +499,16 @@ class WaveView(QWidget):
         p.end()
 
 
+COMPARE = {}      # path_key(původní i remasterované) -> dvojice pro porovnání před/po
+
+
+def remember_pair(src, dst, r):
+    """Po remasteringu: přehrávač pak umí přepínat mezi původní a remasterovanou skladbou."""
+    pair = dict(src=src, dst=dst, lead=r.get("lead_trim") or 0.0,
+                gain=(r["lufs"] - r["src_lufs"]) if r.get("src_lufs") is not None else 0.0)
+    COMPARE[path_key(src)] = COMPARE[path_key(dst)] = pair
+
+
 class PlayerDialog(QWidget):
     """Malý přehrávač: posuvník, přehrát/pozastavit a poslech prvních / posledních 6 sekund
     (kontrola ticha na začátku a konci skladby). Jedno okno pro celou aplikaci."""
@@ -525,6 +535,23 @@ class PlayerDialog(QWidget):
         self.name = QLabel(); self.name.setStyleSheet("font-size: 14px; font-weight: bold;")
         self.name.setWordWrap(True)
         lay.addWidget(self.name)
+        # porovnání před/po – jen u skladby, která už prošla remasteringem
+        from PySide6.QtWidgets import QButtonGroup
+        self.cmp_w = QWidget(); crow = QHBoxLayout(self.cmp_w); crow.setContentsMargins(0, 0, 0, 0); crow.setSpacing(0)
+        crow.addWidget(QLabel(tr("Porovnat:"))); crow.addSpacing(8)
+        self.borig = QPushButton(tr("Původní")); self.brm = QPushButton(tr("Remasterovaná"))
+        self.cmp_grp = QButtonGroup(self)
+        for i, b in enumerate((self.borig, self.brm)):
+            b.setCheckable(True); b.setObjectName("segL" if i == 0 else "segR"); b.setMinimumWidth(140)
+            self.cmp_grp.addButton(b, i); crow.addWidget(b)
+        self.cmp_grp.idClicked.connect(self._switch)
+        crow.addSpacing(16)
+        self.same = QCheckBox(tr("Stejná hlasitost")); self.same.setChecked(True)
+        self.same.toggled.connect(lambda *_: self._volume())
+        crow.addWidget(self.same); crow.addSpacing(6); crow.addWidget(help_button("compare")); crow.addStretch(1)
+        lay.addWidget(self.cmp_w)
+        self.pair = None; self._seek_to = None; self._resume = False
+        self.player.mediaStatusChanged.connect(self._media_status)
         self.wave = WaveView()            # průběh skladby nad posuvníkem
         self.wave.seek.connect(lambda f: self.player.setPosition(int(f * self.player.duration())))
         self.slider = QSlider(Qt.Horizontal); self.slider.setRange(0, 0)
@@ -556,19 +583,63 @@ class PlayerDialog(QWidget):
             f"QSlider::groove:horizontal {{ height: 6px; background: {groove}; border: 1px solid {mid}; border-radius: 3px; }}"
             f"QSlider::sub-page:horizontal {{ background: {groove}; border: 1px solid {mid}; border-radius: 3px; }}"   # přehranou část ukazuje průběh nad ním
             f"QSlider::handle:horizontal {{ background: {acc}; width: 14px; margin: -5px 0; border-radius: 7px; }}")
+        btn = pal.color(QPalette.Button).name(); txt = pal.color(QPalette.ButtonText).name()
+        seg = (f"QPushButton {{ background: {btn}; border: 1px solid {mid}; padding: 4px 12px; color: {txt}; }}"
+               f"QPushButton:checked {{ background: {acc}; border-color: {acc}; color: white; font-weight: bold; }}")
+        self.borig.setStyleSheet(seg + "QPushButton { border-top-left-radius: 4px; border-bottom-left-radius: 4px; border-right: none; }")
+        self.brm.setStyleSheet(seg + "QPushButton { border-top-right-radius: 4px; border-bottom-right-radius: 4px; }")
         from banner import tab_icon
         self.bfirst.setIcon(tab_icon("playstart", icon_color()))
         self.blast.setIcon(tab_icon("playend", icon_color()))
 
-    def load(self, path):
+    def load(self, path, seek=None, play=True):
         self.player.stop(); self.stop_at = None
         self.path = path
+        self.pair = COMPARE.get(path_key(path))
+        self.cmp_w.setVisible(self.pair is not None)
+        if self.pair:
+            (self.brm if path_key(path) == path_key(self.pair["dst"]) else self.borig).setChecked(True)
+        self._seek_to, self._resume = seek, play
+        self._volume()
         self.name.setText(os.path.splitext(os.path.basename(path))[0])
         self.setToolTip(path)
         self._style()
         self.wave.load(path)
         self.player.setSource(QUrl.fromLocalFile(path))
-        self.player.play()
+        if seek is None and play:
+            self.player.play()
+
+    def _switch(self, i):
+        """Přepnutí Původní / Remasterovaná na stejném místě skladby (u původní se přičte oříznuté ticho)."""
+        from PySide6.QtMultimedia import QMediaPlayer
+        if not self.pair:
+            return
+        target = self.pair["dst"] if i == 1 else self.pair["src"]
+        if path_key(target) == path_key(self.path):
+            return
+        lead = int(self.pair["lead"] * 1000)
+        pos = self.player.position() + (lead if i == 0 else -lead)
+        playing = self.player.playbackState() == QMediaPlayer.PlayingState
+        self.load(target, seek=max(0, pos), play=playing)
+
+    def _media_status(self, st):
+        from PySide6.QtMultimedia import QMediaPlayer
+        if st in (QMediaPlayer.LoadedMedia, QMediaPlayer.BufferedMedia) and self._seek_to is not None:
+            self.player.setPosition(self._seek_to); self._seek_to = None
+            if self._resume:
+                self.player.play()
+
+    def _volume(self):
+        """Stejná hlasitost: hlasitější verze se při poslechu ztiší na úroveň tišší, aby se porovnával zvuk, ne hlasitost."""
+        g = 1.0
+        if self.pair and self.same.isChecked():
+            diff = self.pair["gain"]          # o kolik dB je remasterovaná hlasitější
+            on_rm = path_key(self.path) == path_key(self.pair["dst"])
+            if diff > 0 and on_rm:
+                g = 10 ** (-diff / 20)
+            elif diff < 0 and not on_rm:
+                g = 10 ** (diff / 20)
+        self.out.setVolume(g)
 
     def toggle(self):
         from PySide6.QtMultimedia import QMediaPlayer
@@ -1250,6 +1321,7 @@ class RemasterTab(QWidget):
                     if r["quieter_by"]:
                         msg += tr(" – ztišeno o {db} dB kvůli špičkám", db=r['quieter_by'])
                     bus.log.emit("rm", msg)
+                    remember_pair(f, dst, r)
                     self.produced.append((f, dst))
                     done += 1
                 except Exception as e:
@@ -1275,6 +1347,7 @@ class RemasterTab(QWidget):
         out = [dst for src, dst in getattr(self, "produced", []) if src in have and os.path.isfile(dst)]
         if out:
             self.bus.remastered.emit(out)
+            self.bus.log.emit("rm", tr("Původní a remasterovanou verzi porovnáte v přehrávači – tlačítko Přehrát, pak přepínač Původní / Remasterovaná."))
         if not stopped:
             self.bus.notify.emit("rm")
 

@@ -72,6 +72,7 @@ def remaster_file(src, dst, reference=None, target_lufs=-14.0, ceiling_db=-0.5,
         y = x
 
     meter = pyln.Meter(SR)
+    src_loud = meter.integrated_loudness(x.astype(np.float64))     # původní hlasitost – pro porovnání před/po
     loud = meter.integrated_loudness(y.astype(np.float64))
     if target_lufs is not None and np.isfinite(loud):  # None = hlasitost neměnit; ticho nezesilovat
         y = (y * 10 ** ((target_lufs - loud) / 20)).astype(np.float32)
@@ -95,4 +96,5 @@ def remaster_file(src, dst, reference=None, target_lufs=-14.0, ceiling_db=-0.5,
         copy_tags_any(dst, mp3_dst)
     return dict(lufs=round(loud - limited, 1), peak=round(pk, 1), lead_trim=round(lead, 2),
                 tail_trim=round(tail, 2), quieter_by=round(limited, 1), duration=len(y) / SR,
-                matched=bool(reference and not is_ref))
+                matched=bool(reference and not is_ref),
+                src_lufs=round(src_loud, 1) if np.isfinite(src_loud) else None)
