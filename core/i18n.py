@@ -398,6 +398,26 @@ EN.update({
 })
 
 
+EN.update({   # klávesové zkratky (1.17)
+    "Klávesové zkratky": "Keyboard shortcuts", "Přehrávač": "Player", "Seznamy skladeb": "Track lists",
+    "Přehrát / pozastavit": "Play / pause", "O 5 sekund zpět": "5 seconds back", "O 5 sekund vpřed": "5 seconds forward",
+    "O 30 sekund zpět": "30 seconds back", "O 30 sekund vpřed": "30 seconds forward",
+    "Prvních 6 sekund (ticho na začátku)": "First 6 seconds (silence at the start)",
+    "Posledních 6 sekund (ticho na konci)": "Last 6 seconds (silence at the end)",
+    "Přepnout Původní / Remasterovaná": "Switch Original / Remastered", "Zavřít přehrávač": "Close the player",
+    "Přidat skladby do seznamu": "Add tracks to the list", "Odebrat označené skladby ze seznamu": "Remove selected tracks from the list",
+    "Smazat označené skladby z disku (do Koše)": "Delete selected tracks from disk (to Recycle Bin)",
+    "Posunout označenou skladbu nahoru": "Move selected track up", "Posunout označenou skladbu dolů": "Move selected track down",
+    "Mezerník": "Space", "(vypnuto)": "(off)", "Klávesové zkratky přehrávače": "Player keyboard shortcuts",
+    "Klávesy si můžete změnit v Nastavení → Klávesové zkratky.": "You can change the keys in Settings → Keyboard shortcuts.",
+    "Přehraje začátek skladby – kontrola ticha na začátku": "Plays the start of the track – check the silence at the start",
+    "Přehraje konec skladby – kontrola ticha na konci": "Plays the end of the track – check the silence at the end",
+    "Vrátit výchozí klávesu: {k}": "Restore the default key: {k}", "Obnovit výchozí klávesy": "Restore default keys",
+    "Klávesu {k} už používá: {a}. Nastavte jinou klávesu.": "The key {k} is already used by: {a}. Choose a different key.",
+    "Klikněte a stiskněte novou klávesu.": "Click and press the new key.", "Stiskněte klávesu…": "Press a key…",
+})
+
+
 HELP = {
     "cs": {
         "icons_only": "Záložky hlavního okna ukážou jen ikonu bez názvu. Název se zobrazí po najetí myší. Záložky v *Nastavení* zůstávají s názvy.",
@@ -419,6 +439,7 @@ HELP = {
         "ascii": "CD-TEXT podle normy podporuje jen znaky bez diakritiky, takže většina CD přehrávačů a autorádií by znaky s diakritikou zobrazovala chybně nebo vůbec. Názvy se na CD zapíší bez háčků a čárek. Doporučujeme ponechat zapnuté.",
         "nodupes": "Když Spotify nebo jiná aplikace zahraje skladbu, která už je v cílové složce nahraná (stejný název i interpret, na čísle stopy nezáleží), znovu se neuloží a v protokolu uvidíte „Přeskakuji … už je nahraná“. Hodí se při náhodném přehrávání nebo když se playlist opakuje. S vypnutou volbou se skladba uloží znovu a protokol jen upozorní, že už nahraná je. Funguje u všech aplikací, které sdělují název skladby a interpreta (Spotify vždy).",
         "m3u": "Uloží seznam skladeb v aktuálním pořadí jako playlist (soubor .m3u8). Otevře ho téměř každý přehrávač – Windows Media Player, VLC, foobar2000, Winamp – i mnohá autorádia a chytré televize. Playlist se standardně ukládá do složky se skladbami a odkazuje na ně relativně, takže funguje, i když celou složku přesunete nebo zkopírujete na flash disk.",
+        "shortcuts": "*Klávesové zkratky*\nKlikněte na klávesu u akce a stiskněte novou – můžete ji kombinovat se Shift, Ctrl nebo Alt. Tlačítko ↺ vrátí výchozí klávesu.\n\n*Přehrávač* – klávesy fungují, když je okno přehrávače aktivní.\n*Seznamy skladeb* – přidání skladeb funguje kdekoli na záložce, ostatní klávesy v seznamu, když je v něm označená skladba. Posun nahoru / dolů funguje v seznamech, kde záleží na pořadí: Tagy a Vypalování.\n\nJedna klávesa může v každé části patřit jen jedné akci. Změny platí po stisku Uložit.",
         "player_keys": "*Klávesové zkratky přehrávače*\nMezerník – přehrát / pozastavit\n← / → – o 5 sekund zpět / vpřed\nShift + ← / → – o 30 sekund zpět / vpřed\nHome – prvních 6 sekund (ticho na začátku)\nEnd – posledních 6 sekund (ticho na konci)\nO – přepnout Původní / Remasterovaná (po remasteringu)\nEsc – zavřít přehrávač",
         "autostop": "Záznam se sám zastaví, když po zadaný počet sekund nehraje žádný zvuk – třeba když dohraje album nebo playlist. Poslední skladba se uloží celá a ticho na jejím konci se ořízne. Ticho se začne počítat až od prvního zvuku, takže můžete v klidu spustit záznam a teprve pak přehrávání. Pozor, pauza delší než zadaný čas záznam také ukončí.",
         "shutdown": "Po skončení záznamu se počítač sám vypne – hodí se třeba při nahrávání celého alba přes noc spolu s volbou *Zastavit záznam po … ticha*. Před vypnutím se na 20 sekund zobrazí odpočet, ve kterém lze vypnutí zrušit. Dokud je volba zapnutá, svítí v záhlaví vedle nabídky oranžová ikona vypínače. Volba se neukládá a po dalším spuštění programu je vypnutá.",
@@ -454,6 +475,7 @@ HELP = {
         "ascii": "By the standard, CD-TEXT only supports characters without accents, so most CD players and car stereos would show accented characters wrongly or not at all. Titles are written to the CD without accents. We recommend keeping this on.",
         "nodupes": "When Spotify or another app plays a track that is already recorded in the target folder (same title and artist, the track number does not matter), it is not saved again and the log shows \"Skipping … already recorded\". Useful with shuffle or when a playlist repeats. With the option off the track is saved again and the log only notes that it was already recorded. Works with every app that reports the track title and artist (Spotify always).",
         "m3u": "Saves the track list in the current order as a playlist (.m3u8 file). Almost every player opens it – Windows Media Player, VLC, foobar2000, Winamp – as do many car stereos and smart TVs. The playlist is saved in the folder with the tracks by default and refers to them relatively, so it keeps working even when you move the whole folder or copy it to a USB stick.",
+        "shortcuts": "*Keyboard shortcuts*\nClick the key next to an action and press a new one – you can combine it with Shift, Ctrl or Alt. The ↺ button restores the default key.\n\n*Player* – the keys work when the player window is active.\n*Track lists* – adding tracks works anywhere on the tab, the other keys in the list when a track is selected in it. Move up / down works in the lists where order matters: Tags and Burning.\n\nIn each part, one key can belong to one action only. Changes apply after you press Save.",
         "player_keys": "*Player keyboard shortcuts*\nSpace – play / pause\n← / → – 5 seconds back / forward\nShift + ← / → – 30 seconds back / forward\nHome – first 6 seconds (silence at the start)\nEnd – last 6 seconds (silence at the end)\nO – switch Original / Remastered (after remastering)\nEsc – close the player",
         "autostop": "Recording stops by itself when no sound plays for the given number of seconds – for example when an album or playlist ends. The last track is saved complete and the silence at its end is trimmed. Silence is counted only from the first sound, so you can start recording first and playback afterwards. Note that a pause longer than the given time also ends the recording.",
         "shutdown": "When recording ends, the computer shuts down by itself – handy, for example, when recording a whole album overnight together with *Stop recording after … of silence*. Before shutting down, a 20-second countdown appears in which you can cancel it. While the option is on, an orange power icon lights up in the header next to the menu. The option is not saved and is off the next time the program starts.",

@@ -1,7 +1,7 @@
 """Dialog Nastavení: vzhled, jazyk, zdroj záznamu, vypalovací nástroj a zvuková oznámení."""
 import os
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QLineEdit, QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QGroupBox,
                                QHBoxLayout, QLabel, QPushButton, QRadioButton, QSlider, QVBoxLayout, QWidget)
 
@@ -260,6 +260,38 @@ class SettingsDialog(QDialog):
         f.addRow(hint)
         self._page(g, title)
 
+        # --- klávesové zkratky
+        from core import shortcuts as sc
+        g = QWidget(); v = QVBoxLayout(g); title = tr("Klávesové zkratky")
+        self.key_edits = {}; key_labels = []
+        for grp, name in sc.GROUPS:
+            if grp != sc.GROUPS[0][0]:
+                v.addSpacing(14)           # části mírně oddělené
+            box = QGroupBox(tr(name)); f = QFormLayout(box)
+            for a, ag, desc, default in sc.ACTIONS:
+                if ag != grp:
+                    continue
+                ed = KeyEdit(sc.key(a)); ed.changed.connect(lambda k, a=a: self._key_set(a, k))
+                rst = QPushButton("↺"); rst.setFixedWidth(34)
+                rst.setToolTip(tr("Vrátit výchozí klávesu: {k}", k=sc.pretty(default)))
+                rst.clicked.connect(lambda _=False, a=a: self._key_set(a, sc.DEFAULTS[a]))
+                row = QHBoxLayout(); row.addWidget(ed); row.addWidget(rst); row.addStretch(1)
+                lbl = QLabel(tr(desc) + ":"); key_labels.append(lbl)
+                f.addRow(lbl, row)
+                self.key_edits[a] = ed
+            v.addWidget(box)
+        lw = max(l.sizeHint().width() for l in key_labels)
+        for l in key_labels:
+            l.setMinimumWidth(lw)          # klávesy obou částí pod sebou v jednom sloupci
+        v.addSpacing(14)                   # tlačítko platí pro obě části, ne jen pro seznamy
+        self.key_msg = QLabel(""); self.key_msg.setStyleSheet("color: #F0A04B;"); self.key_msg.hide()
+        v.addWidget(self.key_msg)
+        ball = QPushButton(tr("Obnovit výchozí klávesy"))
+        ball.clicked.connect(lambda: [self._key_set(a, d) for a, d in sc.DEFAULTS.items()])
+        row = QHBoxLayout(); row.addWidget(ball); row.addWidget(ui.help_button("shortcuts")); row.addStretch(1)
+        v.addLayout(row)
+        self._page(g, title)
+
         # --- aktualizace
         g = QWidget(); f = QFormLayout(g); title = tr("Aktualizace")
         self.upd = QComboBox()
@@ -321,6 +353,21 @@ class SettingsDialog(QDialog):
         v.addWidget(w); v.addStretch(1)
         self.tabs.addTab(page, title)
 
+    def _key_set(self, action, k):
+        """Nová klávesa akce; klávesu, kterou už ve stejné skupině používá jiná akce, nepřijme."""
+        from core import shortcuts as sc
+        grp = next(g for a, g, _, _ in sc.ACTIONS if a == action)
+        other = next((a for a, g, _, _ in sc.ACTIONS
+                      if g == grp and a != action and k and self.key_edits[a].key == k), None)
+        if other:
+            self.key_msg.setText(tr("Klávesu {k} už používá: {a}. Nastavte jinou klávesu.",
+                                    k=sc.pretty(k), a=sc.label(other)))
+            self.key_msg.show()
+            self.key_edits[action].set_key(self.key_edits[action].key)
+            return
+        self.key_msg.hide()
+        self.key_edits[action].set_key(k)
+
     def _custom(self, combo):
         if combo.currentData() != CUSTOM:
             return
@@ -358,6 +405,10 @@ class SettingsDialog(QDialog):
 
     def save(self):
         self.s.setValue("rec/source", self.source.currentData())
+        from core import shortcuts as sc
+        sc.set_keys({a: ed.key for a, ed in self.key_edits.items()})
+        import sys as _sys
+        _sys.modules[type(self.main).__module__].refresh_key_tips(self.main)
         self.s.setValue("rec/auto_quiet", "true" if self.auto_quiet.isChecked() else "false")
         self.s.setValue("rec/skip_ads", "true" if self.skip_ads.isChecked() else "false")
         self.s.setValue("rec/meter", "horizontal" if self.meter_h.isChecked() else "left" if self.meter_l.isChecked() else "vertical")
@@ -387,3 +438,46 @@ class SettingsDialog(QDialog):
         self.accept()
         self.main.apply_settings(theme="dark" if self.dark.isChecked() else "gray" if self.gray.isChecked() else "light",
                                  lang=self.lang.currentData(), accent_name=self.accent.currentData())
+
+
+class KeyEdit(QPushButton):
+    """Pole pro klávesu: klikněte a stiskněte novou klávesu (i s Shift / Ctrl / Alt)."""
+    changed = Signal(str)
+
+    def __init__(self, key):
+        super().__init__()
+        self.setMinimumWidth(170); self.setCheckable(True)
+        self.setToolTip(tr("Klikněte a stiskněte novou klávesu."))
+        self.toggled.connect(self._toggled)
+        self.set_key(key)
+
+    def set_key(self, key):
+        from core import shortcuts as sc
+        self.key = key
+        self.setChecked(False)
+        self.setText(sc.pretty(key))
+
+    def _toggled(self, on):
+        if on:
+            self.setText(tr("Stiskněte klávesu…"))
+            self.grabKeyboard()
+        else:
+            from core import shortcuts as sc
+            self.releaseKeyboard()
+            self.setText(sc.pretty(self.key))
+
+    def event(self, e):
+        from PySide6.QtCore import QEvent
+        if self.isChecked() and e.type() == QEvent.KeyPress:      # i Tab a Esc jsou platné klávesy
+            from core import shortcuts as sc
+            k = sc.from_event(e)
+            if k:
+                self.releaseKeyboard()
+                self.changed.emit(k)
+            return True
+        return super().event(e)
+
+    def focusOutEvent(self, e):
+        if self.isChecked():
+            self.set_key(self.key)             # kliknutí jinam = beze změny
+        super().focusOutEvent(e)

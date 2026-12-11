@@ -191,7 +191,7 @@ def help_button(key):
     b.setCursor(Qt.WhatsThisCursor)
     text = bubble(help_text(key))
     b.setToolTip(text)
-    b.clicked.connect(lambda: QToolTip.showText(QCursor.pos(), text, b))
+    b.clicked.connect(lambda: QToolTip.showText(QCursor.pos(), b.toolTip(), b))
     return b
 
 
@@ -564,10 +564,8 @@ class PlayerDialog(QWidget):
         self.bfirst = QPushButton(tr("Prvních 6 s")); self.bfirst.clicked.connect(self.play_first)
         self.blast = QPushButton(tr("Posledních 6 s")); self.blast.clicked.connect(self.play_last)
         brow = QHBoxLayout(); brow.addWidget(self.bfirst, 1); brow.addWidget(self.bplay, 2); brow.addWidget(self.blast, 1)
-        brow.addWidget(help_button("player_keys"))
-        self.bplay.setToolTip(tr("Přehrát / pozastavit (mezerník)"))
-        self.bfirst.setToolTip(tr("Přehraje začátek skladby – kontrola ticha na začátku (Home)"))
-        self.blast.setToolTip(tr("Přehraje konec skladby – kontrola ticha na konci (End)"))
+        self.keys_help = help_button("player_keys"); brow.addWidget(self.keys_help)
+        self.keys_changed()
         lay.addLayout(brow)
         self._dragging = False
         self.slider.sliderPressed.connect(lambda: setattr(self, "_dragging", True))
@@ -684,26 +682,36 @@ class PlayerDialog(QWidget):
         self.bplay.setIcon(tab_icon("pause" if playing else "play", icon_color()))
 
     def keyPressEvent(self, e):
-        """Klávesové zkratky přehrávače (seznam je v nápovědě s otazníkem)."""
-        k, shift = e.key(), bool(e.modifiers() & Qt.ShiftModifier)
-        step = 30000 if shift else 5000
+        """Klávesové zkratky přehrávače – klávesy jdou změnit v Nastavení → Klávesové zkratky."""
+        from core import shortcuts
+        a = shortcuts.action(e, shortcuts.PLAYER)
         pos, dur = self.player.position(), self.player.duration()
-        if k == Qt.Key_Space:
+        steps = {"back": -5000, "fwd": 5000, "back_long": -30000, "fwd_long": 30000}
+        if a == "play":
             self.toggle()
-        elif k in (Qt.Key_Left, Qt.Key_Right):
+        elif a in steps:
             self.stop_at = None
-            self.player.setPosition(max(0, min(dur, pos + (step if k == Qt.Key_Right else -step))))
-        elif k == Qt.Key_Home:
+            self.player.setPosition(max(0, min(dur, pos + steps[a])))
+        elif a == "first":
             self.play_first()
-        elif k == Qt.Key_End:
+        elif a == "last":
             self.play_last()
-        elif k == Qt.Key_O and self.pair:
+        elif a == "compare" and self.pair:
             self._switch(0 if path_key(self.path) == path_key(self.pair["dst"]) else 1)
             (self.brm if path_key(self.path) == path_key(self.pair["dst"]) else self.borig).setChecked(True)
-        elif k == Qt.Key_Escape:
+        elif a == "close":
             self.close()
         else:
             super().keyPressEvent(e)
+
+    def keys_changed(self):
+        """Po změně kláves v Nastavení: nápověda a popisky tlačítek ukazují aktuální klávesy."""
+        from core import shortcuts as sc
+        self.keys_help.setToolTip(bubble("*" + tr("Klávesové zkratky přehrávače") + "*\n" + sc.help_lines(sc.PLAYER)
+                                         + "\n\n" + tr("Klávesy si můžete změnit v Nastavení → Klávesové zkratky.")))
+        self.bplay.setToolTip(tr("Přehrát / pozastavit") + f" ({sc.pretty(sc.key('play'))})")
+        self.bfirst.setToolTip(tr("Přehraje začátek skladby – kontrola ticha na začátku") + f" ({sc.pretty(sc.key('first'))})")
+        self.blast.setToolTip(tr("Přehraje konec skladby – kontrola ticha na konci") + f" ({sc.pretty(sc.key('last'))})")
 
     def closeEvent(self, e):
         self.player.stop()
@@ -734,6 +742,7 @@ def list_buttons(parent, view, remove, delete):
     out = []
     for text, fn in ((tr("Odebrat ze seznamu"), remove), (tr("Smazat"), delete)):
         b = QPushButton(text); b.clicked.connect(with_selection(parent, view, fn)); out.append(b)
+        key_tip(b, "remove" if fn is remove else "delete")
     return out
 
 
@@ -750,11 +759,28 @@ def files_menu(parent, view, pos, paths, remove, delete, play=None, extra=()):
     menu.addAction(tr("Přehrát"), play or (lambda: PlayerDialog.open(paths[0], parent)))
     menu.addAction(tr("Otevřít složku"), lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(os.path.dirname(paths[0]))))
     menu.addSeparator()
-    menu.addAction(tr("Odebrat ze seznamu") + "\tDelete", remove)
-    menu.addAction(tr("Smazat z disku…") + "\tShift+Delete", delete)
+    from core import shortcuts as sc
+    menu.addAction(tr("Odebrat ze seznamu") + "\t" + sc.pretty(sc.key("remove")), remove)
+    menu.addAction(tr("Smazat z disku…") + "\t" + sc.pretty(sc.key("delete")), delete)
     parent._menu = menu
     menu.popup(view.viewport().mapToGlobal(pos))
     return menu
+
+
+def key_tip(w, action):
+    """Popisek tlačítka s klávesovou zkratkou; po změně kláves v Nastavení se obnoví (refresh_key_tips)."""
+    from core import shortcuts as sc
+    w.setProperty("keyAction", action)
+    w.setToolTip(f"{sc.label(action)} ({sc.pretty(sc.key(action))})")
+
+
+def refresh_key_tips(root):
+    for w in root.findChildren(QWidget):
+        a = w.property("keyAction")
+        if a:
+            key_tip(w, a)
+    if PlayerDialog._inst is not None:
+        PlayerDialog._inst.keys_changed()
 
 
 def enable_files_menu(view, handler, delete):
@@ -1071,6 +1097,9 @@ class RemasterTab(QWidget):
         side = QVBoxLayout()
         for text, fn in ((tr("Přidat soubory…"), self.add_files), (tr("Přidat složku…"), self.add_folder)):
             b = QPushButton(text); b.clicked.connect(fn); side.addWidget(b)
+            act = {tr("▲ Nahoru"): "up", tr("▼ Dolů"): "down", tr("Přidat soubory…"): "add"}.get(text)
+            if act:
+                key_tip(b, act)
         for b in list_buttons(self, self.files, self.remove, self.delete_files):
             side.addWidget(b)
         side.addSpacing(10)
@@ -1413,25 +1442,38 @@ class CoverBox(QLabel):
 
 
 class _ListKeys(QObject):
+    """Klávesy seznamu skladeb (dají se změnit v Nastavení → Klávesové zkratky)."""
+
     def __init__(self, view, on_delete, on_insert):
         super().__init__(view)
-        self.keys = {Qt.Key_Delete: on_delete}
-        self.shift_delete = None      # volitelně Shift+Delete (smazat i z disku)
+        self.fns = {"remove": on_delete}
+        self.shift_delete = None      # volitelně smazat i z disku (výchozí Shift+Delete)
+        self.on_move = None           # volitelně posun označené skladby (výchozí Ctrl+↑ / Ctrl+↓)
 
     def eventFilter(self, obj, e):
         from PySide6.QtCore import QEvent
+        from core import shortcuts
         if e.type() != QEvent.KeyPress:
             return False
-        mods = e.modifiers() & ~Qt.KeypadModifier
-        fn = (self.keys.get(e.key()) if not mods else
-              self.shift_delete if (mods == Qt.ShiftModifier and e.key() == Qt.Key_Delete) else None)
+        a = shortcuts.action(e, shortcuts.LISTS)
+        fn = {"remove": self.fns["remove"], "delete": self.shift_delete,
+              "up": self.on_move and (lambda: self.on_move(-1)),
+              "down": self.on_move and (lambda: self.on_move(1))}.get(a)
         if fn:
-            QTimer.singleShot(0, fn)     # dialog až po zpracování klávesy
+            if a in ("up", "down"):
+                fn()                     # posun hned, ať jde držet klávesu
+                from PySide6.QtCore import QItemSelectionModel
+                r = obj.currentRow()     # označená zůstane jen posunutá skladba
+                if r >= 0:
+                    obj.selectionModel().setCurrentIndex(obj.model().index(r, 0),
+                                                         QItemSelectionModel.ClearAndSelect | QItemSelectionModel.Rows)
+            else:
+                QTimer.singleShot(0, fn)     # dialog až po zpracování klávesy
             return True
         return False
 
 
-def list_keys(view, on_delete, on_insert, page=None):
+def list_keys(view, on_delete, on_insert, page=None, on_move=None):
     """Klávesa Delete smaže označené skladby (jen když je aktivní seznam – při úpravě buňky maže text),
     Insert otevře přidání souborů kdekoli na záložce (`page`), i když seznam nemá fokus."""
     add_files = on_insert
@@ -1463,13 +1505,14 @@ def list_keys(view, on_delete, on_insert, page=None):
         keep(before if view.rowCount() > before else max(cur, 0))   # první nově přidaná, jinak původní
 
     view._list_keys = _ListKeys(view, do_delete, do_insert)
+    view._list_keys.on_move = on_move
     view.installEventFilter(view._list_keys)
     if page is not None:
         _InsertKey.register(page, do_insert)
 
 
 class _InsertKey(QObject):
-    """Klávesa Insert pro celou záložku. Zachytává se na úrovni aplikace (ne přes QShortcut),
+    """Klávesa Insert (nebo vlastní klávesa pro přidání skladeb) pro celou záložku. Zachytává se na úrovni aplikace (ne přes QShortcut),
     aby fungovala vždy: ať má fokus tlačítko, pole, seznam, nebo nic, a i na numerické klávesnici."""
     _inst = None
 
@@ -1486,7 +1529,8 @@ class _InsertKey(QObject):
 
     def eventFilter(self, obj, e):
         from PySide6.QtCore import QEvent
-        if e.type() != QEvent.KeyPress or e.key() != Qt.Key_Insert or (e.modifiers() & ~Qt.KeypadModifier):
+        from core import shortcuts
+        if e.type() != QEvent.KeyPress or shortcuts.action(e, shortcuts.LISTS) != "add":
             return False
         if QApplication.activeModalWidget() is not None or QApplication.activePopupWidget() is not None:
             return False
@@ -2010,7 +2054,7 @@ class TagTab(QWidget):
             self.table.setColumnWidth(c, w)
         self.table.verticalHeader().setVisible(False)
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
-        list_keys(self.table, lambda: self.remove(), lambda: self.add_files(), self)
+        list_keys(self.table, lambda: self.remove(), lambda: self.add_files(), self, self.move)
         enable_files_menu(self.table, self._files_menu, self.delete_files)
         self.table.setIconSize(QSize(14, 14))
         self.table.itemChanged.connect(self._item_changed)
@@ -2026,6 +2070,9 @@ class TagTab(QWidget):
             if fn == self.renumber:
                 side.addSpacing(10)          # mírně odsazené od tlačítek pro práci se seznamem
             b = QPushButton(text); b.clicked.connect(fn); side.addWidget(b)
+            act = {tr("▲ Nahoru"): "up", tr("▼ Dolů"): "down", tr("Přidat soubory…"): "add"}.get(text)
+            if act:
+                key_tip(b, act)
         side.addStretch(1)
         side_w = QWidget(); side_w.setLayout(side); side.setContentsMargins(0, 0, 0, 0)
         self.side_w = side_w                         # šířku sjednotí Main pro všechny záložky
@@ -2532,7 +2579,7 @@ class CdTab(QWidget):
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
         compact_rows(self.table)   # kompaktní řádky
         self.table.itemChanged.connect(lambda *_: self.update_total())
-        list_keys(self.table, lambda: self.remove(), lambda: self.add_files(), self)
+        list_keys(self.table, lambda: self.remove(), lambda: self.add_files(), self, self.move)
         enable_files_menu(self.table, self._files_menu, self.delete_files)
         h.addWidget(self.table, 1)
         side = QVBoxLayout()
@@ -2540,6 +2587,9 @@ class CdTab(QWidget):
                          (tr("▲ Nahoru"), lambda: self.move(-1)), (tr("▼ Dolů"), lambda: self.move(1)),
                          ):
             b = QPushButton(text); b.clicked.connect(fn); side.addWidget(b)
+            act = {tr("▲ Nahoru"): "up", tr("▼ Dolů"): "down", tr("Přidat soubory…"): "add"}.get(text)
+            if act:
+                key_tip(b, act)
         for b in list_buttons(self, self.table, self.remove, self.delete_files):
             side.addWidget(b)
         side.addSpacing(10)
