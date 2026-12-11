@@ -310,6 +310,19 @@ def power_off():
         subprocess.Popen(["shutdown", "/s", "/t", "0"], creationflags=0x08000000)   # bez okna konzole
 
 
+HOT_DB = -3          # od této úrovně je konec ukazatele světlejší (blízko 0 dBFS)
+
+
+def hot_style(value, vertical=False):
+    """Styl ukazatele: část nad HOT_DB světlejší, zbytek v barvě motivu. Prázdný = běžný vzhled."""
+    if value <= HOT_DB:
+        return ""
+    c = QColor(accent()); pos = (HOT_DB + 60) / (value + 60)
+    a = "x1:0, y1:0, x2:1, y2:0" if not vertical else "x1:0, y1:1, x2:0, y2:0"
+    return (f"QProgressBar::chunk {{ border-radius: 3px; background: qlineargradient({a}, stop:0 {c.name()}, "
+            f"stop:{pos:.3f} {c.name()}, stop:{min(1, pos + 0.001):.3f} {c.lighter(175).name()}, stop:1 {c.lighter(175).name()}); }}")
+
+
 class StereoMeter(QWidget):
     """Ukazatel úrovně pod záložkami vlevo: široký = levý a pravý kanál zvlášť s hodnotami,
     úzký (záložky jen s ikonami) = jeden společný sloupec bez hodnot."""
@@ -318,7 +331,7 @@ class StereoMeter(QWidget):
         super().__init__()
         self.left = self.right = -60.0
         self.wide = True
-        self.clip = False          # přebuzení – sloupce krátce zčervenají
+        self.clip = False          # přebuzení (barva se nemění, světlejší je jen konec kolem 0 dBFS)
 
     def set_clip(self, on):
         if on != self.clip:
@@ -359,7 +372,11 @@ class StereoMeter(QWidget):
             p.fillPath(path, groove); p.setPen(edge); p.drawPath(path)
             frac = max(0.0, min(1.0, (db + 60) / 60))
             fill = QRectF(bar.left(), bar.bottom() - bar.height() * frac, bar.width(), bar.height() * frac)
-            p.save(); p.setClipPath(path); p.fillRect(fill, acc.lighter(175) if self.clip else acc); p.restore()
+            p.save(); p.setClipPath(path); p.fillRect(fill, acc)
+            if db > HOT_DB:                       # konec ukazatele kolem 0 dBFS světlejší
+                zf = (HOT_DB + 60) / 60
+                p.fillRect(QRectF(bar.left(), bar.bottom() - bar.height() * frac, bar.width(), bar.height() * (frac - zf)), acc.lighter(175))
+            p.restore()
             if self.wide:
                 p.setPen(text)
                 p.drawText(QRectF(x, r.top(), bw, top_h), Qt.AlignCenter, f"{round(db)}")
@@ -758,7 +775,9 @@ class RecordTab(QWidget):
         self._lvl_in = -60.0
         if int(round(shown)) != int(round(self._lvl_shown)) or shown == -60.0:
             if self.meter.value() != int(round(shown)):
-                self.meter.setValue(int(round(shown))); self.hmeter.setValue(int(round(shown)))
+                v = int(round(shown))
+                self.meter.setValue(v); self.hmeter.setValue(v)
+                self.meter.setStyleSheet(hot_style(v, True)); self.hmeter.setStyleSheet(hot_style(v))
         self._lvl_shown = shown
         lr = []
         for k in (0, 1):
@@ -766,7 +785,7 @@ class RecordTab(QWidget):
             lr.append(n if n > sh else max(n, sh - 1.2))
         self._lr_in, self._lr_shown = [-60.0, -60.0], lr
         self.side_meter.set_levels(*lr)
-        # přebuzení: ukazatele na 2 s zčervenají, do protokolu jedna zpráva pro každou skladbu
+        # přebuzení: popisek „přebuzení“ na 2 s, do protokolu jedna zpráva pro každou skladbu
         if self._clip_hit:
             self._clip_hit = False
             if self._clip_hold == 0:
@@ -785,10 +804,7 @@ class RecordTab(QWidget):
                 self._set_clip(False)
 
     def _set_clip(self, on):
-        # přebuzení: stejná barva motivu, jen světlejší
-        light = (f"QProgressBar::chunk {{ background: {QColor(accent()).lighter(175).name()}; border-radius: 3px; }}"
-                 if on else "")
-        self.meter.setStyleSheet(light); self.hmeter.setStyleSheet(light)
+        # přebuzení: barva ukazatele zůstává (světlejší je jen konec kolem 0 dBFS), jen popisek
         self.hmeter.setFormat(tr("%v dBFS – přebuzení") if on else "%v dBFS")
         self.side_meter.set_clip(on)
 
