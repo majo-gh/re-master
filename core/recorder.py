@@ -22,7 +22,7 @@ SILENCE_DB = -60.0      # tišší zvuk se pro automatické zastavení počítá
 class Recorder:
     def __init__(self, out_dir, album="", year="", genre="", bits=16,
                  save_partial=False, min_length=30.0, start_number=1, source="spotify", app="", fmt=None,
-                 log=print, on_level=None, on_now_playing=None, on_saved=None, on_progress=None,
+                 log=print, on_level=None, on_levels=None, on_now_playing=None, on_saved=None, on_progress=None,
                  stop_after_silence=0, on_silence_stop=None):
         self.out_dir = out_dir
         self.album, self.year, self.genre = album, year, genre
@@ -36,6 +36,7 @@ class Recorder:
         self.capture = None
         self.log = log
         self.on_level = on_level or (lambda d: None)
+        self.on_levels = on_levels or (lambda left, right: None)   # špička levého a pravého kanálu (dBFS)
         self.on_now_playing = on_now_playing or (lambda s: None)
         self.on_saved = on_saved or (lambda path: None)
         self.on_progress = on_progress or (lambda frac: None)
@@ -208,6 +209,7 @@ class Recorder:
                 x = rs.resample_chunk(x)
             lv = peak_db(x)
             self.on_level(lv)
+            self.on_levels(peak_db(x[:, 0]), peak_db(x[:, 1]))
             if lv > SILENCE_DB:
                 self._heard, self._last_sound = True, time.monotonic()
             if not self.current and lv < -90:

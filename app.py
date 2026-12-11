@@ -25,6 +25,7 @@ class Bus(QObject):
     """Signály pro bezpečný přenos zpráv z pracovních vláken do GUI."""
     log = Signal(str, str)          # (cílová záložka, text)
     level = Signal(float)
+    levels = Signal(float, float)           # špička levého a pravého kanálu (dBFS)
     now = Signal(str)
     progress = Signal(str, int, int, str)
     done = Signal(str)
@@ -303,6 +304,50 @@ def power_off():
         subprocess.Popen(["shutdown", "/s", "/t", "0"], creationflags=0x08000000)   # bez okna konzole
 
 
+class StereoMeter(QWidget):
+    """Ukazatel úrovně pod záložkami vlevo: široký = levý a pravý kanál zvlášť s hodnotami,
+    úzký (záložky jen s ikonami) = jeden společný sloupec bez hodnot."""
+
+    def __init__(self):
+        super().__init__()
+        self.left = self.right = -60.0
+        self.wide = True
+
+    def set_wide(self, wide):
+        self.wide = wide; self.update()
+
+    def set_levels(self, left, right):
+        if (round(left), round(right)) != (round(self.left), round(self.right)):
+            self.left, self.right = left, right; self.update()
+
+    def paintEvent(self, _):
+        from PySide6.QtGui import QPainter, QPainterPath
+        from PySide6.QtCore import QRectF
+        p = QPainter(self); p.setRenderHint(QPainter.Antialiasing)
+        pal = self.palette(); fm = self.fontMetrics()
+        acc = QColor(accent()); groove = pal.color(QPalette.Base); edge = pal.color(QPalette.Mid)
+        text = pal.color(QPalette.WindowText)
+        r = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        top_h = fm.height() + 6 if self.wide else 0           # hodnoty nad sloupci
+        bot_h = fm.height() + 4 if self.wide else 0           # písmena L / P pod sloupci
+        chans = [("L", self.left), (tr("P"), self.right)] if self.wide else [("", max(self.left, self.right))]
+        gap = 8
+        bw = (r.width() - gap * (len(chans) - 1)) / len(chans)
+        for i, (name, db) in enumerate(chans):
+            x = r.left() + i * (bw + gap)
+            bar = QRectF(x, r.top() + top_h, bw, r.height() - top_h - bot_h)
+            path = QPainterPath(); path.addRoundedRect(bar, 4, 4)
+            p.fillPath(path, groove); p.setPen(edge); p.drawPath(path)
+            frac = max(0.0, min(1.0, (db + 60) / 60))
+            fill = QRectF(bar.left(), bar.bottom() - bar.height() * frac, bar.width(), bar.height() * frac)
+            p.save(); p.setClipPath(path); p.fillRect(fill, acc); p.restore()
+            if self.wide:
+                p.setPen(text)
+                p.drawText(QRectF(x, r.top(), bw, top_h), Qt.AlignCenter, f"{round(db)}")
+                p.drawText(QRectF(x, bar.bottom() + 2, bw, bot_h), Qt.AlignCenter, name)
+        p.end()
+
+
 class PlayerDialog(QWidget):
     """Malý přehrávač: posuvník, přehrát/pozastavit a poslech prvních / posledních 6 sekund
     (kontrola ticha na začátku a konci skladby). Jedno okno pro celou aplikaci."""
@@ -544,6 +589,10 @@ class RecordTab(QWidget):
         # jinak by skákal s každým blokem zvuku a blikal
         self._lvl_in, self._lvl_shown = -60.0, -60.0
         bus.level.connect(self._level_in)
+        # ukazatel L/P pod záložkami vlevo (umístí ho Main); stejná balistika jako hlavní ukazatel
+        self.side_meter = StereoMeter()
+        self._lr_in, self._lr_shown = [-60.0, -60.0], [-60.0, -60.0]
+        bus.levels.connect(self._levels_in)
         self._lvl_timer = QTimer(self); self._lvl_timer.timeout.connect(self._level_tick); self._lvl_timer.start(40)
         bus.now.connect(self.now.setText)
         bus.silence_stop.connect(lambda: self.stop(complete=True))
@@ -551,6 +600,10 @@ class RecordTab(QWidget):
 
     def _level_in(self, d):
         self._lvl_in = max(self._lvl_in, float(max(-60.0, min(0.0, d))))   # špička od posledního překreslení
+
+    def _levels_in(self, left, right):
+        c = lambda d: float(max(-60.0, min(0.0, d)))
+        self._lr_in = [max(self._lr_in[0], c(left)), max(self._lr_in[1], c(right))]
 
     def _level_tick(self):
         new, shown = self._lvl_in, self._lvl_shown
@@ -560,14 +613,23 @@ class RecordTab(QWidget):
             if self.meter.value() != int(round(shown)):
                 self.meter.setValue(int(round(shown))); self.hmeter.setValue(int(round(shown)))
         self._lvl_shown = shown
+        lr = []
+        for k in (0, 1):
+            n, sh = self._lr_in[k], self._lr_shown[k]
+            lr.append(n if n > sh else max(n, sh - 1.2))
+        self._lr_in, self._lr_shown = [-60.0, -60.0], lr
+        self.side_meter.set_levels(*lr)
 
-    def set_meter_mode(self):
-        """Ukazatel úrovně vodorovně nad seznamem, nebo svisle vlevo / vpravo podél seznamu (Nastavení › Záznam)."""
+    def set_meter_mode(self, under_tabs=None):
+        """Ukazatel úrovně vodorovně nad seznamem, nebo svisle vlevo / vpravo podél seznamu (Nastavení);
+        se záložkami vlevo je ukazatel pod záložkami (StereoMeter) a na záložce se neukazuje."""
         mode = self.s.value("rec/meter", "horizontal")
         vertical = mode != "horizontal"
+        if under_tabs is None:
+            under_tabs = self.s.value("ui/tabs_pos", "top") == "left"
         self._outer.removeWidget(self.meter)
         self._outer.insertWidget(0 if mode == "left" else self._outer.count(), self.meter)
-        self.meter.setVisible(vertical); self.hmeter.setVisible(not vertical)
+        self.meter.setVisible(vertical and not under_tabs); self.hmeter.setVisible(not vertical and not under_tabs)
 
     def _sel_paths(self):
         return [it.text() for it in self.files.selectedItems()]
@@ -615,7 +677,7 @@ class RecordTab(QWidget):
                             save_partial=self.partial.isChecked(), min_length=self.minlen.value(),
                             start_number=self.start_no.value() if self.numbering.isChecked() else None, log=say,
                             source=self.source(), app=self.s.value("rec/app", "Spotify.exe"),
-                            on_level=self.bus.level.emit,
+                            on_level=self.bus.level.emit, on_levels=self.bus.levels.emit,
                             on_now_playing=self._now_playing,
                             on_saved=self._saved,
                             on_progress=self._progress,
@@ -3000,6 +3062,7 @@ class Main(QMainWindow):
         from banner import Banner
         self.update_tab_icons()
         self.banner.set_mode(Banner.MODES[i])
+        self.place_side_meter()
         self.watcher.active = (i == 3)
         if i == 3:
             self.cd.request_media()
@@ -3315,6 +3378,34 @@ class Main(QMainWindow):
         tab_layout(self.tabs, west, self.theme)
         if hasattr(self, "header"):
             self.header.set_icons_only(icons)
+        self.rec.set_meter_mode()
+        self.rec.side_meter.set_wide(not icons)
+        self.place_side_meter()
+
+    def place_side_meter(self):
+        """Se záložkami vlevo je ukazatel úrovně Záznamu v prázdném místě pod nimi."""
+        m, tabs = self.rec.side_meter, self.tabs
+        if m.parent() is not tabs:
+            m.setParent(tabs)
+            tabs.installEventFilter(self); tabs.tabBar().installEventFilter(self)
+        west = tabs.tabPosition() == QTabWidget.West
+        if not west or tabs.currentIndex() != 0:
+            m.hide(); return
+        g = tabs.tabBar().geometry()
+        y = g.bottom() + 18
+        if m.wide:
+            x, w = g.left() + 10, g.width() - 22
+        else:
+            w = 12; x = g.left() + (g.width() - w) // 2
+        m.setGeometry(x, y, max(w, 8), max(40, tabs.height() - y - 12))
+        m.show(); m.raise_()
+
+    def eventFilter(self, obj, e):
+        from PySide6.QtCore import QEvent
+        tabs = getattr(self, "tabs", None)
+        if tabs is not None and (obj is tabs or obj is tabs.tabBar()) and e.type() in (QEvent.Resize, QEvent.Move):
+            self.place_side_meter()
+        return super().eventFilter(obj, e)
 
     def update_bars(self):
         """Pruhy průběhu: jen při skrytém záhlaví (jinak průběh ukazuje animace), nebo když jsou skryté protokoly.
