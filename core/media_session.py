@@ -22,6 +22,15 @@ def _pick(mgr, app_hint):
     return None
 
 
+AD_WORDS = {"advertisement", "advert", "reklama", "werbung", "reklame", "publicité", "anuncio", "pubblicità"}
+
+
+def is_ad(artist, title):
+    """Reklama podle údajů, které aplikace posílá do Windows (název nebo interpret je jen „Advertisement“ apod.)."""
+    a, t = (artist or "").strip().casefold(), (title or "").strip().casefold()
+    return t in AD_WORDS or a in AD_WORDS
+
+
 def now_playing(app_hint=None):
     """(interpret, název) právě hrající skladby; None = pozastaveno / nic nehraje; False = aplikace nehraje přes Windows."""
     if sys.platform != "win32":
@@ -47,6 +56,8 @@ def now_playing(app_hint=None):
                 return None
             if not artist and " - " in title:          # např. YouTube: „Interpret - Název“
                 artist, title = [t.strip() for t in title.split(" - ", 1)]
+            if is_ad(artist, title):
+                return "ad"
             return (artist, title)
 
         return asyncio.run(query())

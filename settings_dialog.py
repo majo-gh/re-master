@@ -132,7 +132,9 @@ class SettingsDialog(QDialog):
             self.source.setCurrentIndex(max(0, self.source.findData(src)))
         f.addRow(tr("Zdroj zvuku:"), self.source)
         self.auto_quiet = QCheckBox(tr("Automaticky ztišit přebuzenou skladbu"))
-        self.auto_quiet.setChecked(self.s.value("rec/auto_quiet", "true") == "true")
+        self.auto_quiet.setChecked(self.s.value("rec/auto_quiet", "false") == "true")
+        self.skip_ads = QCheckBox(tr("Nenahrávat reklamy"))
+        self.skip_ads.setChecked(self.s.value("rec/skip_ads", "false") == "true")
         # výběr aplikace (jen pro zdroj „Jen vybraná aplikace“)
         self.app = QComboBox(); self.app.setMinimumWidth(320)
         refresh = QPushButton("⟳"); refresh.setFixedWidth(32); refresh.setToolTip(tr("Obnovit seznam aplikací"))
@@ -171,7 +173,18 @@ class SettingsDialog(QDialog):
         note.setTextFormat(Qt.RichText)
         note.setWordWrap(True); note.setStyleSheet("color: #888780;")
         f.addRow(note)
-        f.addRow(ui.with_help(self.auto_quiet, "auto_quiet"))
+        # volby ukládání nahraných skladeb – společná sekce
+        box = QGroupBox(tr("Úpravy skladeb")); bl = QVBoxLayout(box); bl.setSpacing(6)
+        bl.addLayout(ui.with_help(self.auto_quiet, "auto_quiet"))
+        bl.addLayout(ui.with_help(self.skip_ads, "skip_ads"))
+        link = (f"<a href='https://www.spotify.com/premium/' style='color:{ui.accent()}; text-decoration:underline;'>"
+                f"<b>Spotify Premium</b></a>")
+        prem = QLabel(tr("Reklamy přerušují album a snižují kvalitu záznamu. Pro nahrávání bez reklam a v nejvyšší kvalitě zvuku doporučujeme {link}.", link=link))
+        prem.setTextFormat(Qt.RichText); prem.setWordWrap(True); prem.setOpenExternalLinks(True)
+        prem.setToolTip("https://www.spotify.com/premium/")
+        prem.setStyleSheet("color: #888780; margin-left: 24px;")
+        bl.addWidget(prem)
+        f.addRow(box)
         self._page(g, title)
 
         # --- vypalování
@@ -346,6 +359,7 @@ class SettingsDialog(QDialog):
     def save(self):
         self.s.setValue("rec/source", self.source.currentData())
         self.s.setValue("rec/auto_quiet", "true" if self.auto_quiet.isChecked() else "false")
+        self.s.setValue("rec/skip_ads", "true" if self.skip_ads.isChecked() else "false")
         self.s.setValue("rec/meter", "horizontal" if self.meter_h.isChecked() else "left" if self.meter_l.isChecked() else "vertical")
         if self.app.currentData():
             self.s.setValue("rec/app", self.app.currentData())

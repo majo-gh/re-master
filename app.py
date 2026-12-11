@@ -966,8 +966,9 @@ class RecordTab(QWidget):
                             on_now_playing=self._now_playing,
                             on_saved=self._saved,
                             on_progress=self._progress,
-                            auto_quiet=self.s.value("rec/auto_quiet", "true") == "true",
+                            auto_quiet=self.s.value("rec/auto_quiet", "false") == "true",
                             skip_dupes=self.nodupes.isChecked(),
+                            skip_ads=self.s.value("rec/skip_ads", "false") == "true",
                             stop_after_silence=self.autostop_s.value() if self.autostop.isChecked() else 0,
                             on_silence_stop=self.bus.silence_stop.emit)
         self.saved = 0
