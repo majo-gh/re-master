@@ -1557,10 +1557,11 @@ class RemasterTab(QWidget):
                 if tail > TAIL:
                     parts.append(tr("na konci {s} s", s=num1(tail)))
                 txt = tr("Ticho {where}", where=" · ".join(parts))
-                it.setIcon(icon); it.setToolTip(txt)
+                it.setIcon(icon); it.setToolTip(txt); it.setData(ICON_KIND, None)
                 self.bus.log.emit("rm", f"{name}: {txt}")
             else:
                 it.setIcon(ok_icon()); it.setToolTip(tr("Začátek i konec bez zbytečného ticha."))
+                it.setData(ICON_KIND, "ok")          # po změně vzhledu se fajfka přebarví
         n = len(self.silence)
         self.bar.setRange(0, max(1, n)); self.bar.setValue(max(1, n))
         txt = (tr("Kontrola ticha: {bad} z {n} skladeb má delší ticho – při remasteringu ho odstraní volba Automaticky oříznout ticho.", bad=bad, n=n)
@@ -2765,6 +2766,21 @@ def num1(x):
     from core import i18n
     t = f"{x:.1f}"
     return t.replace(".", ",") if i18n.LANG == "cs" else t
+
+
+ICON_KIND = Qt.UserRole + 40      # druh ikony v seznamu, která je v barvě motivu (přebarví se po změně vzhledu)
+
+
+def recolor_list_icons(root):
+    """Po změně vzhledu nebo barvy: ikony v seznamech v barvě motivu se vykreslí znovu v nové barvě."""
+    makers = {"ok": ok_icon}
+    for t in root.findChildren(QTableWidget):
+        for r in range(t.rowCount()):
+            for c in range(t.columnCount()):
+                it = t.item(r, c)
+                kind = it.data(ICON_KIND) if it is not None else None
+                if kind in makers:
+                    it.setIcon(makers[kind]())
 
 
 def ok_icon():
@@ -4948,6 +4964,9 @@ class Main(QMainWindow):
         self.banner.set_theme(theme, self.accent_name)
         self.header.set_theme(theme, self.accent_name)
         self.update_tab_icons()
+        recolor_list_icons(self)
+        if PlayerDialog._inst is not None:
+            PlayerDialog._inst._style(); PlayerDialog._inst._volume()
         if getattr(self, "desk", None) is not None:
             self.desk.set_theme(theme, self.accent_name)
 
