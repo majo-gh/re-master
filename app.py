@@ -3561,7 +3561,7 @@ class CdTab(QWidget):
     def _drive_text(self):
         """Vybraná mechanika a čím se vypaluje (změna v Nastavení)."""
         name = self.drive.currentText() if self.drive.count() else tr("(mechanika nenalezena)")
-        how = (tr("vypaluje vestavěný modul CDRDAO") if self.burner() == "cdrdao" else tr("vypaluje ImgBurn"))
+        how = (tr("vypaluje vestavěný modul (CDRDAO)") if self.burner() == "cdrdao" else tr("vypaluje ImgBurn"))
         if self.is_mp3():
             how = tr("vypaluje Windows (IMAPI2)")
         self.drive_lbl.setText(f"{name}   <span style='color:#888780;'>· {how}</span>")
@@ -4370,9 +4370,9 @@ TECH = [
     ("PyAudioWPatch / PortAudio", "záznam zvuku systému (WASAPI)", "MIT"),
     ("comtypes + Windows Application Loopback API", "záznam zvuku jedné aplikace", "MIT"),
     ("PyWinRT (Windows Media Control)", "název a průběh přehrávané skladby", "MIT"),
-    ("cdrdao 1.2.6", "vypalování CD s CD-TEXTem", "GPL-2.0+"),
+    ("CDRDAO 1.2.6", "vypalování CD s CD-TEXTem", "GPL-2.0+"),
     ("Windows IMAPI2", "vypalování MP3 disků (CD/DVD)", "součást Windows"),
-    ("Cygwin (cygwin1.dll)", "běhové prostředí pro cdrdao", "LGPL-3.0+"),
+    ("Cygwin (cygwin1.dll)", "běhové prostředí pro vestavěný modul (CDRDAO)", "LGPL-3.0+"),
     ("Inno Setup", "instalátor", "Inno Setup License"),
     ("ImgBurn", "vypalování CD (volitelný externí program)", "Freeware"),
 ]
@@ -4426,7 +4426,7 @@ def about_dialog(parent, theme):
     t.setVerticalScrollBarPolicy(Qt.ScrollBarAsNeeded)
     t.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
     lay.addWidget(t)
-    for text in (tr("Aplikace je šířena pod licencí GNU GPL v3, jelikož používá Matchering (GPL-3.0), mutagen a cdrdao (GPL-2.0+). Zdrojové kódy najdete ve složce source v místě instalace aplikace."),):
+    for text in (tr("Aplikace je šířena pod licencí GNU GPL v3, jelikož používá Matchering (GPL-3.0), mutagen a CDRDAO (GPL-2.0+). Zdrojové kódy najdete ve složce source v místě instalace aplikace."),):
         l = QLabel(text); l.setWordWrap(True); l.setStyleSheet("color: #888780;")
         lay.addWidget(l)
     bb = QDialogButtonBox()

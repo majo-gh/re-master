@@ -55,7 +55,7 @@ EN = {
     "Přerušit zápis? Rozpracované médium CD-R/DVD±R bude nejspíš nepoužitelné.": "Abort writing? The partly written CD-R/DVD±R will most likely be unusable.",
     "Zápis přerušen uživatelem.": "Writing aborted by the user.", "Zápis přerušen": "Writing aborted", "Zápis byl přerušen.": "Writing was aborted.",
     "Kam uložit připravené soubory": "Where to save the prepared files",
-    "vypaluje vestavěný modul CDRDAO": "burned by the built-in CDRDAO module", "vypaluje ImgBurn": "burned by ImgBurn",
+    "vypaluje vestavěný modul (CDRDAO)": "burned by the built-in module (CDRDAO)", "vypaluje ImgBurn": "burned by ImgBurn",
     "vypaluje Windows (IMAPI2)": "burned by Windows (IMAPI2)",
     "Pořadí skladeb změníte přetažením myší.": "Drag tracks with the mouse to change their order.",
     "Barva:": "Color:", "Zelená": "Green", "Oranžová": "Orange", "Modrá": "Blue", "Fialová": "Purple", "Hnědá": "Brown", "Lososová": "Salmon",
@@ -241,13 +241,13 @@ EN = {
     "čtení a zápis FLAC/WAV/MP3": "FLAC/WAV/MP3 reading and writing", "kódování MP3": "MP3 encoding",
     "dekódování MP3": "MP3 decoding", "vypalování MP3 disků (CD/DVD)": "MP3 disc burning (CD/DVD)",
     "součást Windows": "part of Windows",
-    "Aplikace je šířena pod licencí GNU GPL v3, jelikož používá Matchering (GPL-3.0), mutagen a cdrdao (GPL-2.0+). Zdrojové kódy najdete ve složce source v místě instalace aplikace.":
-        "The application is distributed under the GNU GPL v3 because it uses Matchering (GPL-3.0), mutagen and cdrdao (GPL-2.0+). You'll find the source code in the source folder where the application is installed.",
+    "Aplikace je šířena pod licencí GNU GPL v3, jelikož používá Matchering (GPL-3.0), mutagen a CDRDAO (GPL-2.0+). Zdrojové kódy najdete ve složce source v místě instalace aplikace.":
+        "The application is distributed under the GNU GPL v3 because it uses Matchering (GPL-3.0), mutagen and CDRDAO (GPL-2.0+). You'll find the source code in the source folder where the application is installed.",
     "Záznam ze streamovacích služeb používejte jen pro soukromou potřebu. Podmínky většiny streamovacích služeb nahrávání nepovolují. Vytvořené záznamy nebo média prosím nešiřte dále.":
         "Use recordings from streaming services for private purposes only. The terms of most streaming services don't allow recording. Please don't distribute the recordings or discs you create.",
     "Zavřít": "Close",
     "vypalování CD s CD-TEXTem": "CD burning with CD-TEXT",
-    "běhové prostředí pro cdrdao": "runtime for cdrdao", "instalátor": "installer",
+    "běhové prostředí pro vestavěný modul (CDRDAO)": "runtime for the built-in module (CDRDAO)", "instalátor": "installer",
     "vypalování CD (volitelný externí program)": "CD burning (optional external program)",
     "Vestavěný (cdrdao) – CD-TEXT, libovolné mezery": "Built-in (cdrdao) – CD-TEXT, any gaps",
     "ImgBurn (externí program)": "ImgBurn (external program)",
@@ -256,8 +256,8 @@ EN = {
     "Jen zkušební vypálení – laser nezapisuje (cdrdao)": "Test run only – laser doesn't write (cdrdao)",
     "Vypaluji CD…": "Burning the CD…", "Vypaluji CD – {p} %": "Burning the CD – {p} %",
     "Vypaluji CD pomocí cdrdao…": "Burning the CD with cdrdao…",
-    "Vestavěný vypalovací modul cdrdao nebyl nalezen.": "The built-in cdrdao burning module wasn't found.",
-    "Spouštím cdrdao: {cmd}": "Starting cdrdao: {cmd}",
+    "Vestavěný modul (CDRDAO) nebyl nalezen.": "The built-in module (CDRDAO) wasn't found.",
+    "Spouštím vestavěný modul (CDRDAO): {cmd}": "Starting the built-in module (CDRDAO): {cmd}",
     "cdrdao skončil s chybou (kód {code}).": "cdrdao finished with an error (code {code}).",
     # recorder (protokol)
     "Zaznamenávám z: {name} ({rate} Hz, {ch} kan.)": "Recording from: {name} ({rate} Hz, {ch} ch.)",
@@ -383,8 +383,8 @@ EN.update({
     "Stáhnout ImgBurn": "Download ImgBurn",
     "samostatný program zdarma, který je potřeba nainstalovat. Vypaluje ve vlastním okně podle připraveného obrazu CD. Hodí se jako záloha, pokud by vestavěný modul s vaší mechanikou nefungoval.":
         "a separate free program that needs to be installed. It burns in its own window from the prepared CD image. Useful as a fallback if the built-in module doesn't work with your drive.",
-    "je součástí Re-Master. Vypaluje v režimu Disc-At-Once, zapisuje CD-TEXT, umí libovolné mezery mezi skladbami, test zápisu i kontrolu po vypálení. Průběh vidíte přímo v aplikaci.":
-        "is part of Re-Master. It burns in Disc-At-Once mode, writes CD-TEXT, supports any gaps between tracks, test writes and verification after burning. You see the progress right in the application.",
+    "je součástí aplikace. Vypaluje v režimu Disc-At-Once, zapisuje CD-TEXT, umí libovolné mezery mezi skladbami, test zápisu i kontrolu po vypálení. Průběh vidíte přímo v aplikaci.":
+        "is part of the application. It burns in Disc-At-Once mode, writes CD-TEXT, supports any gaps between tracks, test writes and verification after burning. You see the progress right in the application.",
     "(změníte v Nastavení)": "(change it in Settings)",
     "Mechanika byla uvolněna.": "The drive has been released.",
     "Vypálit {n} skladeb ({t}) jako {what}?": "Burn {n} tracks ({t}) as {what}?", "Mechanika: {d}": "Drive: {d}",

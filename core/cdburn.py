@@ -294,7 +294,7 @@ def burn_cdrdao(work_dir, drive, speed="16x", simulate=False, verify=False, log=
     Při chybě vyvolá BurnError se srozumitelným vysvětlením."""
     cdrdao = cdrdao or find_cdrdao()
     if not cdrdao:
-        raise BurnError(tr("Vypalování se nezdařilo."), tr("Vestavěný vypalovací modul cdrdao nebyl nalezen."))
+        raise BurnError(tr("Vypalování se nezdařilo."), tr("Vestavěný modul (CDRDAO) nebyl nalezen."))
     dev = drive.rstrip(":")
     cmd = [cdrdao, "simulate" if simulate else "write", "--device", dev,
            "--driver", "generic-mmc:0x10", "-n"]
@@ -303,7 +303,7 @@ def burn_cdrdao(work_dir, drive, speed="16x", simulate=False, verify=False, log=
     if speed and speed.upper() != "MAX":
         cmd += ["--speed", speed.lower().rstrip("x")]
     cmd.append("disc.toc")
-    log(tr("Spouštím cdrdao: {cmd}", cmd=" ".join(cmd[1:])))
+    log(tr("Spouštím vestavěný modul (CDRDAO): {cmd}", cmd=" ".join(cmd[1:])))
     if ABORT["cancel"]:
         raise BurnError(tr("Zápis přerušen"), tr("Zápis byl přerušen."))
     rc, out = _run_cdrdao(cmd, work_dir, log, progress)

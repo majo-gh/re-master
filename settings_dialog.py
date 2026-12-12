@@ -237,7 +237,7 @@ class SettingsDialog(QDialog):
         f.addRow(tr("Vypalovat pomocí:"), self.burner)
         desc = QLabel(
             "<b>" + tr("Vestavěný modul (CDRDAO)") + "</b> – " +
-            tr("je součástí Re-Master. Vypaluje v režimu Disc-At-Once, zapisuje CD-TEXT, umí libovolné mezery mezi skladbami, "
+            tr("je součástí aplikace. Vypaluje v režimu Disc-At-Once, zapisuje CD-TEXT, umí libovolné mezery mezi skladbami, "
                "test zápisu i kontrolu po vypálení. Průběh vidíte přímo v aplikaci.") + "<br><br>" +
             "<b>" + tr("Externí aplikace ImgBurn") + "</b> – " +
             tr("samostatný program zdarma, který je potřeba nainstalovat. Vypaluje ve vlastním okně podle připraveného obrazu CD. "
