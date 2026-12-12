@@ -7,7 +7,7 @@ Aplikace pro Windows 10/11. Nahoře má hlavičku s animovaným pruhem, který u
 3. **Tagy.** Úprava interpreta, názvu, čísla, alba, roku, žánru a obalu, přejmenování souborů podle tagů.
 4. **Vypalování.** Připraví audio CD s volitelnou mezerou před každou skladbou a s CD-TEXTem, nebo datový disk s MP3. Vypaluje vestavěným modulem cdrdao, volitelně přes ImgBurn.
 
-Plné informace a nápověda jsou na https://remaster.majo.cz.
+Plné informace a nápověda jsou na https://remasteraudio.com.
 
 ## Hotový instalátor (GitHub Actions)
 
