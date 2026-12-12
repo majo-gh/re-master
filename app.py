@@ -1482,7 +1482,7 @@ class EqBox(QWidget):
     def gains(self):
         """Zisky pásem v dB, nebo None, když je ekvalizér vypnutý nebo rovný."""
         g = [sl.value() / self.STEP for sl in self.sliders]
-        return g if self.on.isChecked() and not self._eq.is_flat(g) else None
+        return g if self.on.isChecked() and not self.isHidden() and not self._eq.is_flat(g) else None
 
     def _set(self, gains):
         self._busy = True
@@ -1589,7 +1589,8 @@ class RemasterTab(QWidget):
         self.bits.setFixedWidth(210)
         form.addRow(tr("Výstup:"), hrow(self.bits, tr("Výstupní složka:"), (folder_row(self.out, self, tr("Výstupní složka"), "rm/out"), 1)))
         lay.addLayout(form)
-        self.eq = EqBox(self.s)                      # 7pásmový ekvalizér
+        self.eq = EqBox(self.s)                      # 7pásmový ekvalizér (zobrazení podle Nastavení)
+        self.eq.setVisible(self.s.value("ui/show_eq", "true") == "true")
         lay.addWidget(self.eq)
         self.status = QLabel(""); lay.addWidget(self.status)
         btns = QHBoxLayout()
@@ -5421,6 +5422,7 @@ class Main(QMainWindow):
         self.update_bars()
         self.apply_tab_layout()
         self.banner_box.setVisible(self.settings.value("ui/hide_banner", "false") != "true")
+        self.rm.eq.setVisible(self.settings.value("ui/show_eq", "true") == "true")   # skrytý ekvalizér se nepoužije
         if theme != self.theme or (accent_name and accent_name != self.accent_name):
             self.set_theme(theme, accent_name)
         self.cd._burner_changed()
