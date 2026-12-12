@@ -3361,6 +3361,16 @@ class TagTab(QWidget):
         if not n:
             QMessageBox.warning(self, tr("Tagy"), tr("Přidejte skladby."))
             return
+        # obal vybraný (z disku, z internetu nebo přetažený), ale ještě nepoužitý tlačítkem Použít na…:
+        # uloží se k vybraným skladbám, bez výběru ke všem – jinak by se při uložení ztratil
+        if self.cover_dirty and (self.cover or self.cover_remove):
+            rows = sorted({i.row() for i in self.table.selectedIndexes()}) or list(range(n))
+            for r in rows:
+                if self.table.item(r, self.C_FILE) is None:
+                    continue
+                self.meta.setdefault(self._path(r), {})["cover"] = self.cover or b""
+                self._cover_cell(r)
+            self.cover_dirty = False
         self.s.setValue("tag/rename", "true" if self.rename.isChecked() else "false")
         self.s.setValue("tag/pattern", self.pattern.text())
         pattern = self.pattern.text()
