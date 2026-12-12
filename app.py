@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (
     QApplication, QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog, QFormLayout,
     QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMainWindow, QMessageBox,
     QPlainTextEdit, QProgressBar, QPushButton, QSpinBox, QTableWidget, QTableWidgetItem,
-    QTabBar, QTabWidget, QVBoxLayout, QWidget, QAbstractItemView, QAbstractSpinBox, QTextEdit,
+    QTabBar, QTabWidget, QVBoxLayout, QWidget, QAbstractItemView, QAbstractSpinBox, QTextEdit, QStackedWidget,
 )
 
 from core.audio_utils import fmt_time
@@ -1158,13 +1158,14 @@ class RecordTab(QWidget):
         side.addWidget(self.bplay); self._play_ui()
         side.addStretch(1)
         side.addWidget(list_total(self.files, lambda r: self.files.item(r).text()))
+        add_detach_button(self, side)                # seznam do samostatného okna (a zpět)
         side_w = QWidget(); side_w.setLayout(side); side.setContentsMargins(0, 0, 0, 0)
         self.side_w = side_w                         # šířku sjednotí Main pro všechny záložky
         h.addWidget(side_w)
         bus.saved.connect(self._add_saved)
         self.log = LogBox("rec")
         # ukazatel úrovně svisle vlevo nebo vpravo podél seznamu i protokolu, tloušťkou jako dřív vodorovný
-        left = QVBoxLayout(); left.addLayout(h, 3); left.addWidget(self.log, 1)
+        left = QVBoxLayout(); left.addWidget(list_box(self, h, left), 3); left.addWidget(self.log, 1)
         self._outer = QHBoxLayout(); self._outer.addLayout(left, 1); self._outer.addWidget(self.meter)
         lay.addLayout(self._outer, 4)
         # ukazatel hlasitosti s balistikou: rychlý náběh, pomalý pokles, překreslení 25× za sekundu –
@@ -1400,10 +1401,11 @@ class RemasterTab(QWidget):
         side.addLayout(side_help(self.bcheck, "silence"))
         side.addStretch(1)
         side.addWidget(list_total(self.files, lambda r: self.files.item(r).text()))
+        add_detach_button(self, side)                # seznam do samostatného okna (a zpět)
         side_w = QWidget(); side_w.setLayout(side); side.setContentsMargins(0, 0, 0, 0)
         self.side_w = side_w                         # šířku sjednotí Main pro všechny záložky
         h.addWidget(side_w)
-        lay.addLayout(h, 3)
+        lay.addWidget(list_box(self, h, lay), 3)
         self.checking = False
         self.files.itemDoubleClicked2.connect(lambda it: self.play(it.text()))
         self._play_ui(False)
@@ -1862,6 +1864,148 @@ def enable_file_drops(page, add_paths, view, exts=AUDIO_EXT, on_image=None):
     view._empty_hint = _EmptyHint(view, on_image is not None)
 
 
+def list_box(page, h, home):
+    """Seznam skladeb s tlačítky vedle něj jako jeden celek – dá se přesunout do samostatného okna a zpět."""
+    box = QWidget(); box.setLayout(h); h.setContentsMargins(0, 0, 0, 0)
+    page.list_box, page._list_home = box, home
+    return box
+
+
+def add_detach_button(page, side):
+    """Tlačítko dole pod tlačítky u seznamu: Odpojit seznam / Vrátit seznam (připojí ho Main)."""
+    page.bdetach = QPushButton(tr("Odpojit seznam"))
+    side.addSpacing(6)
+    side.addLayout(side_help(page.bdetach, "lists_window"))
+
+
+class _WinDrops(_FileDrops):
+    """Přetažení skladeb z Průzkumníka do okna se seznamy – přidají se do seznamu otevřené záložky."""
+
+    def __init__(self, win, page_of):
+        self.page_of = page_of
+        super().__init__(win, self._add, AUDIO_EXT, self._img)
+
+    def _cur(self):
+        return getattr(self.page_of(), "_file_drops", None)
+
+    def _split(self, mime):
+        fd = self._cur()
+        if fd is None:
+            return [], None
+        self.exts, self.on_image = fd.exts, fd.on_image
+        return _FileDrops._split(self, mime)
+
+    def _add(self, paths):
+        fd = self._cur()
+        if fd is not None:
+            fd.add(paths)
+
+    def _img(self, path):
+        fd = self._cur()
+        if fd is not None and fd.on_image:
+            fd.on_image(path)
+
+
+class ListWindow(QWidget):
+    """Samostatné okno se seznamy skladeb (jako okno Monitor u ASUS GPU Tweak).
+    Ukazuje seznam záložky otevřené v hlavním okně. Přisunuté k levému nebo pravému okraji hlavního okna
+    se přichytí: pak se posouvá spolu s ním a obě okna mají vždy stejnou výšku. Odtažením se zase odpojí."""
+    SNAP = 28            # jak blízko (v bodech) k okraji hlavního okna se okno přichytí
+
+    def __init__(self, main):
+        super().__init__(main, Qt.Window)
+        self.main = main
+        self.side = ""                       # "left" / "right" = přichycené k hlavnímu oknu, "" = volné
+        self._placing = False
+        self.setWindowTitle("Re-Master – " + tr("Seznamy"))
+        lay = QVBoxLayout(self); lay.setContentsMargins(10, 8, 10, 10); lay.setSpacing(6)
+        self.title = QLabel(); self.title.setStyleSheet("font-size: 15px; font-weight: bold;")
+        lay.addWidget(self.title)
+        self.stack = QStackedWidget()
+        lay.addWidget(self.stack, 1)
+        self._drops = _WinDrops(self, lambda: self.main.tabs.currentWidget())
+        self._snap = QTimer(self); self._snap.setSingleShot(True); self._snap.setInterval(220)
+        self._snap.timeout.connect(self.check_snap)
+        main.installEventFilter(self)
+
+    # ---- umístění vedle hlavního okna ----
+    def _main_free(self):
+        return not (self.main.isMaximized() or self.main.isMinimized() or self.main.isFullScreen())
+
+    def dock_pos(self, side):
+        mf, sf = self.main.frameGeometry(), self.frameGeometry()
+        x = mf.left() - sf.width() if side == "left" else mf.right() + 1
+        return QPoint(x, mf.top())
+
+    def place(self):
+        """Přichycené okno: hned vedle hlavního okna a stejně vysoké."""
+        if not self.side or not self.isVisible() or not self._main_free():
+            return
+        self._placing = True
+        try:
+            if self.height() != self.main.height():
+                self.resize(self.width(), self.main.height())
+            p = self.dock_pos(self.side)
+            if self.pos() != p:
+                self.move(p)
+        finally:
+            self._placing = False
+
+    def dock(self, side):
+        self.side = side
+        self.place()
+        self.main.settings.setValue("ui/lists_side", side)
+
+    def check_snap(self):
+        """Po posunutí okna: blízko okraje hlavního okna se přichytí, odtažené dál se odpojí."""
+        if not self.isVisible() or not self._main_free():
+            return
+        mf, sf = self.main.frameGeometry(), self.frameGeometry()
+        overlap = min(mf.bottom(), sf.bottom()) - max(mf.top(), sf.top()) > 60
+        near = ""
+        if overlap and abs(sf.right() + 1 - mf.left()) <= self.SNAP:
+            near = "left"
+        elif overlap and abs(sf.left() - mf.right() - 1) <= self.SNAP:
+            near = "right"
+        if near:
+            self.dock(near)
+        elif self.side:
+            self.side = ""
+            self.main.settings.setValue("ui/lists_side", "")
+
+    def moveEvent(self, e):
+        super().moveEvent(e)
+        if not self._placing:
+            self._snap.start()
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        # změna výšky přichyceného okna změní i výšku hlavního okna (a naopak, viz eventFilter)
+        if self.side and not self._placing and self.isVisible() and self._main_free() \
+                and e.size().height() != e.oldSize().height() and self.height() != self.main.height():
+            self._placing = True
+            try:
+                self.main.resize(self.main.width(), self.height())
+            finally:
+                self._placing = False
+            if self.side == "left":            # tažením levého okraje se mění šířka – okno zůstane u hlavního
+                QTimer.singleShot(0, self.place)
+
+    def eventFilter(self, obj, e):
+        from PySide6.QtCore import QEvent
+        if obj is self.main and e.type() in (QEvent.Move, QEvent.Resize, QEvent.WindowStateChange) and not self._placing:
+            QTimer.singleShot(0, self.place)
+        return False
+
+    def closeEvent(self, e):
+        # zavření okna vrátí seznamy zpět na záložky hlavního okna
+        if not getattr(self.main, "_quitting", False) and self.main.isVisible():
+            e.ignore()
+            QTimer.singleShot(0, lambda: self.main.set_lists_detached(False))
+            return
+        super().closeEvent(e)
+
+
 class CoverBox(QLabel):
     """Čtverec obalu alba: přesný čárkovaný rámeček se zaoblenými rohy, obrázek oříznutý do rámečku."""
 
@@ -2008,7 +2152,9 @@ class _InsertKey(QObject):
             try:
                 if not page.isVisible():
                     continue
-                if fw is None or fw is page or page.isAncestorOf(fw) or fw.window() is page.window():
+                box = getattr(page, "list_box", None)      # seznam může být v samostatném okně
+                if (fw is None or fw is page or page.isAncestorOf(fw) or fw.window() is page.window()
+                        or (box is not None and box.isAncestorOf(fw))):
                     QTimer.singleShot(0, fn)
                     return True
             except RuntimeError:          # záložka už neexistuje (např. po změně jazyka)
@@ -3122,10 +3268,11 @@ class TagTab(QWidget):
                 order_tip(b, tr("Očísluje skladby od 1 podle pořadí v seznamu (zvlášť pro každé album)."))
         side.addStretch(1)
         side.addWidget(list_total(self.table, self._path))
+        add_detach_button(self, side)                # seznam do samostatného okna (a zpět)
         side_w = QWidget(); side_w.setLayout(side); side.setContentsMargins(0, 0, 0, 0)
         self.side_w = side_w                         # šířku sjednotí Main pro všechny záložky
         h.addWidget(side_w)
-        lay.addLayout(h, 3)
+        lay.addWidget(list_box(self, h, lay), 3)
         from core import tags as _tags
         from PySide6.QtWidgets import QToolButton, QMenu
         self.rename = QCheckBox(tr("Přejmenovat soubory podle tagů:"))
@@ -3707,10 +3854,11 @@ class CdTab(QWidget):
         self.bm3u = QPushButton(tr("Uložit seznam…")); self.bm3u.clicked.connect(self.save_m3u)
         side.addLayout(side_help(self.bm3u, "m3u"))
         side.addStretch(1)
+        add_detach_button(self, side)                # seznam do samostatného okna (a zpět)
         side_w = QWidget(); side_w.setLayout(side); side.setContentsMargins(0, 0, 0, 0)
         self.side_w = side_w                         # šířku sjednotí Main pro všechny záložky
         h.addWidget(side_w)
-        lay.addLayout(h, 3)
+        lay.addWidget(list_box(self, h, lay), 3)
 
         grp2, g2 = group(tr("Zápis"))
         self.total = QLabel()
@@ -4772,10 +4920,19 @@ class Main(QMainWindow):
         self.watcher = MediaWatcher(self.cd, self.bus)
         self.watcher.start()
         self.restore_files()
+        # seznamy v samostatném okně (vlevo nebo vpravo přichyceném k hlavnímu oknu)
+        self.lists = None
+        for t in (self.rec, self.rm, self.tag, self.cd):
+            t.bdetach.clicked.connect(lambda: self.set_lists_detached(self.lists is None or not self.lists.isVisible()))
         self.tab_changed(self.tabs.currentIndex())
+        if self.settings.value("ui/lists_win", "false") == "true":
+            QTimer.singleShot(0, lambda: self.set_lists_detached(True))
 
     def tab_changed(self, i):
         from banner import Banner
+        if getattr(self, "lists", None) is not None:
+            self.lists.stack.setCurrentIndex(i)
+            self.lists.title.setText(self.tabs.tabText(i))
         self.update_tab_icons()
         self.banner.set_mode(Banner.MODES[i])
         self.place_side_meter()
@@ -4814,6 +4971,49 @@ class Main(QMainWindow):
         if tab == "rec" and busy and PlayerDialog._inst is not None:
             PlayerDialog._inst.player.pause()
         self.update_tab_icons()
+
+    PAGES = property(lambda self: (self.rec, self.rm, self.tag, self.cd))
+
+    def set_lists_detached(self, on):
+        """Seznamy skladeb všech záložek přesune do samostatného okna, nebo je vrátí zpět na záložky."""
+        on = bool(on)
+        if on and self.lists is not None and self.lists.isVisible():
+            return
+        if not on and (self.lists is None or not self.lists.isVisible()):
+            return
+        if on:
+            if self.lists is None:
+                self.lists = ListWindow(self)
+            for t in self.PAGES:
+                t._list_idx = t._list_home.indexOf(t.list_box)
+                t._list_home.removeWidget(t.list_box)
+                self.lists.stack.addWidget(t.list_box)
+            i = self.tabs.currentIndex()
+            self.lists.stack.setCurrentIndex(i); self.lists.title.setText(self.tabs.tabText(i))
+            geo = self.settings.value("ui/lists_geo")
+            side = self.settings.value("ui/lists_side", "left") if geo is not None else "left"
+            if geo is not None:
+                self.lists.restoreGeometry(geo)
+            else:
+                self.lists.resize(max(680, int(self.width() * 0.6)), self.height())
+            self.lists.show()
+            if side == "left" and geo is None:
+                # první odpojení: přichytit vlevo, když se vedle hlavního okna vejde, jinak vpravo
+                scr = self.screen().availableGeometry()
+                if self.frameGeometry().left() - self.lists.frameGeometry().width() < scr.left():
+                    side = "right"
+            if side:
+                self.lists.dock(side)
+        else:
+            self.settings.setValue("ui/lists_geo", self.lists.saveGeometry())
+            for t in self.PAGES:
+                self.lists.stack.removeWidget(t.list_box)
+                t._list_home.insertWidget(t._list_idx, t.list_box, 3)
+                t.list_box.show()
+            self.lists.hide()
+        self.settings.setValue("ui/lists_win", "true" if on else "false")
+        for t in self.PAGES:
+            t.bdetach.setText(tr("Vrátit seznam") if on else tr("Odpojit seznam"))
 
     version = VERSION
 
@@ -5274,6 +5474,8 @@ class Main(QMainWindow):
         self.save_files()
         if not getattr(self, "_closing_for_rebuild", False):
             self.settings.setValue("ui/geometry", self.saveGeometry())
+            if getattr(self, "lists", None) is not None and self.lists.isVisible():
+                self.settings.setValue("ui/lists_geo", self.lists.saveGeometry())
         self.watcher.stop_evt.set()
         if hasattr(self, "tray"):
             self.tray.hide()
