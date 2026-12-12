@@ -4454,6 +4454,18 @@ def dialog_style():
         GLYPHS = {QStyle.SP_MessageBoxQuestion: "?", QStyle.SP_MessageBoxInformation: "i",
                   QStyle.SP_MessageBoxWarning: "!", QStyle.SP_MessageBoxCritical: "×"}
 
+        def drawPrimitive(self, pe, opt, p, widget=None):
+            # aktivní pole v označeném řádku seznamu: světlý rámeček, aby byl na barvě výběru vidět
+            if pe == QStyle.PE_FrameFocusRect and opt.state & QStyle.State_Selected:
+                from PySide6.QtWidgets import QAbstractItemView
+                if isinstance(widget, QAbstractItemView):
+                    from PySide6.QtGui import QPen
+                    p.save(); p.setRenderHint(QPainter.Antialiasing, False)
+                    p.setPen(QPen(QColor(255, 255, 255, 215), 1)); p.setBrush(Qt.NoBrush)
+                    p.drawRect(opt.rect.adjusted(0, 0, -1, -1)); p.restore()
+                    return
+            super().drawPrimitive(pe, opt, p, widget)
+
         def standardIcon(self, sp, opt=None, widget=None):
             if sp in self.GLYPHS:
                 return glyph_icon(accent(), self.GLYPHS[sp])
