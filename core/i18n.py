@@ -582,7 +582,7 @@ HELP = {
         "simulate": "Vypalování v testovacím režimu. Na disk nebude nic zapsáno. Slouží pro ověření, že standardní vypálení projde bez chyb.",
         "loudness": "*Společná hlasitost* srovná všechny skladby na stejnou vnímanou hlasitost, která se měří v jednotkách LUFS. Čím nižší číslo, tím tišší výsledek: −14 LUFS odpovídá hlasitosti streamovacích služeb a šetří dynamiku i analogovou techniku, běžná komerční CD mívají −9 až −10 LUFS. *Max. špička* určuje, jak blízko maximu (0 dBFS) smí být nejhlasitější místo skladby, doporučená hodnota −0,5 dBFS chrání před přebuzením. Pokud si nejste jistí, ponechte výchozí hodnoty −14 LUFS a −0,5 dBFS. V seznamu skladeb vidíte u každé skladby její současnou hlasitost (sloupec *LUFS*) a nejvyšší špičku (sloupec *Špička*); špička 0,0 je zvýrazněna, protože skladba může být přebuzená.",
         "verify": "Po vypálení aplikace přečte z disku seznam stop a CD-TEXT a porovná je s tím, co mělo být zapsáno.",
-        "meter_pos": "*Pozice úrovně záznamu* určuje, kde se na záložce *Záznam* zobrazuje ukazatel úrovně.\n\nPokud je v nastavení *Záložek* zvoleno zobrazování *Vlevo*, pozice se ignoruje. Ukazatel úrovně záznamu se v takovém případě zobrazuje pevně vlevo pod záložkami.",
+        "meter_pos": "*Pozice* určuje, kde se na záložce *Záznam* zobrazuje ukazatel úrovně: *Vodorovná*, *Svislá vlevo* nebo *Svislá vpravo*.\n\nPokud je na podzáložce *Záložky* zvoleno zobrazení *Vlevo*, pozice se ignoruje. Ukazatel úrovně záznamu se v takovém případě zobrazuje pevně vlevo pod záložkami.",
     },
     "en": {
         "icons_only": "The main window tabs show only an icon without a name. The name appears when you hover over it. The tabs in *Settings* keep their names.",

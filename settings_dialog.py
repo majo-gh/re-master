@@ -69,8 +69,6 @@ class SettingsDialog(QDialog):
         self._meter_grp = QButtonGroup(self)
         for b in (self.meter_h, self.meter_l, self.meter_v):
             self._meter_grp.addButton(b)
-        gap = QWidget(); gap.setFixedHeight(8); f.addRow(gap)          # malá mezera nad pozicí úrovně
-        f.addRow(tr("Pozice úrovně záznamu:"), mrow)
         self.hide_banner = QCheckBox(tr("Skrýt záhlaví s animací"))
         self.hide_banner.setChecked(self.s.value("ui/hide_banner", "false") == "true")
         f.addRow("", self.hide_banner)
@@ -105,6 +103,9 @@ class SettingsDialog(QDialog):
         self.rec_all = QCheckBox(tr("Přidávat nahrané soubory do dalších záložek"))
         self.rec_all.setChecked(self.s.value("flow/rec_all", "false") == "true")
         tf.addRow("", ui.with_help(self.rec_all, "rec_all"))
+        # --- samostatná oblast: úroveň záznamu
+        lg = QWidget(); lf = QFormLayout(lg); lf.setContentsMargins(12, 12, 12, 12)
+        lf.addRow(tr("Pozice:"), mrow)
         # --- samostatná oblast: miniaplikace na ploše
         mg = QWidget(); mf = QFormLayout(mg); mf.setContentsMargins(12, 12, 12, 12)
         self.w_min = QCheckBox(tr("Při minimalizaci zobrazit miniaplikaci"))
@@ -125,8 +126,8 @@ class SettingsDialog(QDialog):
         self.w_top = QCheckBox(tr("Zobrazit navrchu"))
         self.w_top.setChecked(self.s.value("widget/top", "true") == "true")
         mf.addRow("", ui.with_help(self.w_top, "widget_top"))
-        # Záložky a Miniaplikace na vlastních podzáložkách – dialog je nižší
-        self.ui_tabs = sub_tabs((tg, tr("Záložky")), (mg, tr("Miniaplikace")))
+        # Záložky, Úroveň záznamu a Miniaplikace na vlastních podzáložkách – dialog je nižší
+        self.ui_tabs = sub_tabs((tg, tr("Záložky")), (lg, tr("Úroveň záznamu")), (mg, tr("Miniaplikace")))
         sp = QWidget(); sp.setFixedHeight(10); f.addRow(sp)       # malá mezera nad podzáložkami
         f.addRow(self.ui_tabs)
         self._page(g, title)

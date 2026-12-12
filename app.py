@@ -540,7 +540,12 @@ class WaveView(QWidget):
         p = QPainter(self)
         r = self.rect(); W, H = r.width(), r.height(); mid = H / 2
         pal = self.palette()
-        p.fillRect(r, pal.color(QPalette.Base))                       # podklad jako u seznamů
+        win, txt = pal.color(QPalette.Window).name(), pal.color(QPalette.Text).name()
+        if os.environ.get("WAVE_BG") == "dark":
+            bg = "#232323" if pal.color(QPalette.Window).lightness() > 128 else pal.color(QPalette.Base).name()
+        else:   # tlumený podklad: o kousek tmavší než okno (ve světlém vzhledu bílé pozadí oslňovalo)
+            bg = mix(win, txt, 0.10) if pal.color(QPalette.Window).lightness() > 128 else pal.color(QPalette.Base).name()
+        p.fillRect(r, QColor(bg))
         acc = QColor(accent())
         if not self.peaks:
             p.setPen(pal.color(QPalette.Mid)); p.drawLine(0, int(mid), W, int(mid)); p.end(); return
@@ -669,6 +674,14 @@ class PlayerDialog(QWidget):
         self.player.playbackStateChanged.connect(lambda *_: self._ui())
         self._style()
         self._ui()
+        # stejné šířky tlačítek v každém stavu: rozsvícené tlačítko smyčky má jiný vnitřní okraj,
+        # proto se šířky neřídí obsahem tlačítek, ale jen poměrem 1 : 2 : 1 (s pevnou nejmenší šířkou)
+        from PySide6.QtWidgets import QSizePolicy
+        side = max(self.bfirst.sizeHint().width(), self.blast.sizeHint().width())
+        extra = self.bplay.sizeHint().width() - self.bplay.fontMetrics().horizontalAdvance(self.bplay.text())
+        play = max(self.bplay.fontMetrics().horizontalAdvance(t) for t in (tr("Přehrát"), tr("Pozastavit"))) + extra
+        for b, w in ((self.bfirst, side), (self.blast, side), (self.bplay, play)):
+            b.setMinimumWidth(w); b.setSizePolicy(QSizePolicy.Ignored, b.sizePolicy().verticalPolicy())
 
     def _style(self):
         pal = self.palette()
@@ -4458,10 +4471,10 @@ def apply_theme(app, theme, accent_name="green"):
                       # podzáložky v Nastavení: zaoblená „tlačítka“ v barvě motivu (jako tlačítko Menu při stisku)
                       f"QTabWidget[sub=\"true\"]::pane {{ background: {win}; border: 1px solid {mid}; border-radius: 6px; top: 6px; }}"
                       f"QTabWidget[sub=\"true\"] > QStackedWidget, QTabWidget[sub=\"true\"] > QStackedWidget > QWidget {{ background: transparent; }}"
-                      f"QTabWidget[sub=\"true\"] > QTabBar::tab:top {{ padding: 3px 16px; background: {btn}; border: 1px solid {mid}; "
-                      f"border-radius: 12px; margin: 0 6px 0 0; }}"
+                      f"QTabWidget[sub=\"true\"] > QTabBar::tab:top {{ padding: 4px 16px; background: {btn}; border: 1px solid {mid}; "
+                      f"border-radius: 12px; margin: 2px 6px 1px 0; min-height: 16px; }}"
                       f"QTabWidget[sub=\"true\"] > QTabBar::tab:top:selected {{ background: {mix(win, hl, 0.22)}; color: {text}; border: 1px solid {hl}; "
-                      f"margin: 0 6px 0 0; padding: 3px 16px; font-weight: bold; }}"
+                      f"margin: 2px 6px 1px 0; padding: 4px 16px; font-weight: bold; }}"
                       f"QTabWidget[sub=\"true\"] > QTabBar::tab:top:!selected:hover {{ background: {mix(win, hl, 0.10)}; }}"
                       f"QProgressBar {{ border: 1px solid {mid}; border-radius: 4px; text-align: center; height: 16px; }}"
                       f"QProgressBar::chunk {{ background: {hl}; border-radius: 3px; }}")
