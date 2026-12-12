@@ -5,7 +5,7 @@ import threading
 import traceback
 
 from PySide6.QtCore import QObject, QPoint, Qt, Signal, QSettings, QSize, QRect, QTimer, QUrl
-from PySide6.QtGui import QColor, QFont, QFontMetrics, QIcon, QPalette, QDesktopServices
+from PySide6.QtGui import QColor, QFont, QPainter, QFontMetrics, QIcon, QPalette, QDesktopServices
 from PySide6.QtWidgets import (
     QFrame,
     QApplication, QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog, QFormLayout,
@@ -146,8 +146,41 @@ class ProgressBar(QProgressBar):
         p.setPen(self.palette().color(self.palette().ColorRole.Text)); p.drawText(r, Qt.AlignCenter, txt)
         p.end()
 
+def paint_level(p, rect, db, vertical, pal):
+    """Ukazatel úrovně složený z malých čtverečků: rozsvícené v barvě motivu (kolem 0 dBFS světlejší),
+    zhasnuté jen naznačené. rect = celá plocha ukazatele (QRectF)."""
+    from PySide6.QtGui import QPainterPath
+    from PySide6.QtCore import QRectF
+    p.save(); p.setRenderHint(QPainter.Antialiasing)
+    path = QPainterPath(); path.addRoundedRect(rect, 4, 4)
+    p.fillPath(path, pal.color(QPalette.Base)); p.setPen(pal.color(QPalette.Mid)); p.drawPath(path)
+    inner = rect.adjusted(3, 3, -3, -3)
+    g = 2.0                                           # mezera mezi čtverečky
+    across = inner.width() if vertical else inner.height()
+    along = inner.height() if vertical else inner.width()
+    na = max(1, int(round((across + g) / 9)))         # čtverečky kolem 7 px, napříč vyplní celou šířku
+    s = (across - g * (na - 1)) / na
+    nl = max(1, int((along + g) // (s + g)))
+    oa = (across - (na * (s + g) - g)) / 2; ol = (along - (nl * (s + g) - g)) / 2
+    lit_n = int(round(max(0.0, min(1.0, (db + 60) / 60)) * nl))
+    off = QColor(pal.color(QPalette.Mid)); off.setAlpha(70)
+    acc = QColor(accent())
+    p.setPen(Qt.NoPen)
+    for j in range(nl):
+        seg_db = -60 + 60 * (j + 1) / nl
+        col = (acc if seg_db <= HOT_DB else hot_color(seg_db)) if j < lit_n else off
+        p.setBrush(col)
+        a = ol + j * (s + g)
+        for i in range(na):
+            b = oa + i * (s + g)
+            r = (QRectF(inner.left() + b, inner.bottom() - a - s, s, s) if vertical
+                 else QRectF(inner.left() + a, inner.top() + b, s, s))
+            p.drawRoundedRect(r, 1, 1)
+    p.restore()
+
+
 class VMeter(QProgressBar):
-    """Svislý ukazatel úrovně (dBFS): plní se zdola, bez číselné hodnoty."""
+    """Svislý ukazatel úrovně (dBFS) z čtverečků: plní se zdola, bez číselné hodnoty."""
 
     def __init__(self, *a):
         super().__init__(*a)
@@ -155,6 +188,29 @@ class VMeter(QProgressBar):
         super().setTextVisible(False)
         self.setFixedWidth(ProgressBar().sizeHint().height())   # stejná tloušťka jako původní vodorovný ukazatel
         self.setMinimumHeight(110)
+
+    def paintEvent(self, _):
+        from PySide6.QtCore import QRectF
+        p = QPainter(self)
+        paint_level(p, QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), self.value(), True, self.palette())
+        p.end()
+
+
+class HMeter(ProgressBar):
+    """Vodorovný ukazatel úrovně z čtverečků; hodnota v dBFS uprostřed na podložce."""
+
+    def paintEvent(self, _):
+        from PySide6.QtCore import QRectF
+        p = QPainter(self); pal = self.palette()
+        paint_level(p, QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), self.value(), False, pal)
+        if self._show:
+            p.setRenderHint(QPainter.Antialiasing)
+            txt = self.text(); fm = self.fontMetrics()
+            w = fm.horizontalAdvance(txt) + 14; h = min(self.height() - 4, fm.height() + 2)
+            box = QRectF((self.width() - w) / 2, (self.height() - h) / 2, w, h)
+            p.setPen(Qt.NoPen); p.setBrush(pal.color(QPalette.Base)); p.drawRoundedRect(box, 3, 3)
+            p.setPen(pal.color(QPalette.Text)); p.drawText(box, Qt.AlignCenter, txt)
+        p.end()
 
 
 class _SameWidth(QObject):
@@ -362,16 +418,6 @@ def hot_color(db):
                            c.blueF() + (hi.blueF() - c.blueF()) * t)
 
 
-def hot_style(value, vertical=False):
-    """Styl ukazatele: nad HOT_DB plynulý přechod do světlejší barvy. Prázdný = běžný vzhled."""
-    if value <= HOT_DB:
-        return ""
-    c = QColor(accent()); pos = (HOT_DB + 60) / (value + 60)
-    a = "x1:0, y1:0, x2:1, y2:0" if not vertical else "x1:0, y1:1, x2:0, y2:0"
-    return (f"QProgressBar::chunk {{ border-radius: 3px; background: qlineargradient({a}, stop:0 {c.name()}, "
-            f"stop:{pos:.3f} {c.name()}, stop:1 {hot_color(value).name()}); }}")
-
-
 class StereoMeter(QWidget):
     """Ukazatel úrovně pod záložkami vlevo: široký = levý a pravý kanál zvlášť s hodnotami,
     úzký (záložky jen s ikonami) = jeden společný sloupec bez hodnot."""
@@ -394,11 +440,9 @@ class StereoMeter(QWidget):
             self.left, self.right = left, right; self.update()
 
     def paintEvent(self, _):
-        from PySide6.QtGui import QPainter, QPainterPath
         from PySide6.QtCore import QRectF
         p = QPainter(self); p.setRenderHint(QPainter.Antialiasing)
         pal = self.palette(); fm = self.fontMetrics()
-        acc = QColor(accent()); groove = pal.color(QPalette.Base); edge = pal.color(QPalette.Mid)
         text = pal.color(QPalette.WindowText)
         r = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         unit_h = 0
@@ -417,17 +461,7 @@ class StereoMeter(QWidget):
         for i, (name, db) in enumerate(chans):
             x = r.left() + i * (bw + gap)
             bar = QRectF(x, r.top() + top_h, bw, r.height() - top_h - bot_h)
-            path = QPainterPath(); path.addRoundedRect(bar, 4, 4)
-            p.fillPath(path, groove); p.setPen(edge); p.drawPath(path)
-            frac = max(0.0, min(1.0, (db + 60) / 60))
-            fill = QRectF(bar.left(), bar.bottom() - bar.height() * frac, bar.width(), bar.height() * frac)
-            p.save(); p.setClipPath(path); p.fillRect(fill, acc)
-            if db > HOT_DB:                       # ke konci kolem 0 dBFS plynule světlejší
-                from PySide6.QtGui import QLinearGradient
-                y0 = bar.bottom() - bar.height() * (HOT_DB + 60) / 60
-                g = QLinearGradient(0, y0, 0, bar.top()); g.setColorAt(0, acc); g.setColorAt(1, hot_color(0))
-                p.fillRect(QRectF(bar.left(), bar.bottom() - bar.height() * frac, bar.width(), y0 - (bar.bottom() - bar.height() * frac)), g)
-            p.restore()
+            paint_level(p, bar, db, True, pal)
             if self.wide:
                 p.setPen(text)
                 p.drawText(QRectF(x, r.top(), bw, top_h), Qt.AlignCenter, f"{round(db)}")
@@ -1012,7 +1046,7 @@ class RecordTab(QWidget):
         lay.addWidget(self.now)
         self.meter = VMeter(); self.meter.setRange(-60, 0)
         # vodorovný ukazatel (původní podoba) – podle Nastavení se zobrazí jeden z nich
-        self.hmeter = ProgressBar(); self.hmeter.setRange(-60, 0); self.hmeter.setFormat("%v dBFS"); self.hmeter.setValue(-60)
+        self.hmeter = HMeter(); self.hmeter.setRange(-60, 0); self.hmeter.setFormat("%v dBFS"); self.hmeter.setValue(-60)
         self.meter.setValue(-60)
         btns = QHBoxLayout()
         self.bstart = QPushButton(tr("● Začít nahrávat").lstrip("●■ ")); self.bstop = QPushButton(tr("■ Zastavit").lstrip("●■ "))
@@ -1080,7 +1114,6 @@ class RecordTab(QWidget):
             if self.meter.value() != int(round(shown)):
                 v = int(round(shown))
                 self.meter.setValue(v); self.hmeter.setValue(v)
-                self.meter.setStyleSheet(hot_style(v, True)); self.hmeter.setStyleSheet(hot_style(v))
         self._lvl_shown = shown
         lr = []
         for k in (0, 1):
