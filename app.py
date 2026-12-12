@@ -660,10 +660,11 @@ class PlayerDialog(QWidget):
         # rozsvícené tlačítko smyčky: stejný tvar jako ostatní tlačítka, jen podklad v barvě motivu
         for b, w, ic in ((self.bfirst, "first", "playstart"), (self.blast, "last", "playend")):
             lit = self.loop == w
-            bp = QPalette(pal)
-            if lit:
-                bp.setColor(QPalette.Button, QColor(acc)); bp.setColor(QPalette.ButtonText, QColor("white"))
-            b.setPalette(bp)
+            if lit:     # stejná plná barva jako zapnuté Opakovat; výška a písmo zůstávají
+                b.setFixedHeight(self.bplay.sizeHint().height())
+                b.setStyleSheet(f"QPushButton {{ background: {acc}; border: 1px solid {acc}; border-radius: 3px; color: white; }}")
+            else:
+                b.setStyleSheet("")
             b.setIcon(tab_icon(ic, "white" if lit else icon_color()))
 
     def load(self, path, seek=None, play=True):
