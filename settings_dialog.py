@@ -173,7 +173,7 @@ class SettingsDialog(QDialog):
         from PySide6.QtGui import QCursor
         guide = ui.bubble_html(tr(
             "Doporučujeme placený tarif <b>Spotify Premium</b> – je bez reklam a jen v něm lze nastavit nejvyšší kvalitu zvuku. Ve Spotify vypněte <b>Prolínání skladeb</b>, <b>Automix</b> a <b>Normalizaci hlasitosti</b>, kvalitu nastavte na <b>Velmi vysoká</b>. Hlasitost Spotify nastavte na 100 %. Klikněte na <b>Začít nahrávat</b>, pak ve Spotify spusťte album od první skladby. S vybraným zdrojem <b>Jen aplikace Spotify</b> se nenahrají žádné zvuky z jiných aplikací a operačního systému. Se zdrojem <b>Veškeré zvuky z počítače</b> se nahrává vše, co slyšíte."), 380)
-        sh = QToolButton(); sh.setText("?"); sh.setObjectName("helpBtn"); sh.setFixedSize(20, 20)
+        sh = ui._help_button_class()(); sh.setText("?"); sh.setObjectName("helpBtn"); sh.setFixedSize(22, 22); sh.setAttribute(Qt.WA_Hover)
         sh.setCursor(Qt.WhatsThisCursor); sh.setToolTip(guide)
         sh.clicked.connect(lambda: QToolTip.showText(QCursor.pos(), guide, sh))
         srow = QHBoxLayout(); srow.setSpacing(6); srow.setContentsMargins(0, 0, 0, 4); srow.addWidget(spot, 1); srow.addWidget(sh, 0, Qt.AlignTop)

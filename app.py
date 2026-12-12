@@ -247,14 +247,37 @@ def with_keys(text):
     return text
 
 
+def _help_button_class():
+    from PySide6.QtWidgets import QToolButton
+
+    class HelpButton(QToolButton):
+        """Otazník kreslený jako kolečko s odstupem od okraje – při zvětšení písma ve Windows
+        (125 %, 150 %) se kolečko nahoře ani dole neořízne."""
+        def paintEvent(self, _):
+            from PySide6.QtGui import QPen
+            from PySide6.QtCore import QRectF
+            p = QPainter(self); p.setRenderHint(QPainter.Antialiasing)
+            hl = QColor(accent()); hover = self.underMouse()
+            r = QRectF(self.rect()).adjusted(1.0, 1.0, -1.0, -1.0)
+            p.setPen(QPen(hl if hover else self.palette().color(QPalette.Mid), 1))
+            p.setBrush(hl if hover else Qt.NoBrush)
+            p.drawEllipse(r)
+            f = self.font(); f.setBold(True); p.setFont(f)
+            p.setPen(QColor("white") if hover else hl)
+            p.drawText(self.rect(), Qt.AlignCenter, "?")
+            p.end()
+    return HelpButton
+
+
 def help_button(key):
     """Kulatá ikonka s otazníkem; po najetí nebo kliknutí zobrazí doporučení."""
-    from PySide6.QtWidgets import QToolButton, QToolTip
+    from PySide6.QtWidgets import QToolTip
     from PySide6.QtGui import QCursor
-    b = QToolButton()
+    b = _help_button_class()()
     b.setText("?")
     b.setObjectName("helpBtn")
-    b.setFixedSize(20, 20)
+    b.setFixedSize(22, 22)
+    b.setAttribute(Qt.WA_Hover)
     b.setCursor(Qt.WhatsThisCursor)
     b.setProperty("helpKey", key)
     b.setToolTip(bubble(with_keys(help_text(key))))
