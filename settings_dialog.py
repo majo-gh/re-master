@@ -2,13 +2,21 @@
 import os
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QLineEdit, QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QGroupBox,
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QLineEdit, QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QGroupBox, QTabWidget,
                                QHBoxLayout, QLabel, QPushButton, QRadioButton, QSlider, QVBoxLayout, QWidget)
 
 from core.i18n import tr
 from core import sounds
 
 CUSTOM = "__custom__"
+
+
+def sub_tabs(*pages):
+    """Podzáložky uvnitř záložky Nastavení – vypadají jinak než hlavní záložky (zaoblená tlačítka)."""
+    tw = QTabWidget(); tw.setProperty("sub", True)
+    for w, name in pages:
+        tw.addTab(w, name)
+    return tw
 
 
 class SettingsDialog(QDialog):
@@ -55,7 +63,8 @@ class SettingsDialog(QDialog):
         self.meter_h = QRadioButton(tr("Vodorovná")); self.meter_l = QRadioButton(tr("Svislá vlevo"))
         self.meter_v = QRadioButton(tr("Svislá vpravo"))
         {"horizontal": self.meter_h, "left": self.meter_l}.get(self.s.value("rec/meter", "horizontal"), self.meter_v).setChecked(True)
-        mrow = QHBoxLayout(); mrow.addWidget(self.meter_h); mrow.addWidget(self.meter_l); mrow.addWidget(self.meter_v); mrow.addStretch(1)
+        mrow = QHBoxLayout(); mrow.addWidget(self.meter_h); mrow.addWidget(self.meter_l); mrow.addWidget(self.meter_v)
+        mrow.addWidget(ui.help_button("meter_pos")); mrow.addStretch(1)
         from PySide6.QtWidgets import QButtonGroup
         self._meter_grp = QButtonGroup(self)
         for b in (self.meter_h, self.meter_l, self.meter_v):
@@ -75,7 +84,7 @@ class SettingsDialog(QDialog):
         self.no_help.setChecked(self.s.value("ui/no_help", "false") == "true")
         f.addRow("", ui.with_help(self.no_help, "no_help"))
         # --- samostatná oblast: volby týkající se záložek
-        tg = QGroupBox(tr("Záložky")); tf = QFormLayout(tg)
+        tg = QWidget(); tf = QFormLayout(tg); tf.setContentsMargins(12, 12, 12, 12)
         self.tabs_top = QRadioButton(tr("Nahoře")); self.tabs_bottom = QRadioButton(tr("Dole"))
         self.tabs_left = QRadioButton(tr("Vlevo"))
         {"left": self.tabs_left, "bottom": self.tabs_bottom}.get(self.s.value("ui/tabs_pos", "top"), self.tabs_top).setChecked(True)
@@ -96,10 +105,8 @@ class SettingsDialog(QDialog):
         self.rec_all = QCheckBox(tr("Přidávat nahrané soubory do dalších záložek"))
         self.rec_all.setChecked(self.s.value("flow/rec_all", "false") == "true")
         tf.addRow("", ui.with_help(self.rec_all, "rec_all"))
-        sp = QWidget(); sp.setFixedHeight(10); f.addRow(sp)       # malá mezera nad oblastí Záložky
-        f.addRow(tg)
         # --- samostatná oblast: miniaplikace na ploše
-        mg = QGroupBox(tr("Miniaplikace")); mf = QFormLayout(mg)
+        mg = QWidget(); mf = QFormLayout(mg); mf.setContentsMargins(12, 12, 12, 12)
         self.w_min = QCheckBox(tr("Při minimalizaci zobrazit miniaplikaci"))
         self.w_min.setChecked(self.s.value("widget/on_min", "false") == "true")
         mf.addRow("", ui.with_help(self.w_min, "widget"))
@@ -118,8 +125,10 @@ class SettingsDialog(QDialog):
         self.w_top = QCheckBox(tr("Zobrazit navrchu"))
         self.w_top.setChecked(self.s.value("widget/top", "true") == "true")
         mf.addRow("", ui.with_help(self.w_top, "widget_top"))
-        sp = QWidget(); sp.setFixedHeight(10); f.addRow(sp)
-        f.addRow(mg)
+        # Záložky a Miniaplikace na vlastních podzáložkách – dialog je nižší
+        self.ui_tabs = sub_tabs((tg, tr("Záložky")), (mg, tr("Miniaplikace")))
+        sp = QWidget(); sp.setFixedHeight(10); f.addRow(sp)       # malá mezera nad podzáložkami
+        f.addRow(self.ui_tabs)
         self._page(g, title)
 
         # --- záznam
@@ -180,7 +189,7 @@ class SettingsDialog(QDialog):
         note.setWordWrap(True); note.setStyleSheet("color: #888780;")
         f.addRow(note)
         # volby ukládání nahraných skladeb – společná sekce
-        sp = QWidget(); sp.setFixedHeight(6); f.addRow(sp)       # mezera nad oblastí Úpravy skladeb
+        sp = QWidget(); sp.setFixedHeight(16); f.addRow(sp)      # mezera nad oblastí Úpravy skladeb
         box = QGroupBox(tr("Úpravy skladeb")); bl = QVBoxLayout(box); bl.setSpacing(6)
         bl.addLayout(ui.with_help(self.auto_quiet, "auto_quiet"))
         bl.addLayout(ui.with_help(self.skip_ads, "skip_ads"))
@@ -279,7 +288,7 @@ class SettingsDialog(QDialog):
         from core import shortcuts as sc
         g = QWidget(); v = QVBoxLayout(g); title = tr("Klávesové zkratky")
         self.key_edits = {}
-        self.key_tabs = QTabWidget()          # Přehrávač / Seznamy skladeb na vlastních záložkách – dialog je nižší
+        self.key_tabs = sub_tabs()            # Přehrávač / Seznamy skladeb na vlastních záložkách – dialog je nižší
         for grp, name in sc.GROUPS:
             box = QWidget(); f = QFormLayout(box); f.setContentsMargins(12, 12, 12, 12)
             for a, ag, desc, default in sc.ACTIONS:
@@ -321,6 +330,17 @@ class SettingsDialog(QDialog):
                        if last else tr("Zatím nezkontrolováno")))
         info.setStyleSheet("color: #888780;")
         f.addRow(info)
+        # nejdůležitější novinky poslední verze
+        from core import changelog
+        cv, items = changelog.latest(main.version)
+        sp = QWidget(); sp.setFixedHeight(10); f.addRow(sp)
+        f.addRow(QLabel("<b>" + tr("Novinky ve verzi {v}", v=cv) + "</b>"))
+        news = QLabel("".join(f"<p style='margin:0 0 4px 0;'>•&nbsp;&nbsp;{tr(s)}</p>" for s in items))
+        news.setTextFormat(Qt.RichText); news.setWordWrap(True); news.setStyleSheet("color: #888780;")
+        f.addRow(news)
+        allc = QLabel(f'<a style="color:{ui.accent()};" href="https://remaster.majo.cz/aktualizace">' + tr("Kompletní seznam změn") + "</a>")
+        allc.setTextFormat(Qt.RichText); allc.setOpenExternalLinks(True); allc.setToolTip("https://remaster.majo.cz/aktualizace")
+        f.addRow(allc)
         self._page(g, title)
 
         # --- tlačítka
@@ -340,36 +360,9 @@ class SettingsDialog(QDialog):
                     l.setMinimumHeight(l.heightForWidth(l.minimumWidth()))
                 # text nahoru: ve širším okně má méně řádků a zbylé místo nesmí vzniknout nad ním (mezera mezi odstavci)
                 l.setAlignment((l.alignment() & Qt.AlignHorizontal_Mask) | Qt.AlignTop)
-        # výška okna podle obsahu právě otevřené záložky (bez prázdného místa dole u kratších záložek)
-        self._width = None
-        self.tabs.currentChanged.connect(self._fit_tab)
-        self.key_tabs.currentChanged.connect(self._fit_tab)
-        self._fit_tab()
-
-    def _fit_tab(self, *_):
-        """Okno má výšku jen podle obsahu otevřené záložky; šířka zůstává stejná pro všechny."""
-        from PySide6.QtWidgets import QSizePolicy
-        if self._width is None:
-            self.adjustSize(); self._width = self.width()     # šířka podle nejširší záložky
-        for tabs in (self.tabs, self.key_tabs):
-            for i in range(tabs.count()):
-                pol = QSizePolicy.Preferred if i == tabs.currentIndex() else QSizePolicy.Ignored
-                tabs.widget(i).setSizePolicy(pol, pol)
-            tabs.updateGeometry()
-        from PySide6.QtCore import QTimer
-        QTimer.singleShot(0, self._fit_now)
-
-    def _fit_now(self):
-        w = self.key_tabs
-        while w is not None and w is not self:      # vnořené záložky: přepočítat všechny úrovně
-            if w.layout() is not None:
-                w.layout().invalidate()
-            w.updateGeometry(); w = w.parentWidget()
-        lay = self.layout()
-        lay.invalidate(); lay.activate()
-        self.setMinimumHeight(0)
-        h = lay.totalMinimumSize().height() if hasattr(lay, "totalMinimumSize") else lay.minimumSize().height()
-        self.resize(self._width, h)
+        # jedna pevná velikost pro všechny záložky (podle nejvyšší), přepínání záložek velikost okna nemění
+        self.adjustSize()
+        self.resize(self.size())
 
     def showEvent(self, e):
         import sys as _sys

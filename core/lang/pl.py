@@ -601,6 +601,38 @@ T.update({   # doplněno pro verzi 2.00
     'Hraje reklama – přerušuje album. Pro nahrávání bez reklam doporučujeme placený tarif přehrávací služby.': 'Leci reklama – przerywa album. Do nagrywania bez reklam polecamy płatny plan serwisu streamingowego.',
 })
 
+
+T.update({   # smyčka začátku / konce v přehrávači (2.01)
+    'Se zapnutým *Opakovat* zůstane tlačítko *Prvních 6 s* nebo *Posledních 6 s* rozsvícené a úsek se přehrává dokola, dokud tlačítko znovu nestisknete nebo nevypnete *Opakovat*.': 'Przy włączonym *Powtarzaj* przycisk *Pierwsze 6 s* lub *Ostatnie 6 s* pozostaje podświetlony, a fragment odtwarza się w kółko, dopóki nie naciśniesz przycisku ponownie lub nie wyłączysz *Powtarzaj*.',
+})
+
+
+T.update({   # novinky verze (Nastavení → Aktualizace)
+    'Přehrávač ukazuje průběh zvuku, porovná původní a remasterovanou verzi a má hlasitost a opakování.': 'Odtwarzacz pokazuje przebieg dźwięku, porównuje wersję oryginalną i zremasterowaną oraz ma głośność i powtarzanie.',
+    'Seznamy ukazují hlasitost (LUFS) a špičku skladeb, záznam upozorní na přebuzení.': 'Listy pokazują głośność (LUFS) i szczyt utworów, nagrywanie ostrzega o przesterowaniu.',
+    'Záznam umí nenahrávat reklamy, přeskočit už nahrané skladby a po skončení vypnout počítač.': 'Nagrywanie potrafi pomijać reklamy, pomijać już nagrane utwory i po zakończeniu wyłączyć komputer.',
+    'Obal alba můžete vyhledat a stáhnout z internetu.': 'Okładkę albumu możesz wyszukać i pobrać z internetu.',
+    'Skladby a složky přetáhnete do seznamu přímo z Průzkumníka.': 'Utwory i foldery przeciągniesz na listę prosto z Eksploratora.',
+    'Hledání v seznamu, vrácení zpět a řazení podle sloupců.': 'Wyszukiwanie na liście, cofanie i sortowanie według kolumn.',
+    'Kontrola skladeb před vypálením a uložení seznamu jako playlist.': 'Sprawdzenie utworów przed nagraniem i zapis listy jako playlisty.',
+    'Klávesové zkratky si můžete nastavit podle sebe.': 'Skróty klawiszowe możesz ustawić po swojemu.',
+    'Novinky ve verzi {v}': 'Nowości w wersji {v}',
+})
+
+
+T.update({   # odkaz na web (Nastavení → Aktualizace)
+    'Kompletní seznam změn': 'Pełna lista zmian',
+})
+
+T.update({
+    'Ukazatel úrovně záznamu je složený z hranatých ledek.': 'Wskaźnik poziomu nagrywania składa się z kwadratowych diod.',
+    'Přehrávač se zapnutým opakováním přehrává dokola prvních nebo posledních 6 sekund.': 'Przy włączonym powtarzaniu odtwarzacz zapętla pierwsze lub ostatnie 6 sekund.',
+    'Přetažený obal alba se uloží s tagy, dvojklikem na prázdný obal ho přidáte.': 'Przeciągnięta okładka albumu zapisuje się z tagami, dwuklik na pustą okładkę ją dodaje.',
+    'Nastavení má pevnou velikost a přehlednější podzáložky.': 'Ustawienia mają stały rozmiar i czytelniejsze podzakładki.',
+    'Nastavení ukazuje novinky poslední verze.': 'Ustawienia pokazują nowości ostatniej wersji.',
+    'Instalátor upozorní na nainstalovanou verzi a nabídne aktualizaci nebo odinstalování.': 'Instalator wykrywa zainstalowaną wersję i proponuje aktualizację lub odinstalowanie.',
+})
+
 HELP = {
     "icons_only": "Karty okna głównego będą miały tylko ikony bez nazw. Nazwa pokaże się po najechaniu myszą. Karty w *Ustawieniach* zachowują nazwy.",
     "format": "*FLAC 16 bit (CD)* – format bezstratny w jakości audio CD (16 bit, 44,1 kHz). Zachowuje wszystko, co Spotify odtwarza w jakości *Bardzo wysoka* (Ogg Vorbis 320 kb/s) i *Bezstratna 16 bit*. Najlepszy i zalecany wybór do remasteringu i nagrywania płyt CD.\n\n*FLAC 24 bit* – bezstratny, 24 bit, 44,1 kHz. Ma sens tylko ze *Spotify Premium* w jakości *Bezstratna*, która oferuje FLAC do 24 bit / 44,1 kHz. Pliki są mniej więcej o połowę większe, a na audio CD i tak zapisuje się 16 bit.\n\n*MP3 320 kb/s* – format stratny, 44,1 kHz, dla odtwarzaczy i telefonów. Niezalecany do dalszego remasteringu, bo dźwięk byłby kompresowany dwukrotnie.",
@@ -617,7 +649,7 @@ HELP = {
     "widget": "Po zminimalizowaniu okno programu schowa się do obszaru powiadomień, a na pulpicie pojawi się mały widżet. Pokazuje, co program właśnie robi: nagrywany utwór, postęp remasteringu lub wypalania. Pierścień wokół logo pokazuje stan operacji, a kropka pulsuje podczas pracy. Widżet przeciągniesz myszą w dowolne miejsce, następnym razem pojawi się w tym samym miejscu. Po najechaniu myszą pokaże się krzyżyk, który zamyka widżet i przywraca okno programu. Widżet wyświetlisz w każdej chwili także z *Menu*.",
     "widget_top": "Widżet będzie wyświetlany nad innymi oknami. Gdy wyłączysz tę opcję, inne okna mogą go zasłonić.",
     "no_help": "Po najechaniu myszą na przyciski, opcje i nagłówki kolumn przestaną się pokazywać objaśniające podpowiedzi. Znaki zapytania z pomocą przy przyciskach zostaną.",
-    "cover_search": "Przycisk *Okładka…* → *Z internetu…* wyszukuje okładkę albumu w internecie według tytułu albumu i wykonawcy. Szuka w wolnej bazie muzycznej *MusicBrainz*, obrazy udostępnia *Cover Art Archive* (oba bezpłatnie i bez rejestracji). Kliknij dwukrotnie okładkę albo ją zaznacz i kliknij *Użyj okładki*. Okładka zostanie pobrana w wysokiej jakości i zapisana do utworów dopiero przyciskiem *Zapisz tagi*, tak samo jak obraz z pliku. Gdy wyszukiwanie nic nie znajdzie, spróbuj krótszego tytułu albumu albo samego wykonawcy.",
+    "cover_search": "Okładki są wyszukiwane według tytułu albumu i wykonawcy. Wyszukiwanie odbywa się w wolnej bazie muzycznej *MusicBrainz*, obrazy udostępnia *Cover Art Archive*. Aby pobrać, kliknij dwukrotnie okładkę na liście albo zapisz ją przyciskiem *Użyj okładki*. Okładka zostanie pobrana w najwyższej dostępnej jakości. Do utworów zapisze się dopiero przyciskiem *Zapisz tagi*, tak samo jak obraz z pliku. Gdy wyszukiwanie się nie powiedzie, spróbuj krótszego tytułu albumu lub wykonawcy.\n\nOkno dodawania okładki otworzy się także po dwukrotnym kliknięciu pustego obrazu albumu.",
     "burn_check": "Przed nagraniem pliki na liście zostaną sprawdzone i pojawi się informacja, czy płytę da się nagrać, czy nie.",
     "confirm": "Przed każdym nagraniem pojawi się podsumowanie – liczba i długość utworów, napęd i prędkość – a nagrywanie zacznie się dopiero po potwierdzeniu. Chroni przed przypadkowym rozpoczęciem zapisu na nową płytę. Zalecamy pozostawić włączone.",
     "chain": "Gotowe pliki zostaną automatycznie dodane do kolejnej karty dopiero po przetworzeniu w poprzedniej: nagrane utwory do *Remasteringu*, zremasterowane do *Tagów*, a utwory z zapisanymi tagami do *Wypalania*. Gdy wyłączysz tę opcję, dodajesz pliki na każdej karcie ręcznie. Jeśli chcesz mieć nagrane utwory od razu na wszystkich kartach, włącz *Dodawaj nagrane pliki do kolejnych kart*. Zalecamy pozostawić włączone.",
@@ -637,4 +669,5 @@ HELP = {
     "simulate": "Nagrywanie w trybie testowym. Na płytę nic nie zostanie zapisane. Służy do sprawdzenia, czy zwykłe nagrywanie przejdzie bez błędów.",
     "loudness": "*Wspólna głośność* wyrównuje wszystkie utwory do tej samej odczuwalnej głośności, mierzonej w jednostkach LUFS. Im niższa liczba, tym cichszy wynik: −14 LUFS odpowiada głośności serwisów streamingowych i oszczędza dynamikę oraz sprzęt analogowy, typowe komercyjne płyty CD mają −9 do −10 LUFS. *Maks. szczyt* określa, jak blisko maksimum (0 dBFS) może być najgłośniejsze miejsce utworu, zalecana wartość −0,5 dBFS chroni przed przesterowaniem. Jeśli nie masz pewności, pozostaw domyślne wartości −14 LUFS i −0,5 dBFS. Na liście utworów widać przy każdym utworze jego obecną głośność (kolumna *LUFS*) i najwyższy szczyt (kolumna *Szczyt*); szczyt 0,0 jest wyróżniony, bo utwór może być przesterowany.",
     "verify": "Po nagraniu aplikacja odczyta z płyty listę ścieżek i CD-TEXT i porówna je z tym, co miało zostać zapisane.",
+    "meter_pos": "*Pozycja poziomu nagrywania* określa, gdzie na karcie *Nagrywanie* jest wyświetlany wskaźnik poziomu.\n\nJeśli w ustawieniach *Kart* wybrano wyświetlanie *Po lewej*, położenie jest ignorowane. Wskaźnik poziomu nagrywania jest wtedy zawsze wyświetlany po lewej pod kartami.",
 }

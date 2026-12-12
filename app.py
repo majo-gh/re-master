@@ -5,7 +5,7 @@ import threading
 import traceback
 
 from PySide6.QtCore import QObject, QPoint, Qt, Signal, QSettings, QSize, QRect, QTimer, QUrl
-from PySide6.QtGui import QColor, QFont, QFontMetrics, QIcon, QPalette, QDesktopServices
+from PySide6.QtGui import QColor, QFont, QPainter, QFontMetrics, QIcon, QPalette, QDesktopServices
 from PySide6.QtWidgets import (
     QFrame,
     QApplication, QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog, QFormLayout,
@@ -17,7 +17,7 @@ from PySide6.QtWidgets import (
 from core.audio_utils import fmt_time
 from core.i18n import tr, set_lang, help_text, WARN
 
-VERSION = "2.00"
+VERSION = "2.01"
 
 AUDIO_EXT = (".flac", ".wav", ".mp3", ".ogg", ".m4a", ".aiff", ".aif")
 
@@ -146,8 +146,41 @@ class ProgressBar(QProgressBar):
         p.setPen(self.palette().color(self.palette().ColorRole.Text)); p.drawText(r, Qt.AlignCenter, txt)
         p.end()
 
+def paint_level(p, rect, db, vertical, pal):
+    """Ukazatel úrovně složený z malých čtverečků: rozsvícené v barvě motivu (kolem 0 dBFS světlejší),
+    zhasnuté jen naznačené. rect = celá plocha ukazatele (QRectF)."""
+    from PySide6.QtGui import QPainterPath
+    from PySide6.QtCore import QRectF
+    p.save(); p.setRenderHint(QPainter.Antialiasing)
+    path = QPainterPath(); path.addRoundedRect(rect, 4, 4)
+    p.fillPath(path, pal.color(QPalette.Base)); p.setPen(pal.color(QPalette.Mid)); p.drawPath(path)
+    inner = rect.adjusted(3, 3, -3, -3)
+    g = 2.0                                           # mezera mezi čtverečky
+    across = inner.width() if vertical else inner.height()
+    along = inner.height() if vertical else inner.width()
+    na = max(1, int(round((across + g) / 9)))         # čtverečky kolem 7 px, napříč vyplní celou šířku
+    s = (across - g * (na - 1)) / na
+    nl = max(1, int((along + g) // (s + g)))
+    oa = (across - (na * (s + g) - g)) / 2; ol = (along - (nl * (s + g) - g)) / 2
+    lit_n = int(round(max(0.0, min(1.0, (db + 60) / 60)) * nl))
+    off = QColor(pal.color(QPalette.Mid)); off.setAlpha(70)
+    acc = QColor(accent())
+    p.setPen(Qt.NoPen)
+    for j in range(nl):
+        seg_db = -60 + 60 * (j + 1) / nl
+        col = (acc if seg_db <= HOT_DB else hot_color(seg_db)) if j < lit_n else off
+        p.setBrush(col)
+        a = ol + j * (s + g)
+        for i in range(na):
+            b = oa + i * (s + g)
+            r = (QRectF(inner.left() + b, inner.bottom() - a - s, s, s) if vertical
+                 else QRectF(inner.left() + a, inner.top() + b, s, s))
+            p.drawRoundedRect(r, 1, 1)
+    p.restore()
+
+
 class VMeter(QProgressBar):
-    """Svislý ukazatel úrovně (dBFS): plní se zdola, bez číselné hodnoty."""
+    """Svislý ukazatel úrovně (dBFS) z čtverečků: plní se zdola, bez číselné hodnoty."""
 
     def __init__(self, *a):
         super().__init__(*a)
@@ -155,6 +188,29 @@ class VMeter(QProgressBar):
         super().setTextVisible(False)
         self.setFixedWidth(ProgressBar().sizeHint().height())   # stejná tloušťka jako původní vodorovný ukazatel
         self.setMinimumHeight(110)
+
+    def paintEvent(self, _):
+        from PySide6.QtCore import QRectF
+        p = QPainter(self)
+        paint_level(p, QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), self.value(), True, self.palette())
+        p.end()
+
+
+class HMeter(ProgressBar):
+    """Vodorovný ukazatel úrovně z čtverečků; hodnota v dBFS uprostřed na podložce."""
+
+    def paintEvent(self, _):
+        from PySide6.QtCore import QRectF
+        p = QPainter(self); pal = self.palette()
+        paint_level(p, QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), self.value(), False, pal)
+        if self._show:
+            p.setRenderHint(QPainter.Antialiasing)
+            txt = self.text(); fm = self.fontMetrics()
+            w = fm.horizontalAdvance(txt) + 14; h = min(self.height() - 4, fm.height() + 2)
+            box = QRectF((self.width() - w) / 2, (self.height() - h) / 2, w, h)
+            p.setPen(Qt.NoPen); p.setBrush(pal.color(QPalette.Base)); p.drawRoundedRect(box, 3, 3)
+            p.setPen(pal.color(QPalette.Text)); p.drawText(box, Qt.AlignCenter, txt)
+        p.end()
 
 
 class _SameWidth(QObject):
@@ -232,6 +288,16 @@ def with_help(widget, key):
     row.addWidget(widget)
     row.addWidget(help_button(key))
     row.addStretch(1)
+    return row
+
+
+def side_help(button, key):
+    """Tlačítko ve sloupci bočních tlačítek s otazníkem vedle: tlačítko vyplní zbytek šířky sloupce,
+    takže všechna taková tlačítka na všech záložkách jsou stejně široká."""
+    row = QHBoxLayout()
+    row.setSpacing(6)
+    row.addWidget(button, 1)
+    row.addWidget(help_button(key))
     return row
 
 
@@ -352,16 +418,6 @@ def hot_color(db):
                            c.blueF() + (hi.blueF() - c.blueF()) * t)
 
 
-def hot_style(value, vertical=False):
-    """Styl ukazatele: nad HOT_DB plynulý přechod do světlejší barvy. Prázdný = běžný vzhled."""
-    if value <= HOT_DB:
-        return ""
-    c = QColor(accent()); pos = (HOT_DB + 60) / (value + 60)
-    a = "x1:0, y1:0, x2:1, y2:0" if not vertical else "x1:0, y1:1, x2:0, y2:0"
-    return (f"QProgressBar::chunk {{ border-radius: 3px; background: qlineargradient({a}, stop:0 {c.name()}, "
-            f"stop:{pos:.3f} {c.name()}, stop:1 {hot_color(value).name()}); }}")
-
-
 class StereoMeter(QWidget):
     """Ukazatel úrovně pod záložkami vlevo: široký = levý a pravý kanál zvlášť s hodnotami,
     úzký (záložky jen s ikonami) = jeden společný sloupec bez hodnot."""
@@ -384,11 +440,9 @@ class StereoMeter(QWidget):
             self.left, self.right = left, right; self.update()
 
     def paintEvent(self, _):
-        from PySide6.QtGui import QPainter, QPainterPath
         from PySide6.QtCore import QRectF
         p = QPainter(self); p.setRenderHint(QPainter.Antialiasing)
         pal = self.palette(); fm = self.fontMetrics()
-        acc = QColor(accent()); groove = pal.color(QPalette.Base); edge = pal.color(QPalette.Mid)
         text = pal.color(QPalette.WindowText)
         r = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         unit_h = 0
@@ -407,17 +461,7 @@ class StereoMeter(QWidget):
         for i, (name, db) in enumerate(chans):
             x = r.left() + i * (bw + gap)
             bar = QRectF(x, r.top() + top_h, bw, r.height() - top_h - bot_h)
-            path = QPainterPath(); path.addRoundedRect(bar, 4, 4)
-            p.fillPath(path, groove); p.setPen(edge); p.drawPath(path)
-            frac = max(0.0, min(1.0, (db + 60) / 60))
-            fill = QRectF(bar.left(), bar.bottom() - bar.height() * frac, bar.width(), bar.height() * frac)
-            p.save(); p.setClipPath(path); p.fillRect(fill, acc)
-            if db > HOT_DB:                       # ke konci kolem 0 dBFS plynule světlejší
-                from PySide6.QtGui import QLinearGradient
-                y0 = bar.bottom() - bar.height() * (HOT_DB + 60) / 60
-                g = QLinearGradient(0, y0, 0, bar.top()); g.setColorAt(0, acc); g.setColorAt(1, hot_color(0))
-                p.fillRect(QRectF(bar.left(), bar.bottom() - bar.height() * frac, bar.width(), y0 - (bar.bottom() - bar.height() * frac)), g)
-            p.restore()
+            paint_level(p, bar, db, True, pal)
             if self.wide:
                 p.setPen(text)
                 p.drawText(QRectF(x, r.top(), bw, top_h), Qt.AlignCenter, f"{round(db)}")
@@ -594,6 +638,8 @@ class PlayerDialog(QWidget):
         self.bplay = QPushButton(); self.bplay.clicked.connect(self.toggle)
         self.bfirst = QPushButton(tr("Prvních 6 s")); self.bfirst.clicked.connect(self.play_first)
         self.blast = QPushButton(tr("Posledních 6 s")); self.blast.clicked.connect(self.play_last)
+        # se zapnutým Opakovat zůstane tlačítko začátku / konce svítit a úsek se přehrává dokola
+        self.loop = None
         brow = QHBoxLayout(); brow.addWidget(self.bfirst, 1); brow.addWidget(self.bplay, 2); brow.addWidget(self.blast, 1)
         self.keys_help = help_button("player_keys"); brow.addWidget(self.keys_help)
         lay.addLayout(brow)
@@ -608,6 +654,7 @@ class PlayerDialog(QWidget):
         self.brepeat.setChecked(st.value("player/repeat", "false") == "true")
         self.brepeat.toggled.connect(lambda on: QSettings("Hudebnik", "Hudebnik").setValue("player/repeat", "true" if on else "false"))
         self.brepeat.toggled.connect(lambda *_: self._style())
+        self.brepeat.toggled.connect(lambda on: None if on else self._set_loop(None))
         vrow = QHBoxLayout(); vrow.setSpacing(6)
         vrow.addWidget(QLabel(tr("Hlasitost:"))); vrow.addWidget(self.bmute); vrow.addWidget(self.vol); vrow.addWidget(self.vol_lbl)
         vrow.addStretch(1); vrow.addWidget(self.brepeat)
@@ -644,11 +691,19 @@ class PlayerDialog(QWidget):
         self.brepeat.setIcon(_ti("repeat", "white" if self.brepeat.isChecked() else icon_color()))
         self.brm.setStyleSheet(seg + "QPushButton { border-top-right-radius: 4px; border-bottom-right-radius: 4px; }")
         from banner import tab_icon
-        self.bfirst.setIcon(tab_icon("playstart", icon_color()))
-        self.blast.setIcon(tab_icon("playend", icon_color()))
+        # rozsvícené tlačítko smyčky: stejný tvar jako ostatní tlačítka, jen podklad v barvě motivu
+        for b, w, ic in ((self.bfirst, "first", "playstart"), (self.blast, "last", "playend")):
+            lit = self.loop == w
+            if lit:     # stejná plná barva jako zapnuté Opakovat; výška a písmo zůstávají
+                b.setFixedHeight(self.bplay.sizeHint().height())
+                b.setStyleSheet(f"QPushButton {{ background: {acc}; border: 1px solid {acc}; border-radius: 3px; color: white; }}")
+            else:
+                b.setStyleSheet("")
+            b.setIcon(tab_icon(ic, "white" if lit else icon_color()))
 
     def load(self, path, seek=None, play=True):
         self.player.stop(); self.stop_at = None
+        self._set_loop(None)
         self.path = path
         self.pair = COMPARE.get(path_key(path))
         self.cmp_w.setVisible(self.pair is not None)
@@ -679,6 +734,9 @@ class PlayerDialog(QWidget):
 
     def _media_status(self, st):
         from PySide6.QtMultimedia import QMediaPlayer
+        if st == QMediaPlayer.EndOfMedia and self.loop == "last":
+            self.player.setPosition(max(0, self.player.duration() - self.CLIP)); self.player.play()   # konec dokola
+            return
         if st == QMediaPlayer.EndOfMedia and self.brepeat.isChecked() and self.stop_at is None:
             self.player.setPosition(0); self.player.play()          # opakovat skladbu dokola
             return
@@ -717,22 +775,47 @@ class PlayerDialog(QWidget):
         else:
             self.player.play()
 
+    def _set_loop(self, which):
+        """Smyčka začátku / konce (jen se zapnutým Opakovat): rozsvícené tlačítko = úsek se přehrává dokola."""
+        self.loop = which
+        self._style()
+
+    def _clip(self, which):
+        from PySide6.QtMultimedia import QMediaPlayer
+        if self.brepeat.isChecked():
+            if self.loop == which:                    # druhé stisknutí rozsvíceného tlačítka smyčku ukončí
+                self._set_loop(None); self.stop_at = None; self.player.pause()
+                return
+            self._set_loop(which)
+        else:
+            self._set_loop(None)
+        if which == "first":
+            self.stop_at = None if self.loop else self.CLIP
+            self.player.setPosition(0)
+        else:
+            self.stop_at = None
+            self.player.setPosition(max(0, self.player.duration() - self.CLIP))
+        if self.player.playbackState() != QMediaPlayer.PlayingState:
+            self.player.play()
+
     def play_first(self):
-        self.stop_at = self.CLIP
-        self.player.setPosition(0); self.player.play()
+        self._clip("first")
 
     def play_last(self):
-        self.stop_at = None
-        self.player.setPosition(max(0, self.player.duration() - self.CLIP)); self.player.play()
+        self._clip("last")
 
     def _seek_released(self):
         self._dragging = False
+        self._set_loop(None)
         self.player.setPosition(self.slider.value())
 
     def _duration(self, d):
         self.slider.setRange(0, max(0, d)); self._position(self.player.position())
 
     def _position(self, pos):
+        if self.loop == "first" and pos >= self.CLIP:
+            self.player.setPosition(0)                # začátek dokola
+            pos = 0
         if self.stop_at is not None and pos >= self.stop_at:
             self.stop_at = None; self.player.pause()
         if not self._dragging:
@@ -759,6 +842,7 @@ class PlayerDialog(QWidget):
             self.toggle()
         elif a in steps:
             self.stop_at = None
+            self._set_loop(None)
             self.player.setPosition(max(0, min(dur, pos + steps[a])))
         elif a == "first":
             self.play_first()
@@ -783,6 +867,7 @@ class PlayerDialog(QWidget):
         """Po změně kláves v Nastavení: nápověda a popisky tlačítek ukazují aktuální klávesy."""
         from core import shortcuts as sc
         self.keys_help.setToolTip(bubble("*" + tr("Klávesové zkratky přehrávače") + "*\n" + sc.help_lines(sc.PLAYER)
+                                         + "\n\n" + tr("Se zapnutým *Opakovat* zůstane tlačítko *Prvních 6 s* nebo *Posledních 6 s* rozsvícené a úsek se přehrává dokola, dokud tlačítko znovu nestisknete nebo nevypnete *Opakovat*.")
                                          + "\n\n" + tr("*Hlasitost* a *Opakovat* si přehrávač pamatuje i po zavření.")
                                          + "\n" + tr("Klávesy si můžete změnit v Nastavení → Klávesové zkratky.")))
         self.bplay.setToolTip(tr("Přehrát / pozastavit") + f" ({sc.pretty(sc.key('play'))})")
@@ -961,7 +1046,7 @@ class RecordTab(QWidget):
         lay.addWidget(self.now)
         self.meter = VMeter(); self.meter.setRange(-60, 0)
         # vodorovný ukazatel (původní podoba) – podle Nastavení se zobrazí jeden z nich
-        self.hmeter = ProgressBar(); self.hmeter.setRange(-60, 0); self.hmeter.setFormat("%v dBFS"); self.hmeter.setValue(-60)
+        self.hmeter = HMeter(); self.hmeter.setRange(-60, 0); self.hmeter.setFormat("%v dBFS"); self.hmeter.setValue(-60)
         self.meter.setValue(-60)
         btns = QHBoxLayout()
         self.bstart = QPushButton(tr("● Začít nahrávat").lstrip("●■ ")); self.bstop = QPushButton(tr("■ Zastavit").lstrip("●■ "))
@@ -1029,7 +1114,6 @@ class RecordTab(QWidget):
             if self.meter.value() != int(round(shown)):
                 v = int(round(shown))
                 self.meter.setValue(v); self.hmeter.setValue(v)
-                self.meter.setStyleSheet(hot_style(v, True)); self.hmeter.setStyleSheet(hot_style(v))
         self._lvl_shown = shown
         lr = []
         for k in (0, 1):
@@ -1227,8 +1311,9 @@ class RemasterTab(QWidget):
         side.addSpacing(10)
         self.bplay = QPushButton(); self.bplay.clicked.connect(self.toggle_play)
         side.addWidget(self.bplay)
+        side.addSpacing(10)                          # odsazení jako u Uložit seznam… na Vypalování
         self.bcheck = QPushButton(tr("Zkontrolovat ticho")); self.bcheck.clicked.connect(self.check_silence)
-        side.addLayout(with_help(self.bcheck, "silence"))
+        side.addLayout(side_help(self.bcheck, "silence"))
         side.addStretch(1)
         side.addWidget(list_total(self.files, lambda r: self.files.item(r).text()))
         side_w = QWidget(); side_w.setLayout(side); side.setContentsMargins(0, 0, 0, 0)
@@ -1694,6 +1779,15 @@ def enable_file_drops(page, add_paths, view, exts=AUDIO_EXT, on_image=None):
 
 class CoverBox(QLabel):
     """Čtverec obalu alba: přesný čárkovaný rámeček se zaoblenými rohy, obrázek oříznutý do rámečku."""
+
+    on_double_click = None
+
+    def mouseDoubleClickEvent(self, e):
+        # dvojklik na prázdný obal otevře výběr obalu (Z disku / Z internetu)
+        if self.on_double_click and not getattr(self, "cover", False) and self.isEnabled():
+            self.on_double_click()
+        else:
+            super().mouseDoubleClickEvent(e)
 
     def paintEvent(self, e):
         from PySide6.QtGui import QPainter, QPen, QPainterPath
@@ -2876,6 +2970,7 @@ class TagTab(QWidget):
         top.addLayout(form, 1)
         cov = QVBoxLayout(); cov.setSpacing(4)
         self.cover_lbl = CoverBox(); self.cover_lbl.setFixedSize(96, 96)
+        self.cover_lbl.on_double_click = lambda: self.cover_source()
         cov.addWidget(self.cover_lbl, 0, Qt.AlignHCenter)
         cb = QHBoxLayout(); cb.setSpacing(4)
         b = QPushButton(tr("Obal…")); b.clicked.connect(self.cover_source); cb.addWidget(b)
@@ -3340,6 +3435,16 @@ class TagTab(QWidget):
         if not n:
             QMessageBox.warning(self, tr("Tagy"), tr("Přidejte skladby."))
             return
+        # obal vybraný (z disku, z internetu nebo přetažený), ale ještě nepoužitý tlačítkem Použít na…:
+        # uloží se k vybraným skladbám, bez výběru ke všem – jinak by se při uložení ztratil
+        if self.cover_dirty and (self.cover or self.cover_remove):
+            rows = sorted({i.row() for i in self.table.selectedIndexes()}) or list(range(n))
+            for r in rows:
+                if self.table.item(r, self.C_FILE) is None:
+                    continue
+                self.meta.setdefault(self._path(r), {})["cover"] = self.cover or b""
+                self._cover_cell(r)
+            self.cover_dirty = False
         self.s.setValue("tag/rename", "true" if self.rename.isChecked() else "false")
         self.s.setValue("tag/pattern", self.pattern.text())
         pattern = self.pattern.text()
@@ -3500,7 +3605,7 @@ class CdTab(QWidget):
         self.gap_widgets = (gl, self.gap_all, b)
         side.addSpacing(10)
         self.bm3u = QPushButton(tr("Uložit seznam…")); self.bm3u.clicked.connect(self.save_m3u)
-        side.addLayout(with_help(self.bm3u, "m3u"))
+        side.addLayout(side_help(self.bm3u, "m3u"))
         side.addStretch(1)
         side_w = QWidget(); side_w.setLayout(side); side.setContentsMargins(0, 0, 0, 0)
         self.side_w = side_w                         # šířku sjednotí Main pro všechny záložky
@@ -4350,6 +4455,14 @@ def apply_theme(app, theme, accent_name="green"):
                       f"border-top-left-radius: 6px; border-bottom-left-radius: 6px; margin-bottom: 2px; margin-left: 2px; }}"
                       f"QTabBar::tab:left:selected {{ background: {win}; margin-left: 0; margin-right: -1px; font-weight: bold; }}"
                       f"QTabBar::tab:!selected:hover {{ color: {text}; border-color: {hl}; }}"
+                      # podzáložky v Nastavení: zaoblená „tlačítka“ v barvě motivu (jako tlačítko Menu při stisku)
+                      f"QTabWidget[sub=\"true\"]::pane {{ background: {win}; border: 1px solid {mid}; border-radius: 6px; top: 6px; }}"
+                      f"QTabWidget[sub=\"true\"] > QStackedWidget, QTabWidget[sub=\"true\"] > QStackedWidget > QWidget {{ background: transparent; }}"
+                      f"QTabWidget[sub=\"true\"] > QTabBar::tab:top {{ padding: 3px 16px; background: {btn}; border: 1px solid {mid}; "
+                      f"border-radius: 12px; margin: 0 6px 0 0; }}"
+                      f"QTabWidget[sub=\"true\"] > QTabBar::tab:top:selected {{ background: {mix(win, hl, 0.22)}; color: {text}; border: 1px solid {hl}; "
+                      f"margin: 0 6px 0 0; padding: 3px 16px; font-weight: bold; }}"
+                      f"QTabWidget[sub=\"true\"] > QTabBar::tab:top:!selected:hover {{ background: {mix(win, hl, 0.10)}; }}"
                       f"QProgressBar {{ border: 1px solid {mid}; border-radius: 4px; text-align: center; height: 16px; }}"
                       f"QProgressBar::chunk {{ background: {hl}; border-radius: 3px; }}")
 

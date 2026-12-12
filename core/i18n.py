@@ -513,6 +513,38 @@ EN.update({   # doplněno pro verzi 2.00
     'Hraje reklama – přerušuje album. Pro nahrávání bez reklam doporučujeme placený tarif přehrávací služby.': 'An ad is playing – it interrupts the album. For recording without ads we recommend a paid plan of the streaming service.',
 })
 
+
+EN.update({   # smyčka začátku / konce v přehrávači (2.01)
+    'Se zapnutým *Opakovat* zůstane tlačítko *Prvních 6 s* nebo *Posledních 6 s* rozsvícené a úsek se přehrává dokola, dokud tlačítko znovu nestisknete nebo nevypnete *Opakovat*.': 'With *Repeat* on, the *First 6 s* or *Last 6 s* button stays lit and the section plays over and over until you press the button again or turn *Repeat* off.',
+})
+
+
+EN.update({   # novinky verze (Nastavení → Aktualizace)
+    'Přehrávač ukazuje průběh zvuku, porovná původní a remasterovanou verzi a má hlasitost a opakování.': 'The player shows the waveform, compares the original and remastered version and has volume and repeat.',
+    'Seznamy ukazují hlasitost (LUFS) a špičku skladeb, záznam upozorní na přebuzení.': 'Lists show the loudness (LUFS) and peak of tracks, recording warns about clipping.',
+    'Záznam umí nenahrávat reklamy, přeskočit už nahrané skladby a po skončení vypnout počítač.': 'Recording can skip ads, skip tracks already recorded and shut down the computer when it ends.',
+    'Obal alba můžete vyhledat a stáhnout z internetu.': 'You can search for an album cover on the internet and download it.',
+    'Skladby a složky přetáhnete do seznamu přímo z Průzkumníka.': 'Drag tracks and folders into a list straight from File Explorer.',
+    'Hledání v seznamu, vrácení zpět a řazení podle sloupců.': 'Search in the list, undo and sorting by columns.',
+    'Kontrola skladeb před vypálením a uložení seznamu jako playlist.': 'Track check before burning and saving the list as a playlist.',
+    'Klávesové zkratky si můžete nastavit podle sebe.': 'You can set keyboard shortcuts to your liking.',
+    'Novinky ve verzi {v}': "What's new in version {v}",
+})
+
+
+EN.update({   # odkaz na web (Nastavení → Aktualizace)
+    'Kompletní seznam změn': 'Complete list of changes',
+})
+
+EN.update({
+    'Ukazatel úrovně záznamu je složený z hranatých ledek.': 'The recording level meter is made of square LEDs.',
+    'Přehrávač se zapnutým opakováním přehrává dokola prvních nebo posledních 6 sekund.': 'With repeat on, the player loops the first or last 6 seconds.',
+    'Přetažený obal alba se uloží s tagy, dvojklikem na prázdný obal ho přidáte.': 'A dragged album cover is saved with the tags; double-click an empty cover to add one.',
+    'Nastavení má pevnou velikost a přehlednější podzáložky.': 'Settings have a fixed size and clearer sub-tabs.',
+    'Nastavení ukazuje novinky poslední verze.': "Settings show what's new in the latest version.",
+    'Instalátor upozorní na nainstalovanou verzi a nabídne aktualizaci nebo odinstalování.': 'The installer detects an installed version and offers to update or uninstall it.',
+})
+
 HELP = {
     "cs": {
         "icons_only": "Záložky hlavního okna budou mít pouze ikony bez názvu. Název se zobrazí po najetí myší. Záložky v *Nastavení* zůstávají s názvy.",
@@ -530,7 +562,7 @@ HELP = {
         "widget": "Při minimalizaci bude okno programu schované do oznamovací oblasti a na ploše se objeví malá miniaplikace. Ukazuje, co program právě dělá: nahrávanou skladbu, průběh remasteringu nebo vypalování. Kruh kolem loga ukazuje stav operací a tečka při práci pulzuje. Miniaplikaci přetáhnete myší kamkoli, příště se objeví na stejném místě. Po najetí myší se ukáže křížek, který miniaplikaci zavře a obnoví okno programu. Miniaplikaci zobrazíte kdykoli i z *Menu*.",
         "widget_top": "Miniaplikace se zobrazí nad ostatními okny. Když volbu vypnete, ostatní okna ji mohou překrýt.",
         "no_help": "Po najetí myší na tlačítka, volby a záhlaví sloupců se přestanou ukazovat vysvětlující popisky. Otazníky s nápovědou u tlačítek zůstanou.",
-        "cover_search": "Tlačítko *Obal…* → *Z internetu…* vyhledá obal alba na internetu podle názvu alba a interpreta. Hledá se ve volné hudební databázi *MusicBrainz*, obrázky poskytuje *Cover Art Archive* (obojí zdarma a bez registrace). Dvakrát klikněte na obal, nebo ho označte a klikněte na *Použít obal*. Obal se stáhne ve vysoké kvalitě a uloží do skladeb až tlačítkem *Uložit tagy*, stejně jako obrázek ze souboru. Při neúspěšném hledání zkuste kratší název alba nebo jen interpreta.",
+        "cover_search": "Obaly jsou vyhledány podle názvu alba a interpreta. Hledá se ve volné hudební databázi *MusicBrainz*, obrázky poskytuje *Cover Art Archive*. Pro stažení klikněte 2x na obal v seznamu nebo ho uložte tlačítkem *Použít obal*. Obal se stáhne v nejvyšší dostupné kvalitě. Ke skladbám se uloží až tlačítkem *Uložit tagy*, stejně jako obrázek ze souboru. Při neúspěšném hledání zkuste kratší název alba nebo interpreta.\n\nDialog pro přidání se objeví i po dvojkliku na prázdný obrázek alba.",
         "burn_check": "Před vypálením budou soubory v seznamu zkontrolovány a zobrazeno upozornění, zdali je možné médium vypálit či nikoliv.",
         "confirm": "Před každým vypálením se zobrazí souhrn – počet a délka skladeb, mechanika a rychlost – a vypalování začne až po potvrzení. Chrání před omylem spuštěným zápisem na nové médium. Doporučujeme ponechat zapnuté.",
         "chain": "Hotové soubory budou automaticky přidány do další záložky až po zpracování v té předchozí: nahrané skladby do *Remasteringu*, remasterované do *Tagů* a skladby s uloženými tagy do *Vypalování*. Když volbu vypnete, přidáváte soubory na každé záložce ručně. Pokud chcete mít nahrané skladby hned ve všech záložkách, zapněte *Přidávat nahrané soubory do dalších záložek*. Doporučujeme ponechat zapnuté.",
@@ -550,6 +582,7 @@ HELP = {
         "simulate": "Vypalování v testovacím režimu. Na disk nebude nic zapsáno. Slouží pro ověření, že standardní vypálení projde bez chyb.",
         "loudness": "*Společná hlasitost* srovná všechny skladby na stejnou vnímanou hlasitost, která se měří v jednotkách LUFS. Čím nižší číslo, tím tišší výsledek: −14 LUFS odpovídá hlasitosti streamovacích služeb a šetří dynamiku i analogovou techniku, běžná komerční CD mívají −9 až −10 LUFS. *Max. špička* určuje, jak blízko maximu (0 dBFS) smí být nejhlasitější místo skladby, doporučená hodnota −0,5 dBFS chrání před přebuzením. Pokud si nejste jistí, ponechte výchozí hodnoty −14 LUFS a −0,5 dBFS. V seznamu skladeb vidíte u každé skladby její současnou hlasitost (sloupec *LUFS*) a nejvyšší špičku (sloupec *Špička*); špička 0,0 je zvýrazněna, protože skladba může být přebuzená.",
         "verify": "Po vypálení aplikace přečte z disku seznam stop a CD-TEXT a porovná je s tím, co mělo být zapsáno.",
+        "meter_pos": "*Pozice úrovně záznamu* určuje, kde se na záložce *Záznam* zobrazuje ukazatel úrovně.\n\nPokud je v nastavení *Záložek* zvoleno zobrazování *Vlevo*, pozice se ignoruje. Ukazatel úrovně záznamu se v takovém případě zobrazuje pevně vlevo pod záložkami.",
     },
     "en": {
         "icons_only": "The main window tabs show only an icon without a name. The name appears when you hover over it. The tabs in *Settings* keep their names.",
@@ -567,7 +600,7 @@ HELP = {
         "widget": "When minimized, the app window hides in the notification area and a small widget appears on the desktop. It shows what the app is doing: the track being recorded, the progress of remastering or burning. The ring around the logo shows the progress and the dot pulses while working. Drag the widget anywhere with the mouse; next time it appears in the same place. Hovering shows a cross that closes the widget and restores the app window. You can also show the widget any time from the *Menu*.",
         "widget_top": "The widget stays visible above other windows. If you turn this off, other windows may cover it.",
         "no_help": "Explanatory tooltips stop appearing when you hover over buttons, options and column headers. The question marks with help next to the buttons stay.",
-        "cover_search": "The *Cover…* → *From the internet…* button searches the internet for an album cover by album title and artist. It searches the free MusicBrainz music database, the images come from the Cover Art Archive – both free and without registration. Click a cover and then *Use cover* (or double-click the cover). The cover is downloaded in high quality and saved to the tracks only with the *Save tags* button, just like an image from a file. If nothing is found, try a shorter album title or just the artist.",
+        "cover_search": "Covers are searched by album title and artist. The search uses the free music database *MusicBrainz*, the images come from the *Cover Art Archive*. To download, double-click a cover in the list or save it with the *Use cover* button. The cover is downloaded in the highest available quality. It is saved to the tracks only with the *Save tags* button, just like an image from a file. If the search fails, try a shorter album title or artist.\n\nThe dialog for adding a cover also opens when you double-click the empty album picture.",
         "burn_check": "Before burning, the files in the list are checked and a notice shows whether the disc can be burned or not.",
         "confirm": "Before each burn a summary is shown – the number and length of tracks, the drive and the speed – and burning starts only after you confirm. It protects against starting a write to a new disc by mistake. We recommend keeping this on.",
         "chain": "Finished files are added to the next tab automatically only after they're processed on the previous one: recorded tracks to *Remastering*, remastered ones to *Tags* and tracks with saved tags to *Burning*. If you turn it off, you add files on each tab yourself. If you want recorded tracks on all tabs right away, turn on *Add recorded files to the other tabs*. We recommend keeping this on.",
@@ -591,6 +624,7 @@ HELP = {
                     "sets how close to the maximum (0 dBFS) the loudest point of a track may get; the recommended −0.5 dBFS "
                     "prevents clipping. If you're not sure, keep the defaults of −14 LUFS and −0.5 dBFS. The track list shows each track's current loudness (*LUFS* column) and highest peak (*Peak* column); a peak of 0.0 is highlighted because the track may be clipping.",
         "verify": "After burning, the application reads the track list and CD-TEXT back from the disc and compares them with what should have been written.",
+        "meter_pos": "*Recording level position* sets where the level meter is shown on the *Recording* tab.\n\nIf *Left* is chosen in the *Tabs* settings, the position is ignored. In that case the recording level meter is always shown on the left below the tabs.",
     },
 }
 

@@ -601,6 +601,38 @@ T.update({   # doplněno pro verzi 2.00
     'Hraje reklama – přerušuje album. Pro nahrávání bez reklam doporučujeme placený tarif přehrávací služby.': 'Es läuft Werbung – sie unterbricht das Album. Für Aufnahmen ohne Werbung empfehlen wir ein kostenpflichtiges Abo des Streamingdienstes.',
 })
 
+
+T.update({   # smyčka začátku / konce v přehrávači (2.01)
+    'Se zapnutým *Opakovat* zůstane tlačítko *Prvních 6 s* nebo *Posledních 6 s* rozsvícené a úsek se přehrává dokola, dokud tlačítko znovu nestisknete nebo nevypnete *Opakovat*.': 'Bei eingeschaltetem *Wiederholen* bleibt die Schaltfläche *Erste 6 s* oder *Letzte 6 s* hervorgehoben und der Abschnitt wird immer wieder abgespielt, bis Sie die Schaltfläche erneut drücken oder *Wiederholen* ausschalten.',
+})
+
+
+T.update({   # novinky verze (Nastavení → Aktualizace)
+    'Přehrávač ukazuje průběh zvuku, porovná původní a remasterovanou verzi a má hlasitost a opakování.': 'Der Player zeigt den Klangverlauf, vergleicht Original und Remaster und hat Lautstärke und Wiederholen.',
+    'Seznamy ukazují hlasitost (LUFS) a špičku skladeb, záznam upozorní na přebuzení.': 'Die Listen zeigen Lautheit (LUFS) und Spitze der Titel, die Aufnahme warnt vor Übersteuerung.',
+    'Záznam umí nenahrávat reklamy, přeskočit už nahrané skladby a po skončení vypnout počítač.': 'Die Aufnahme kann Werbung auslassen, bereits aufgenommene Titel überspringen und danach den Computer herunterfahren.',
+    'Obal alba můžete vyhledat a stáhnout z internetu.': 'Das Albumcover können Sie im Internet suchen und herunterladen.',
+    'Skladby a složky přetáhnete do seznamu přímo z Průzkumníka.': 'Titel und Ordner ziehen Sie direkt aus dem Explorer in die Liste.',
+    'Hledání v seznamu, vrácení zpět a řazení podle sloupců.': 'Suche in der Liste, Rückgängig und Sortieren nach Spalten.',
+    'Kontrola skladeb před vypálením a uložení seznamu jako playlist.': 'Prüfung der Titel vor dem Brennen und Speichern der Liste als Playlist.',
+    'Klávesové zkratky si můžete nastavit podle sebe.': 'Tastenkürzel können Sie nach Wunsch einstellen.',
+    'Novinky ve verzi {v}': 'Neu in Version {v}',
+})
+
+
+T.update({   # odkaz na web (Nastavení → Aktualizace)
+    'Kompletní seznam změn': 'Vollständige Liste der Änderungen',
+})
+
+T.update({
+    'Ukazatel úrovně záznamu je složený z hranatých ledek.': 'Die Aufnahmepegelanzeige besteht aus eckigen LEDs.',
+    'Přehrávač se zapnutým opakováním přehrává dokola prvních nebo posledních 6 sekund.': 'Bei eingeschalteter Wiederholung spielt der Player die ersten oder letzten 6 Sekunden in Schleife.',
+    'Přetažený obal alba se uloží s tagy, dvojklikem na prázdný obal ho přidáte.': 'Ein hineingezogenes Albumcover wird mit den Tags gespeichert; Doppelklick auf ein leeres Cover fügt eines hinzu.',
+    'Nastavení má pevnou velikost a přehlednější podzáložky.': 'Die Einstellungen haben eine feste Größe und übersichtlichere Unterregisterkarten.',
+    'Nastavení ukazuje novinky poslední verze.': 'Die Einstellungen zeigen die Neuerungen der letzten Version.',
+    'Instalátor upozorní na nainstalovanou verzi a nabídne aktualizaci nebo odinstalování.': 'Das Installationsprogramm erkennt eine installierte Version und bietet Aktualisieren oder Deinstallieren an.',
+})
+
 HELP = {
     "icons_only": "Die Registerkarten des Hauptfensters zeigen nur Symbole ohne Namen. Der Name erscheint, wenn Sie mit der Maus darauf zeigen. Die Registerkarten in den *Einstellungen* behalten ihre Namen.",
     "format": "*FLAC 16 bit (CD)* – verlustfreies Format in Audio-CD-Qualität (16 bit, 44,1 kHz). Erfasst alles, was Spotify in der Qualität *Sehr hoch* (Ogg Vorbis 320 kb/s) und *Verlustfrei 16 bit* abspielt. Die beste und empfohlene Wahl für Remastering und das Brennen von CDs.\n\n*FLAC 24 bit* – verlustfrei, 24 bit, 44,1 kHz. Sinnvoll nur mit *Spotify Premium* in der Qualität *Verlustfrei*, die FLAC bis 24 bit / 44,1 kHz bietet. Die Dateien sind etwa um die Hälfte größer, auf eine Audio-CD wird ohnehin mit 16 bit geschrieben.\n\n*MP3 320 kb/s* – verlustbehaftetes Format, 44,1 kHz, für Player und Telefone. Für weiteres Remastering nicht empfohlen, weil der Klang zweimal komprimiert würde.",
@@ -617,7 +649,7 @@ HELP = {
     "widget": "Beim Minimieren wird das Programmfenster in den Infobereich ausgeblendet und auf dem Desktop erscheint ein kleines Widget. Es zeigt, was das Programm gerade tut: den aufgenommenen Titel, den Fortschritt des Remasterings oder des Brennens. Der Ring um das Logo zeigt den Stand der Vorgänge und der Punkt pulsiert während der Arbeit. Das Widget ziehen Sie mit der Maus an eine beliebige Stelle, beim nächsten Mal erscheint es am selben Ort. Beim Zeigen mit der Maus erscheint ein Kreuz, das das Widget schließt und das Programmfenster wiederherstellt. Das Widget können Sie jederzeit auch über das *Menü* anzeigen.",
     "widget_top": "Das Widget wird über den anderen Fenstern angezeigt. Wenn Sie die Option ausschalten, können andere Fenster es überdecken.",
     "no_help": "Beim Zeigen mit der Maus auf Schaltflächen, Optionen und Spaltenköpfe werden keine erklärenden Hinweise mehr angezeigt. Die Fragezeichen mit Hilfe bei den Schaltflächen bleiben.",
-    "cover_search": "Die Schaltfläche *Cover…* → *Aus dem Internet…* sucht das Albumcover im Internet nach Albumtitel und Interpret. Gesucht wird in der freien Musikdatenbank *MusicBrainz*, die Bilder liefert das *Cover Art Archive* (beides kostenlos und ohne Registrierung). Doppelklicken Sie auf ein Cover oder markieren Sie es und klicken Sie auf *Cover verwenden*. Das Cover wird in hoher Qualität heruntergeladen und erst mit der Schaltfläche *Tags speichern* in die Titel geschrieben, genau wie ein Bild aus einer Datei. Findet die Suche nichts, versuchen Sie einen kürzeren Albumtitel oder nur den Interpreten.",
+    "cover_search": "Cover werden nach Albumtitel und Interpret gesucht. Gesucht wird in der freien Musikdatenbank *MusicBrainz*, die Bilder liefert das *Cover Art Archive*. Zum Herunterladen doppelklicken Sie auf ein Cover in der Liste oder übernehmen es mit der Schaltfläche *Cover verwenden*. Das Cover wird in der höchsten verfügbaren Qualität heruntergeladen. In die Titel wird es erst mit der Schaltfläche *Tags speichern* geschrieben, genau wie ein Bild aus einer Datei. Findet die Suche nichts, versuchen Sie einen kürzeren Albumtitel oder Interpreten.\n\nDer Dialog zum Hinzufügen öffnet sich auch per Doppelklick auf das leere Albumbild.",
     "burn_check": "Vor dem Brennen werden die Dateien in der Liste geprüft und es wird angezeigt, ob sich das Medium brennen lässt oder nicht.",
     "confirm": "Vor jedem Brennen erscheint eine Übersicht – Anzahl und Länge der Titel, Laufwerk und Geschwindigkeit – und das Brennen beginnt erst nach Bestätigung. Schützt vor einem versehentlich gestarteten Schreiben auf ein neues Medium. Wir empfehlen, die Option eingeschaltet zu lassen.",
     "chain": "Fertige Dateien werden erst nach der Verarbeitung in der vorherigen Registerkarte automatisch zur nächsten hinzugefügt: aufgenommene Titel zum *Remastering*, remasterte zu den *Tags* und Titel mit gespeicherten Tags zum *Brennen*. Wenn Sie die Option ausschalten, fügen Sie Dateien auf jeder Registerkarte von Hand hinzu. Möchten Sie aufgenommene Titel sofort in allen Registerkarten haben, schalten Sie *Aufgenommene Dateien zu den weiteren Registerkarten hinzufügen* ein. Wir empfehlen, die Option eingeschaltet zu lassen.",
@@ -637,4 +669,5 @@ HELP = {
     "simulate": "Brennen im Testmodus. Auf das Medium wird nichts geschrieben. Dient zur Prüfung, dass das normale Brennen fehlerfrei durchläuft.",
     "loudness": "*Gemeinsame Lautheit* gleicht alle Titel auf dieselbe wahrgenommene Lautheit an, die in LUFS gemessen wird. Je niedriger die Zahl, desto leiser das Ergebnis: −14 LUFS entspricht der Lautstärke der Streamingdienste und schont Dynamik und analoge Technik, übliche kommerzielle CDs haben −9 bis −10 LUFS. *Max. Spitze* bestimmt, wie nah am Maximum (0 dBFS) die lauteste Stelle eines Titels sein darf, der empfohlene Wert −0,5 dBFS schützt vor Übersteuerung. Wenn Sie unsicher sind, behalten Sie die Standardwerte −14 LUFS und −0,5 dBFS. In der Titelliste sehen Sie bei jedem Titel seine aktuelle Lautheit (Spalte *LUFS*) und die höchste Spitze (Spalte *Spitze*); eine Spitze von 0,0 ist hervorgehoben, weil der Titel übersteuert sein kann.",
     "verify": "Nach dem Brennen liest die App die Titelliste und den CD-TEXT von der Disc und vergleicht sie mit dem, was geschrieben werden sollte.",
+    "meter_pos": "*Position des Aufnahmepegels* legt fest, wo die Pegelanzeige auf der Registerkarte *Aufnahme* erscheint.\n\nIst in den Einstellungen der *Registerkarten* die Anzeige *Links* gewählt, wird die Position ignoriert. Die Pegelanzeige erscheint dann fest links unter den Registerkarten.",
 }

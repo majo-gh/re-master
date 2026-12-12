@@ -1,0 +1,35 @@
+"""Nejdůležitější novinky jednotlivých verzí – ukazuje je Nastavení → Aktualizace.
+
+Texty jsou klíče pro tr() (překlady v core/i18n.py a core/lang/*). Klávesy se v textech nejmenují,
+protože si je uživatel může změnit.
+"""
+
+CHANGES = {
+    "2.01": [
+        "Ukazatel úrovně záznamu je složený z hranatých ledek.",
+        "Přehrávač se zapnutým opakováním přehrává dokola prvních nebo posledních 6 sekund.",
+        "Přetažený obal alba se uloží s tagy, dvojklikem na prázdný obal ho přidáte.",
+        "Nastavení má pevnou velikost a přehlednější podzáložky.",
+        "Nastavení ukazuje novinky poslední verze.",
+        "Instalátor upozorní na nainstalovanou verzi a nabídne aktualizaci nebo odinstalování.",
+    ],
+    "2.00": [
+        "Přehrávač ukazuje průběh zvuku, porovná původní a remasterovanou verzi a má hlasitost a opakování.",
+        "Seznamy ukazují hlasitost (LUFS) a špičku skladeb, záznam upozorní na přebuzení.",
+        "Záznam umí nenahrávat reklamy, přeskočit už nahrané skladby a po skončení vypnout počítač.",
+        "Obal alba můžete vyhledat a stáhnout z internetu.",
+        "Skladby a složky přetáhnete do seznamu přímo z Průzkumníka.",
+        "Hledání v seznamu, vrácení zpět a řazení podle sloupců.",
+        "Kontrola skladeb před vypálením a uložení seznamu jako playlist.",
+        "Klávesové zkratky si můžete nastavit podle sebe.",
+    ],
+}
+
+
+def latest(version):
+    """Novinky pro danou verzi, jinak pro nejnovější verzi v seznamu. Vrací (verze, [texty])."""
+    if version in CHANGES:
+        return version, CHANGES[version]
+    from core.updates import _ver
+    v = max(CHANGES, key=_ver)
+    return v, CHANGES[v]

@@ -524,7 +524,7 @@ class Header(QWidget):
         self.logo.set_theme(theme, accent)
         self.steps.set_theme(theme)
         self.btn.setIcon(tab_icon("menu", accent_colors(theme, accent or getattr(self, "_accent", "green"))[0]))
-        self.power.setIcon(tab_icon("power", "#E8833A"))
+        self.power.setIcon(tab_icon("power", THEMES[theme]["coral"]))   # stejná barva jako šipky podtitulu
         if accent:
             self._accent = accent
 
