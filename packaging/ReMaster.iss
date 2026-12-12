@@ -33,6 +33,16 @@ WizardImageStretch=yes
 Name: "czech"; MessagesFile: "compiler:Languages\Czech.isl"
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
+[CustomMessages]
+czech.InstalledTitle=Re-Master audio je už nainstalovaný
+czech.InstalledText=V počítači je nainstalovaná verze %1.%n%nAktualizovat – nainstaluje verzi %2 místo současné. Nastavení a seznamy skladeb zůstanou zachované.%nOdinstalovat – odebere současnou verzi z počítače.
+czech.BtnUpdate=Aktualizovat
+czech.BtnUninstall=Odinstalovat
+english.InstalledTitle=Re-Master audio is already installed
+english.InstalledText=Version %1 is installed on this computer.%n%nUpdate – installs version %2 in place of the current one. Settings and track lists are kept.%nUninstall – removes the current version from the computer.
+english.BtnUpdate=Update
+english.BtnUninstall=Uninstall
+
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 
@@ -116,4 +126,40 @@ begin
   else
     Name := 'small_rec.bmp';
   WizardForm.WizardSmallBitmapImage.Bitmap.LoadFromFile(ExpandConstant('{tmp}\') + Name);
+end;
+
+{ Upozornění na už nainstalovanou verzi: Aktualizovat / Odinstalovat / Zrušit }
+const
+  UninstKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{8F2C6A41-3B7E-4D19-A6C2-5E0B9D7F1A23}_is1';
+
+function InstalledValue(const Name: String; var Value: String): Boolean;
+begin
+  Result := RegQueryStringValue(HKLM, UninstKey, Name, Value) or
+            RegQueryStringValue(HKCU, UninstKey, Name, Value);
+end;
+
+function InitializeSetup(): Boolean;
+var
+  Ver, Uninst: String;
+  Code: Integer;
+begin
+  Result := True;
+  if WizardSilent or not InstalledValue('UninstallString', Uninst) then
+    Exit;
+  if not InstalledValue('DisplayVersion', Ver) then
+    Ver := '?';
+  case TaskDialogMsgBox(CustomMessage('InstalledTitle'),
+         FmtMessage(CustomMessage('InstalledText'), [Ver, '{#AppVersion}']),
+         mbConfirmation, MB_YESNOCANCEL,
+         [CustomMessage('BtnUpdate'), CustomMessage('BtnUninstall')], 0) of
+    IDYES:
+      Result := True;                       { aktualizovat – instalace pokračuje }
+    IDNO:
+      begin                                 { odinstalovat současnou verzi a instalaci ukončit }
+        Exec(RemoveQuotes(Uninst), '', '', SW_SHOW, ewWaitUntilTerminated, Code);
+        Result := False;
+      end;
+  else
+    Result := False;                        { Zrušit }
+  end;
 end;
