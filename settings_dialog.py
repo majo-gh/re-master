@@ -340,65 +340,15 @@ class SettingsDialog(QDialog):
                     l.setMinimumHeight(l.heightForWidth(l.minimumWidth()))
                 # text nahoru: ve širším okně má méně řádků a zbylé místo nesmí vzniknout nad ním (mezera mezi odstavci)
                 l.setAlignment((l.alignment() & Qt.AlignHorizontal_Mask) | Qt.AlignTop)
-        # výška okna podle obsahu právě otevřené záložky (bez prázdného místa dole u kratších záložek)
-        self._width = None
-        self.tabs.currentChanged.connect(self._fit_tab)
-        self.key_tabs.currentChanged.connect(self._fit_tab)
-        self._fit_tab()
-
-    def _fit_tab(self, *_):
-        """Okno má výšku jen podle obsahu otevřené záložky; šířka zůstává stejná pro všechny."""
-        from PySide6.QtWidgets import QSizePolicy
-        if self._width is None:
-            self.adjustSize(); self._width = self.width()     # šířka podle nejširší záložky
-        for tabs in (self.tabs, self.key_tabs):
-            for i in range(tabs.count()):
-                pol = QSizePolicy.Preferred if i == tabs.currentIndex() else QSizePolicy.Ignored
-                tabs.widget(i).setSizePolicy(pol, pol)
-            tabs.updateGeometry()
-        from PySide6.QtCore import QTimer
-        QTimer.singleShot(0, self._fit_now)
-
-    def _fit_now(self):
-        w = self.key_tabs
-        while w is not None and w is not self:      # vnořené záložky: přepočítat všechny úrovně
-            if w.layout() is not None:
-                w.layout().invalidate()
-            w.updateGeometry(); w = w.parentWidget()
-        lay = self.layout()
-        lay.invalidate(); lay.activate()
-        self.setMinimumHeight(0)
-        h = lay.totalMinimumSize().height() if hasattr(lay, "totalMinimumSize") else lay.minimumSize().height()
-        anchor = getattr(self, "_anchor", None) if self.isVisible() else None
-        self._fitting = True
-        self.resize(self._width, h)
-        if anchor is not None:
-            # horní okraj okna zůstává na místě (Windows jinak okno při změně výšky posouvá nahoru);
-            # jen když by se okno nevešlo na obrazovku, posune se nahoru o nezbytný kus
-            fr = self.frameGeometry(); scr = self.screen().availableGeometry()
-            y = anchor.y()
-            if y + fr.height() > scr.bottom() + 1:
-                y = max(scr.top(), scr.bottom() + 1 - fr.height())
-            self.move(anchor.x(), y)
-        from PySide6.QtCore import QTimer
-        QTimer.singleShot(0, self._fit_done)
-
-    def _fit_done(self):
-        self._fitting = False
-
-    def moveEvent(self, e):
-        # místo, kam okno dal uživatel (nebo kam se otevřelo); posuny při změně výšky se nepočítají
-        super().moveEvent(e)
-        if self.isVisible() and not getattr(self, "_fitting", False):
-            self._anchor = self.pos()
+        # jedna pevná velikost pro všechny záložky (podle nejvyšší), přepínání záložek velikost okna nemění
+        self.adjustSize()
+        self.resize(self.size())
 
     def showEvent(self, e):
         import sys as _sys
         _ui = _sys.modules[type(self.main).__module__]
         _ui.tab_layout(self.tabs, self.s.value("ui/tabs_pos", "top") == "left", self.main.theme)
         super().showEvent(e)
-        from PySide6.QtCore import QTimer
-        QTimer.singleShot(0, lambda: setattr(self, "_anchor", self.pos()))
 
     def load_drives(self):
         from core.drives import list_drives
