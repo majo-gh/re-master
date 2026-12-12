@@ -1909,7 +1909,7 @@ class _WinDrops(_FileDrops):
 class _Clip(QWidget):
     """Sponka u okna se seznamy (jako u ASUS GPU Tweak): zapnutá mezi přichycenými okny, rozpojená
     na pravé straně odpojeného okna. Kliknutím se okno odpojí, nebo zase přichytí k hlavnímu oknu."""
-    W, H = 24, 54
+    W, H = 26, 58
 
     def __init__(self, win):
         super().__init__(win, Qt.Tool | Qt.FramelessWindowHint | Qt.NoDropShadowWindowHint)
@@ -1936,19 +1936,22 @@ class _Clip(QWidget):
         from PySide6.QtCore import QRectF, QPointF
         p = QPainter(self); p.setRenderHint(QPainter.Antialiasing)
         col = QColor(accent()) if (self.closed or self.underMouse()) else QColor("#B4B2A9")
+        # podklad, aby byla sponka vidět i přes obsah oken na jejich spoji
+        p.setPen(QPen(self.palette().color(QPalette.Mid), 1)); p.setBrush(self.palette().color(QPalette.Window))
+        p.drawRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), self.W / 2, self.W / 2)
         pen = QPen(col, 2.6); pen.setCapStyle(Qt.RoundCap); p.setPen(pen); p.setBrush(Qt.NoBrush)
         cx, w = self.W / 2, 10.0
         if self.closed:
             # dva svislé články sponky do sebe zaklesnuté
-            p.drawRoundedRect(QRectF(cx - w / 2, 3, w, 27), w / 2, w / 2)
-            p.drawRoundedRect(QRectF(cx - w / 2, 24, w, 27), w / 2, w / 2)
+            p.drawRoundedRect(QRectF(cx - w / 2, 5, w, 27), w / 2, w / 2)
+            p.drawRoundedRect(QRectF(cx - w / 2, 26, w, 27), w / 2, w / 2)
         else:
             # rozpojená sponka: články od sebe a mezi nimi čárky přerušení
-            p.drawRoundedRect(QRectF(cx - w / 2, 2, w, 19), w / 2, w / 2)
-            p.drawRoundedRect(QRectF(cx - w / 2, 33, w, 19), w / 2, w / 2)
+            p.drawRoundedRect(QRectF(cx - w / 2, 4, w, 19), w / 2, w / 2)
+            p.drawRoundedRect(QRectF(cx - w / 2, 35, w, 19), w / 2, w / 2)
             thin = QPen(col, 2.0); thin.setCapStyle(Qt.RoundCap); p.setPen(thin)
-            p.drawLine(QPointF(cx - 11, 24), QPointF(cx - 5, 26))
-            p.drawLine(QPointF(cx + 11, 30), QPointF(cx + 5, 28))
+            p.drawLine(QPointF(cx - 10, 26), QPointF(cx - 5, 28))
+            p.drawLine(QPointF(cx + 10, 32), QPointF(cx + 5, 30))
         p.end()
 
 
@@ -1957,7 +1960,7 @@ class ListWindow(QWidget):
     Ukazuje seznam záložky otevřené v hlavním okně. Přisunuté k levému nebo pravému okraji hlavního okna
     se přichytí: pak se posouvá spolu s ním a obě okna mají vždy stejnou výšku. Odtažením se zase odpojí."""
     SNAP = 28            # jak blízko (v bodech) k okraji hlavního okna se okno přichytí
-    GAP = 24             # mezera mezi přichycenými okny – je v ní sponka
+    GAP = 0              # přichycená okna jsou těsně u sebe, sponka je přes jejich spoj
 
     def __init__(self, main):
         super().__init__(main, Qt.Window)
@@ -1982,11 +1985,11 @@ class ListWindow(QWidget):
             self.clip.hide(); return
         sf = self.frameGeometry()
         if self.side == "right":
-            x = sf.left() - self.GAP + (self.GAP - self.clip.W) // 2
+            x = sf.left() - self.clip.W // 2           # přes spoj obou oken
         elif self.side == "left":
-            x = sf.right() + 1 + (self.GAP - self.clip.W) // 2
+            x = sf.right() + 1 - self.clip.W // 2
         else:
-            x = sf.right() + 2
+            x = sf.right() + 2                         # rozpojená vpravo vedle okna
         self.clip.set_closed(bool(self.side))
         self.clip.move(x, sf.top() + (sf.height() - self.clip.H) // 2)
         self.clip.show()
@@ -2057,15 +2060,21 @@ class ListWindow(QWidget):
             near = "right"
         if near:
             self.dock(near)
-        elif self.side:
-            self.side = ""
-            self.main.settings.setValue("ui/lists_side", "")
         self.place_clip()
 
     def moveEvent(self, e):
         super().moveEvent(e)
+        if self.side and not self._placing and self.isVisible() and self._main_free():
+            # přichycené okno se odpojí jen kliknutím na sponku – posunutím se posune i hlavní okno
+            sf = self.frameGeometry()
+            x = sf.right() + 1 + self.GAP if self.side == "left" else sf.left() - self.GAP - self.main.frameGeometry().width()
+            self._placing = True
+            try:
+                self.main.move(x, sf.top())
+            finally:
+                self._placing = False
         self.place_clip()
-        if not self._placing:
+        if not self._placing and not self.side:
             self._snap.start()
 
     def resizeEvent(self, e):
