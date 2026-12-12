@@ -1368,6 +1368,151 @@ class RecordTab(QWidget):
 
 
 # =================================================================== Remaster
+class EqCurve(QWidget):
+    """Výsledná křivka ekvalizéru: jak se zvuk změní v celém rozsahu od 20 Hz do 20 kHz."""
+
+    def __init__(self):
+        super().__init__()
+        self.gains, self.active = [0.0] * 7, True
+        self.setMinimumSize(220, 100)
+
+    def set_gains(self, gains, active=True):
+        self.gains, self.active = list(gains), active
+        self.update()
+
+    def paintEvent(self, e):
+        import math
+        from PySide6.QtGui import QPen, QPainterPath
+        from PySide6.QtCore import QRectF, QPointF
+        from core import eq as _eq
+        p = QPainter(self); p.setRenderHint(QPainter.Antialiasing)
+        r = QRectF(self.rect()).adjusted(34, 6, -6, -20)
+        pal = self.palette()
+        p.setPen(Qt.NoPen); p.setBrush(pal.color(QPalette.Base)); p.drawRoundedRect(r, 4, 4)
+        lx = lambda f: r.left() + r.width() * (math.log10(f) - math.log10(20)) / 3.0
+        ly = lambda db: r.center().y() - db / _eq.MAX_DB * r.height() / 2
+        dim = QColor("#888780")
+        f = self.font(); f.setPixelSize(10); p.setFont(f)
+        for db in (-12, -6, 0, 6, 12):
+            p.setPen(QPen(dim if db == 0 else QColor(136, 135, 128, 70), 1, Qt.SolidLine if db == 0 else Qt.DotLine))
+            p.drawLine(QPointF(r.left(), ly(db)), QPointF(r.right(), ly(db)))
+            p.setPen(dim)
+            p.drawText(QRectF(0, ly(db) - 7, 30, 14), Qt.AlignRight | Qt.AlignVCenter, f"{db:+d}" if db else "0")
+        for fr, lab in ((100, "100"), (1000, "1k"), (10000, "10k")):
+            p.setPen(QPen(QColor(136, 135, 128, 70), 1, Qt.DotLine))
+            p.drawLine(QPointF(lx(fr), r.top()), QPointF(lx(fr), r.bottom()))
+            p.setPen(dim); p.drawText(QRectF(lx(fr) - 20, r.bottom() + 3, 40, 14), Qt.AlignCenter, lab + " Hz" if fr == 100 else lab)
+        freqs, resp = _eq.response_db(self.gains)
+        path = QPainterPath()
+        for i, (fr, db) in enumerate(zip(freqs, resp)):
+            pt = QPointF(lx(fr), ly(max(-_eq.MAX_DB, min(_eq.MAX_DB, db))))
+            path.moveTo(pt) if i == 0 else path.lineTo(pt)
+        col = QColor(accent()) if self.active else dim
+        fill = QPainterPath(path); fill.lineTo(QPointF(r.right(), ly(0))); fill.lineTo(QPointF(r.left(), ly(0))); fill.closeSubpath()
+        c2 = QColor(col); c2.setAlpha(50); p.setPen(Qt.NoPen); p.setBrush(c2); p.drawPath(fill)
+        p.setPen(QPen(col, 2)); p.setBrush(Qt.NoBrush); p.drawPath(path)
+        p.end()
+
+
+class EqBox(QWidget):
+    """Sedmipásmový ekvalizér na záložce Remastering: zaškrtávací políčko, posuvníky pásem ±12 dB,
+    předvolby a Vynulovat. Nastavení se pamatuje."""
+    STEP = 2                 # posuvník v půlkách dB
+
+    def __init__(self, settings):
+        super().__init__()
+        from PySide6.QtWidgets import QSlider, QGroupBox
+        from core import eq as _eq
+        self.s, self._eq = settings, _eq
+        outer = QVBoxLayout(self); outer.setContentsMargins(0, 0, 0, 0)
+        self.box = QGroupBox()
+        outer.addWidget(self.box)
+        lay = QHBoxLayout(self.box); lay.setContentsMargins(10, 4, 10, 4); lay.setSpacing(6)
+        left = QVBoxLayout(); left.setSpacing(6)
+        self.on = QCheckBox(tr("Ekvalizér"))
+        self.on.setChecked(self.s.value("rm/eq_on", "false") == "true")
+        left.addLayout(with_help(self.on, "eq"))
+        left.addWidget(QLabel(tr("Předvolba:")))
+        self.preset = QComboBox()
+        for name, _g in _eq.PRESETS:
+            self.preset.addItem(tr(name))
+        self.preset.addItem(tr("Vlastní"))
+        self.preset.setFixedWidth(170)
+        left.addWidget(self.preset)
+        self.reset = QPushButton(tr("Vynulovat")); self.reset.setFixedWidth(170)
+        left.addWidget(self.reset)
+        left.addStretch(1)
+        lay.addLayout(left)
+        lay.addSpacing(14)
+        saved = [float(v) for v in str(self.s.value("rm/eq", "0,0,0,0,0,0,0")).split(",") if v.strip()][:7]
+        saved += [0.0] * (7 - len(saved))
+        self.sliders, self.vals = [], []
+        for f, g in zip(_eq.BANDS, saved):
+            col = QVBoxLayout(); col.setSpacing(2)
+            v = QLabel(); v.setAlignment(Qt.AlignCenter); v.setMinimumWidth(52)
+            sl = QSlider(Qt.Vertical)
+            m = int(_eq.MAX_DB * self.STEP)
+            sl.setRange(-m, m); sl.setPageStep(self.STEP); sl.setTickInterval(int(6 * self.STEP))
+            sl.setFixedHeight(72)
+            # bez vybarvení od spodu – pásmo jde nahoru i dolů od 0 dB; kolečko v barvě motivu
+            sl.setStyleSheet("QSlider::groove:vertical { width: 4px; background: palette(mid); border-radius: 2px; }"
+                             "QSlider::sub-page:vertical, QSlider::add-page:vertical { background: transparent; }"
+                             "QSlider::handle:vertical { background: palette(highlight); height: 14px; margin: 0 -5px; border-radius: 7px; }"
+                             "QSlider::handle:vertical:disabled { background: palette(mid); }")
+            sl.setValue(int(round(g * self.STEP)))
+            sl.setToolTip(bubble(tr("Dvojklikem vrátíte pásmo na 0 dB.")))
+            sl.mouseDoubleClickEvent = lambda e, sl=sl: sl.setValue(0)
+            name = QLabel(f"{f // 1000:g} kHz" if f >= 1000 and f % 1000 == 0 else f"{f / 1000:g} kHz".replace(".", ",") if f >= 1000 else f"{f} Hz")
+            name.setAlignment(Qt.AlignCenter); name.setStyleSheet("color: palette(placeholder-text);")
+            col.addWidget(v); col.addWidget(sl, 0, Qt.AlignHCenter); col.addWidget(name)
+            lay.addLayout(col)
+            self.sliders.append(sl); self.vals.append(v)
+            sl.valueChanged.connect(self._changed)
+        lay.addSpacing(14)
+        self.curve = EqCurve()
+        lay.addWidget(self.curve, 1)
+        self.preset.activated.connect(self._preset)
+        self.reset.clicked.connect(lambda: self._set(_eq.PRESETS[0][1]))
+        self.on.toggled.connect(self._on)
+        self._busy = False
+        self._changed(); self._on(self.on.isChecked())
+
+    def gains(self):
+        """Zisky pásem v dB, nebo None, když je ekvalizér vypnutý nebo rovný."""
+        g = [sl.value() / self.STEP for sl in self.sliders]
+        return g if self.on.isChecked() and not self._eq.is_flat(g) else None
+
+    def _set(self, gains):
+        self._busy = True
+        for sl, g in zip(self.sliders, gains):
+            sl.setValue(int(round(g * self.STEP)))
+        self._busy = False
+        self._changed()
+
+    def _preset(self, i):
+        if i < len(self._eq.PRESETS):
+            self._set(self._eq.PRESETS[i][1])
+
+    def _on(self, on):
+        self.s.setValue("rm/eq_on", "true" if on else "false")
+        for w in self.sliders + self.vals + [self.preset, self.reset]:
+            w.setEnabled(on)
+        self.curve.set_gains([sl.value() / self.STEP for sl in self.sliders], on)
+
+    def _changed(self, *_):
+        if self._busy:
+            return
+        g = [sl.value() / self.STEP for sl in self.sliders]
+        for v, x in zip(self.vals, g):
+            v.setText(("+" if x > 0 else "−" if x < 0 else "") + f"{abs(x):.1f}".replace(".", ",") + " dB")
+        idx = next((i for i, (_n, p) in enumerate(self._eq.PRESETS) if all(abs(a - b) < 0.01 for a, b in zip(p, g))),
+                   len(self._eq.PRESETS))
+        self.preset.setCurrentIndex(idx)
+        if hasattr(self, "curve"):
+            self.curve.set_gains(g, self.on.isChecked())
+        self.s.setValue("rm/eq", ",".join(f"{x:g}" for x in g))
+
+
 class RemasterTab(QWidget):
     def __init__(self, bus, settings):
         super().__init__()
@@ -1443,6 +1588,8 @@ class RemasterTab(QWidget):
         self.bits.setFixedWidth(210)
         form.addRow(tr("Výstup:"), hrow(self.bits, tr("Výstupní složka:"), (folder_row(self.out, self, tr("Výstupní složka"), "rm/out"), 1)))
         lay.addLayout(form)
+        self.eq = EqBox(self.s)                      # 7pásmový ekvalizér
+        lay.addWidget(self.eq)
         self.status = QLabel(""); lay.addWidget(self.status)
         btns = QHBoxLayout()
         self.go = QPushButton(tr("Remasterovat")); self.go.clicked.connect(self.run)
@@ -1638,7 +1785,7 @@ class RemasterTab(QWidget):
         opts = dict(reference=ref if self.match.isChecked() else None,
                     target_lufs=self.lufs.value() if self.norm.isChecked() else None,
                     ceiling_db=self.ceiling.value(), trim=self.trim.isChecked(),
-                    bits=24 if self.bits.currentIndex() == 1 else 16)
+                    bits=24 if self.bits.currentIndex() == 1 else 16, eq=self.eq.gains())
         fmt = ("flac", "flac", "mp3", "flac+mp3")[self.bits.currentIndex()]
         self.s.setValue("rm/fmt", self.bits.currentIndex())
         self.go.setEnabled(False); self.bstop.setEnabled(True); self.bcheck.setEnabled(False)
@@ -2815,6 +2962,7 @@ def list_total(table, path_of):
     from core.audio_utils import fmt_time
     lab = QLabel()
     lab.setObjectName("listTotal")
+    lab.setMinimumHeight(lab.fontMetrics().lineSpacing() * 2 + 4)     # dva řádky – místo je vyhrazené předem
     lab.setStyleSheet("QLabel#listTotal { color: palette(placeholder-text); }")
     lab.setToolTip(bubble(tr("Počet skladeb v seznamu a jejich celková délka. Pokud označíte víc skladeb, "
                              "ukáže se i jejich počet a délka.")))
@@ -4987,6 +5135,7 @@ class Main(QMainWindow):
         sw = max(t.side_w.sizeHint().width() for t in (self.rec, self.rm, self.tag, self.cd))
         for t in (self.rec, self.rm, self.tag, self.cd):
             t.side_w.setFixedWidth(sw)
+            t.list_box.setMinimumHeight(t.side_w.sizeHint().height())   # tlačítka u seznamu se nikdy nepřekryjí
         self.bus.shutdown.connect(self.header.set_shutdown)
         self.header.power.clicked.connect(lambda: self.rec.shutdown.setChecked(False))
         for t in (self.rec, self.rm, self.tag, self.cd):

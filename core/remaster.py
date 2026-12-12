@@ -45,7 +45,7 @@ def copy_tags_any(src, dst):
 
 
 def remaster_file(src, dst, reference=None, target_lufs=-14.0, ceiling_db=-0.5,
-                  trim=True, bits=16, log=print, mp3_dst=None):
+                  trim=True, bits=16, log=print, mp3_dst=None, eq=None):
     """Zpracuje jednu skladbu. dst je .flac nebo .mp3; mp3_dst = navíc kopie v MP3. Vrací slovník s výsledky."""
     import pyloudnorm as pyln
     x = load_audio(src)
@@ -70,6 +70,9 @@ def remaster_file(src, dst, reference=None, target_lufs=-14.0, ceiling_db=-0.5,
                 y = resample(y, sr, SR)
     else:
         y = x
+    if eq:   # ekvalizér: po přizpůsobení referenci, před nastavením hlasitosti (hlasitost i špička platí dál)
+        from . import eq as _eq
+        y = _eq.apply(y, SR, eq)
 
     meter = pyln.Meter(SR)
     src_loud = meter.integrated_loudness(x.astype(np.float64))     # původní hlasitost – pro porovnání před/po
@@ -96,5 +99,5 @@ def remaster_file(src, dst, reference=None, target_lufs=-14.0, ceiling_db=-0.5,
         copy_tags_any(dst, mp3_dst)
     return dict(lufs=round(loud - limited, 1), peak=round(pk, 1), lead_trim=round(lead, 2),
                 tail_trim=round(tail, 2), quieter_by=round(limited, 1), duration=len(y) / SR,
-                matched=bool(reference and not is_ref),
+                matched=bool(reference and not is_ref), eq=bool(eq),
                 src_lufs=round(src_loud, 1) if np.isfinite(src_loud) else None)
