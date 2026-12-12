@@ -567,10 +567,8 @@ class WaveView(QWidget):
         r = self.rect(); W, H = r.width(), r.height(); mid = H / 2
         pal = self.palette()
         win, txt = pal.color(QPalette.Window).name(), pal.color(QPalette.Text).name()
-        if os.environ.get("WAVE_BG") == "dark":
-            bg = "#232323" if pal.color(QPalette.Window).lightness() > 128 else pal.color(QPalette.Base).name()
-        else:   # tlumený podklad: o kousek tmavší než okno (ve světlém vzhledu bílé pozadí oslňovalo)
-            bg = mix(win, txt, 0.10) if pal.color(QPalette.Window).lightness() > 128 else pal.color(QPalette.Base).name()
+        # tlumený podklad: o kousek tmavší než okno (ve světlém vzhledu bílé pozadí oslňovalo)
+        bg = mix(win, txt, 0.10) if pal.color(QPalette.Window).lightness() > 128 else pal.color(QPalette.Base).name()
         p.fillRect(r, QColor(bg))
         acc = QColor(accent())
         if not self.peaks:
