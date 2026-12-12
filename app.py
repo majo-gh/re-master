@@ -1158,7 +1158,6 @@ class RecordTab(QWidget):
         side.addWidget(self.bplay); self._play_ui()
         side.addStretch(1)
         side.addWidget(list_total(self.files, lambda r: self.files.item(r).text()))
-        add_detach_button(self, side)                # seznam do samostatného okna (a zpět)
         side_w = QWidget(); side_w.setLayout(side); side.setContentsMargins(0, 0, 0, 0)
         self.side_w = side_w                         # šířku sjednotí Main pro všechny záložky
         h.addWidget(side_w)
@@ -1549,7 +1548,6 @@ class RemasterTab(QWidget):
         side.addLayout(side_help(self.bcheck, "silence"))
         side.addStretch(1)
         side.addWidget(list_total(self.files, lambda r: self.files.item(r).text()))
-        add_detach_button(self, side)                # seznam do samostatného okna (a zpět)
         side_w = QWidget(); side_w.setLayout(side); side.setContentsMargins(0, 0, 0, 0)
         self.side_w = side_w                         # šířku sjednotí Main pro všechny záložky
         h.addWidget(side_w)
@@ -2019,13 +2017,6 @@ def list_box(page, h, home):
     box = QWidget(); box.setLayout(h); h.setContentsMargins(0, 0, 0, 0)
     page.list_box, page._list_home = box, home
     return box
-
-
-def add_detach_button(page, side):
-    """Tlačítko dole pod tlačítky u seznamu: Odpojit seznam / Vrátit seznam (připojí ho Main)."""
-    page.bdetach = QPushButton(tr("Odpojit seznam"))
-    side.addSpacing(6)
-    side.addLayout(side_help(page.bdetach, "lists_window"))
 
 
 class _WinDrops(_FileDrops):
@@ -3516,7 +3507,6 @@ class TagTab(QWidget):
                 order_tip(b, tr("Očísluje skladby od 1 podle pořadí v seznamu (zvlášť pro každé album)."))
         side.addStretch(1)
         side.addWidget(list_total(self.table, self._path))
-        add_detach_button(self, side)                # seznam do samostatného okna (a zpět)
         side_w = QWidget(); side_w.setLayout(side); side.setContentsMargins(0, 0, 0, 0)
         self.side_w = side_w                         # šířku sjednotí Main pro všechny záložky
         h.addWidget(side_w)
@@ -4102,7 +4092,6 @@ class CdTab(QWidget):
         self.bm3u = QPushButton(tr("Uložit seznam…")); self.bm3u.clicked.connect(self.save_m3u)
         side.addLayout(side_help(self.bm3u, "m3u"))
         side.addStretch(1)
-        add_detach_button(self, side)                # seznam do samostatného okna (a zpět)
         side_w = QWidget(); side_w.setLayout(side); side.setContentsMargins(0, 0, 0, 0)
         self.side_w = side_w                         # šířku sjednotí Main pro všechny záložky
         h.addWidget(side_w)
@@ -5171,8 +5160,6 @@ class Main(QMainWindow):
         self.restore_files()
         # seznamy v samostatném okně (vlevo nebo vpravo přichyceném k hlavnímu oknu)
         self.lists = None
-        for t in (self.rec, self.rm, self.tag, self.cd):
-            t.bdetach.clicked.connect(lambda: self.set_lists_detached(self.lists is None or not self.lists.isVisible()))
         self.tab_changed(self.tabs.currentIndex())
         if self.settings.value("ui/lists_win", "false") == "true":
             QTimer.singleShot(0, lambda: self.set_lists_detached(True))
@@ -5261,8 +5248,6 @@ class Main(QMainWindow):
                 t.list_box.show()
             self.lists.hide()
         self.settings.setValue("ui/lists_win", "true" if on else "false")
-        for t in self.PAGES:
-            t.bdetach.setText(tr("Vrátit seznam") if on else tr("Odpojit seznam"))
 
     version = VERSION
 
