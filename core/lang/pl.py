@@ -606,6 +606,19 @@ T.update({   # smyčka začátku / konce v přehrávači (2.01)
     'Se zapnutým *Opakovat* zůstane tlačítko *Prvních 6 s* nebo *Posledních 6 s* rozsvícené a úsek se přehrává dokola, dokud tlačítko znovu nestisknete nebo nevypnete *Opakovat*.': 'Przy włączonym *Powtarzaj* przycisk *Pierwsze 6 s* lub *Ostatnie 6 s* pozostaje podświetlony, a fragment odtwarza się w kółko, dopóki nie naciśniesz przycisku ponownie lub nie wyłączysz *Powtarzaj*.',
 })
 
+
+T.update({   # novinky verze (Nastavení → Aktualizace)
+    'Přehrávač ukazuje průběh zvuku, porovná původní a remasterovanou verzi a má hlasitost a opakování.': 'Odtwarzacz pokazuje przebieg dźwięku, porównuje wersję oryginalną i zremasterowaną oraz ma głośność i powtarzanie.',
+    'Seznamy ukazují hlasitost (LUFS) a špičku skladeb, záznam upozorní na přebuzení.': 'Listy pokazują głośność (LUFS) i szczyt utworów, nagrywanie ostrzega o przesterowaniu.',
+    'Záznam umí nenahrávat reklamy, přeskočit už nahrané skladby a po skončení vypnout počítač.': 'Nagrywanie potrafi pomijać reklamy, pomijać już nagrane utwory i po zakończeniu wyłączyć komputer.',
+    'Obal alba můžete vyhledat a stáhnout z internetu.': 'Okładkę albumu możesz wyszukać i pobrać z internetu.',
+    'Skladby a složky přetáhnete do seznamu přímo z Průzkumníka.': 'Utwory i foldery przeciągniesz na listę prosto z Eksploratora.',
+    'Hledání v seznamu, vrácení zpět a řazení podle sloupců.': 'Wyszukiwanie na liście, cofanie i sortowanie według kolumn.',
+    'Kontrola skladeb před vypálením a uložení seznamu jako playlist.': 'Sprawdzenie utworów przed nagraniem i zapis listy jako playlisty.',
+    'Klávesové zkratky si můžete nastavit podle sebe.': 'Skróty klawiszowe możesz ustawić po swojemu.',
+    'Novinky ve verzi {v}': 'Nowości w wersji {v}',
+})
+
 HELP = {
     "icons_only": "Karty okna głównego będą miały tylko ikony bez nazw. Nazwa pokaże się po najechaniu myszą. Karty w *Ustawieniach* zachowują nazwy.",
     "format": "*FLAC 16 bit (CD)* – format bezstratny w jakości audio CD (16 bit, 44,1 kHz). Zachowuje wszystko, co Spotify odtwarza w jakości *Bardzo wysoka* (Ogg Vorbis 320 kb/s) i *Bezstratna 16 bit*. Najlepszy i zalecany wybór do remasteringu i nagrywania płyt CD.\n\n*FLAC 24 bit* – bezstratny, 24 bit, 44,1 kHz. Ma sens tylko ze *Spotify Premium* w jakości *Bezstratna*, która oferuje FLAC do 24 bit / 44,1 kHz. Pliki są mniej więcej o połowę większe, a na audio CD i tak zapisuje się 16 bit.\n\n*MP3 320 kb/s* – format stratny, 44,1 kHz, dla odtwarzaczy i telefonów. Niezalecany do dalszego remasteringu, bo dźwięk byłby kompresowany dwukrotnie.",

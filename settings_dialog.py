@@ -330,6 +330,14 @@ class SettingsDialog(QDialog):
                        if last else tr("Zatím nezkontrolováno")))
         info.setStyleSheet("color: #888780;")
         f.addRow(info)
+        # nejdůležitější novinky poslední verze
+        from core import changelog
+        cv, items = changelog.latest(main.version)
+        sp = QWidget(); sp.setFixedHeight(10); f.addRow(sp)
+        f.addRow(QLabel("<b>" + tr("Novinky ve verzi {v}", v=cv) + "</b>"))
+        news = QLabel("".join(f"<p style='margin:0 0 4px 0;'>•&nbsp;&nbsp;{tr(s)}</p>" for s in items))
+        news.setTextFormat(Qt.RichText); news.setWordWrap(True); news.setStyleSheet("color: #888780;")
+        f.addRow(news)
         self._page(g, title)
 
         # --- tlačítka

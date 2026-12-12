@@ -518,6 +518,19 @@ EN.update({   # smyčka začátku / konce v přehrávači (2.01)
     'Se zapnutým *Opakovat* zůstane tlačítko *Prvních 6 s* nebo *Posledních 6 s* rozsvícené a úsek se přehrává dokola, dokud tlačítko znovu nestisknete nebo nevypnete *Opakovat*.': 'With *Repeat* on, the *First 6 s* or *Last 6 s* button stays lit and the section plays over and over until you press the button again or turn *Repeat* off.',
 })
 
+
+EN.update({   # novinky verze (Nastavení → Aktualizace)
+    'Přehrávač ukazuje průběh zvuku, porovná původní a remasterovanou verzi a má hlasitost a opakování.': 'The player shows the waveform, compares the original and remastered version and has volume and repeat.',
+    'Seznamy ukazují hlasitost (LUFS) a špičku skladeb, záznam upozorní na přebuzení.': 'Lists show the loudness (LUFS) and peak of tracks, recording warns about clipping.',
+    'Záznam umí nenahrávat reklamy, přeskočit už nahrané skladby a po skončení vypnout počítač.': 'Recording can skip ads, skip tracks already recorded and shut down the computer when it ends.',
+    'Obal alba můžete vyhledat a stáhnout z internetu.': 'You can search for an album cover on the internet and download it.',
+    'Skladby a složky přetáhnete do seznamu přímo z Průzkumníka.': 'Drag tracks and folders into a list straight from File Explorer.',
+    'Hledání v seznamu, vrácení zpět a řazení podle sloupců.': 'Search in the list, undo and sorting by columns.',
+    'Kontrola skladeb před vypálením a uložení seznamu jako playlist.': 'Track check before burning and saving the list as a playlist.',
+    'Klávesové zkratky si můžete nastavit podle sebe.': 'You can set keyboard shortcuts to your liking.',
+    'Novinky ve verzi {v}': "What's new in version {v}",
+})
+
 HELP = {
     "cs": {
         "icons_only": "Záložky hlavního okna budou mít pouze ikony bez názvu. Název se zobrazí po najetí myší. Záložky v *Nastavení* zůstávají s názvy.",
