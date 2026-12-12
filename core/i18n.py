@@ -513,6 +513,11 @@ EN.update({   # doplněno pro verzi 2.00
     'Hraje reklama – přerušuje album. Pro nahrávání bez reklam doporučujeme placený tarif přehrávací služby.': 'An ad is playing – it interrupts the album. For recording without ads we recommend a paid plan of the streaming service.',
 })
 
+
+EN.update({   # smyčka začátku / konce v přehrávači (2.01)
+    'Se zapnutým *Opakovat* zůstane tlačítko *Prvních 6 s* nebo *Posledních 6 s* rozsvícené a úsek se přehrává dokola, dokud tlačítko znovu nestisknete nebo nevypnete *Opakovat*.': 'With *Repeat* on, the *First 6 s* or *Last 6 s* button stays lit and the section plays over and over until you press the button again or turn *Repeat* off.',
+})
+
 HELP = {
     "cs": {
         "icons_only": "Záložky hlavního okna budou mít pouze ikony bez názvu. Název se zobrazí po najetí myší. Záložky v *Nastavení* zůstávají s názvy.",

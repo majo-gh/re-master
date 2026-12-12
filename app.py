@@ -604,6 +604,10 @@ class PlayerDialog(QWidget):
         self.bplay = QPushButton(); self.bplay.clicked.connect(self.toggle)
         self.bfirst = QPushButton(tr("Prvních 6 s")); self.bfirst.clicked.connect(self.play_first)
         self.blast = QPushButton(tr("Posledních 6 s")); self.blast.clicked.connect(self.play_last)
+        # se zapnutým Opakovat zůstane tlačítko začátku / konce svítit a úsek se přehrává dokola
+        self.loop = None
+        for b in (self.bfirst, self.blast):
+            b.setCheckable(True)
         brow = QHBoxLayout(); brow.addWidget(self.bfirst, 1); brow.addWidget(self.bplay, 2); brow.addWidget(self.blast, 1)
         self.keys_help = help_button("player_keys"); brow.addWidget(self.keys_help)
         lay.addLayout(brow)
@@ -618,6 +622,7 @@ class PlayerDialog(QWidget):
         self.brepeat.setChecked(st.value("player/repeat", "false") == "true")
         self.brepeat.toggled.connect(lambda on: QSettings("Hudebnik", "Hudebnik").setValue("player/repeat", "true" if on else "false"))
         self.brepeat.toggled.connect(lambda *_: self._style())
+        self.brepeat.toggled.connect(lambda on: None if on else self._set_loop(None))
         vrow = QHBoxLayout(); vrow.setSpacing(6)
         vrow.addWidget(QLabel(tr("Hlasitost:"))); vrow.addWidget(self.bmute); vrow.addWidget(self.vol); vrow.addWidget(self.vol_lbl)
         vrow.addStretch(1); vrow.addWidget(self.brepeat)
@@ -654,11 +659,14 @@ class PlayerDialog(QWidget):
         self.brepeat.setIcon(_ti("repeat", "white" if self.brepeat.isChecked() else icon_color()))
         self.brm.setStyleSheet(seg + "QPushButton { border-top-right-radius: 4px; border-bottom-right-radius: 4px; }")
         from banner import tab_icon
-        self.bfirst.setIcon(tab_icon("playstart", icon_color()))
-        self.blast.setIcon(tab_icon("playend", icon_color()))
+        on = (f"QPushButton:checked {{ background: {acc}; border: 1px solid {acc}; border-radius: 4px; color: white; font-weight: bold; }}")
+        self.bfirst.setStyleSheet(on); self.blast.setStyleSheet(on)
+        self.bfirst.setIcon(tab_icon("playstart", "white" if self.bfirst.isChecked() else icon_color()))
+        self.blast.setIcon(tab_icon("playend", "white" if self.blast.isChecked() else icon_color()))
 
     def load(self, path, seek=None, play=True):
         self.player.stop(); self.stop_at = None
+        self._set_loop(None)
         self.path = path
         self.pair = COMPARE.get(path_key(path))
         self.cmp_w.setVisible(self.pair is not None)
@@ -689,6 +697,9 @@ class PlayerDialog(QWidget):
 
     def _media_status(self, st):
         from PySide6.QtMultimedia import QMediaPlayer
+        if st == QMediaPlayer.EndOfMedia and self.loop == "last":
+            self.player.setPosition(max(0, self.player.duration() - self.CLIP)); self.player.play()   # konec dokola
+            return
         if st == QMediaPlayer.EndOfMedia and self.brepeat.isChecked() and self.stop_at is None:
             self.player.setPosition(0); self.player.play()          # opakovat skladbu dokola
             return
@@ -727,22 +738,49 @@ class PlayerDialog(QWidget):
         else:
             self.player.play()
 
+    def _set_loop(self, which):
+        """Smyčka začátku / konce (jen se zapnutým Opakovat): rozsvícené tlačítko = úsek se přehrává dokola."""
+        self.loop = which
+        for b, w in ((self.bfirst, "first"), (self.blast, "last")):
+            b.blockSignals(True); b.setChecked(which == w); b.blockSignals(False)
+        self._style()
+
+    def _clip(self, which):
+        from PySide6.QtMultimedia import QMediaPlayer
+        if self.brepeat.isChecked():
+            if self.loop == which:                    # druhé stisknutí rozsvíceného tlačítka smyčku ukončí
+                self._set_loop(None); self.stop_at = None; self.player.pause()
+                return
+            self._set_loop(which)
+        else:
+            self._set_loop(None)
+        if which == "first":
+            self.stop_at = None if self.loop else self.CLIP
+            self.player.setPosition(0)
+        else:
+            self.stop_at = None
+            self.player.setPosition(max(0, self.player.duration() - self.CLIP))
+        if self.player.playbackState() != QMediaPlayer.PlayingState:
+            self.player.play()
+
     def play_first(self):
-        self.stop_at = self.CLIP
-        self.player.setPosition(0); self.player.play()
+        self._clip("first")
 
     def play_last(self):
-        self.stop_at = None
-        self.player.setPosition(max(0, self.player.duration() - self.CLIP)); self.player.play()
+        self._clip("last")
 
     def _seek_released(self):
         self._dragging = False
+        self._set_loop(None)
         self.player.setPosition(self.slider.value())
 
     def _duration(self, d):
         self.slider.setRange(0, max(0, d)); self._position(self.player.position())
 
     def _position(self, pos):
+        if self.loop == "first" and pos >= self.CLIP:
+            self.player.setPosition(0)                # začátek dokola
+            pos = 0
         if self.stop_at is not None and pos >= self.stop_at:
             self.stop_at = None; self.player.pause()
         if not self._dragging:
@@ -769,6 +807,7 @@ class PlayerDialog(QWidget):
             self.toggle()
         elif a in steps:
             self.stop_at = None
+            self._set_loop(None)
             self.player.setPosition(max(0, min(dur, pos + steps[a])))
         elif a == "first":
             self.play_first()
@@ -793,6 +832,7 @@ class PlayerDialog(QWidget):
         """Po změně kláves v Nastavení: nápověda a popisky tlačítek ukazují aktuální klávesy."""
         from core import shortcuts as sc
         self.keys_help.setToolTip(bubble("*" + tr("Klávesové zkratky přehrávače") + "*\n" + sc.help_lines(sc.PLAYER)
+                                         + "\n\n" + tr("Se zapnutým *Opakovat* zůstane tlačítko *Prvních 6 s* nebo *Posledních 6 s* rozsvícené a úsek se přehrává dokola, dokud tlačítko znovu nestisknete nebo nevypnete *Opakovat*.")
                                          + "\n\n" + tr("*Hlasitost* a *Opakovat* si přehrávač pamatuje i po zavření.")
                                          + "\n" + tr("Klávesy si můžete změnit v Nastavení → Klávesové zkratky.")))
         self.bplay.setToolTip(tr("Přehrát / pozastavit") + f" ({sc.pretty(sc.key('play'))})")

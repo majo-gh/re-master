@@ -601,6 +601,11 @@ T.update({   # doplněno pro verzi 2.00
     'Hraje reklama – přerušuje album. Pro nahrávání bez reklam doporučujeme placený tarif přehrávací služby.': 'Es läuft Werbung – sie unterbricht das Album. Für Aufnahmen ohne Werbung empfehlen wir ein kostenpflichtiges Abo des Streamingdienstes.',
 })
 
+
+T.update({   # smyčka začátku / konce v přehrávači (2.01)
+    'Se zapnutým *Opakovat* zůstane tlačítko *Prvních 6 s* nebo *Posledních 6 s* rozsvícené a úsek se přehrává dokola, dokud tlačítko znovu nestisknete nebo nevypnete *Opakovat*.': 'Bei eingeschaltetem *Wiederholen* bleibt die Schaltfläche *Erste 6 s* oder *Letzte 6 s* hervorgehoben und der Abschnitt wird immer wieder abgespielt, bis Sie die Schaltfläche erneut drücken oder *Wiederholen* ausschalten.',
+})
+
 HELP = {
     "icons_only": "Die Registerkarten des Hauptfensters zeigen nur Symbole ohne Namen. Der Name erscheint, wenn Sie mit der Maus darauf zeigen. Die Registerkarten in den *Einstellungen* behalten ihre Namen.",
     "format": "*FLAC 16 bit (CD)* – verlustfreies Format in Audio-CD-Qualität (16 bit, 44,1 kHz). Erfasst alles, was Spotify in der Qualität *Sehr hoch* (Ogg Vorbis 320 kb/s) und *Verlustfrei 16 bit* abspielt. Die beste und empfohlene Wahl für Remastering und das Brennen von CDs.\n\n*FLAC 24 bit* – verlustfrei, 24 bit, 44,1 kHz. Sinnvoll nur mit *Spotify Premium* in der Qualität *Verlustfrei*, die FLAC bis 24 bit / 44,1 kHz bietet. Die Dateien sind etwa um die Hälfte größer, auf eine Audio-CD wird ohnehin mit 16 bit geschrieben.\n\n*MP3 320 kb/s* – verlustbehaftetes Format, 44,1 kHz, für Player und Telefone. Für weiteres Remastering nicht empfohlen, weil der Klang zweimal komprimiert würde.",
