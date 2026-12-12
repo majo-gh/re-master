@@ -22,7 +22,7 @@ SILENCE_DB = -60.0      # tišší zvuk se pro automatické zastavení počítá
 class Recorder:
     def __init__(self, out_dir, album="", year="", genre="", bits=16,
                  save_partial=False, min_length=30.0, start_number=1, source="spotify", app="", fmt=None,
-                 log=print, on_level=None, on_levels=None, on_now_playing=None, on_saved=None, on_progress=None,
+                 log=print, on_level=None, on_levels=None, on_now_playing=None, on_recording=None, on_saved=None, on_progress=None,
                  stop_after_silence=0, on_silence_stop=None, auto_quiet=False, skip_dupes=False, skip_ads=False):
         self.out_dir = out_dir
         self.album, self.year, self.genre = album, year, genre
@@ -43,6 +43,7 @@ class Recorder:
         self.on_level = on_level or (lambda d: None)
         self.on_levels = on_levels or (lambda left, right: None)   # špička levého a pravého kanálu (dBFS)
         self.on_now_playing = on_now_playing or (lambda s: None)
+        self.on_recording = on_recording or (lambda s: None)     # název právě nahrávané skladby pro seznam
         self.on_saved = on_saved or (lambda path: None)
         self.on_progress = on_progress or (lambda frac: None)
         # automatické zastavení: po kolika sekundách souvislého ticha (0 = vypnuto)
@@ -125,6 +126,7 @@ class Recorder:
         if now and now != spotify_title.AD:
             self.log(tr("Skladba už hraje – první záznam bude neúplný. Pro celé skladby spusťte záznam před stiskem Play."))
         self.on_now_playing(self._label(now))
+        self.on_recording(self._row(now))
         self._open_stream()
         for fn in (self._consume, self._watch_title, self._saver):
             t = threading.Thread(target=fn, daemon=True)
@@ -178,6 +180,12 @@ class Recorder:
         self.titles[k] = now
         return k
 
+    def _row(self, now):
+        """Název právě nahrávané skladby do seznamu (jako název souboru); u reklamy a pauzy prázdný."""
+        if not now or now == spotify_title.AD or len(now) < 2:
+            return ""
+        return f"{now[1]} - {now[0]}"
+
     def _label(self, now):
         if now == spotify_title.AD:
             return tr("Reklama – nenahrává se") if self.skip_ads else tr("Reklama")
@@ -210,6 +218,7 @@ class Recorder:
                 self.current = now
                 self.q.put(("title", self._key(now)))
                 self.on_now_playing(self._label(now))
+                self.on_recording(self._row(now))
             time.sleep(0.1 if self.source == "spotify" else 0.25)
 
     def _consume(self):

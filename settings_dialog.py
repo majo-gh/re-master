@@ -1,7 +1,7 @@
 """Dialog Nastavení: vzhled, jazyk, zdroj záznamu, vypalovací nástroj a zvuková oznámení."""
 import os
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import Qt, Signal, QSize
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QLineEdit, QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QGroupBox, QTabWidget,
                                QHBoxLayout, QLabel, QPushButton, QRadioButton, QSlider, QVBoxLayout, QWidget)
 
@@ -69,8 +69,6 @@ class SettingsDialog(QDialog):
         self._meter_grp = QButtonGroup(self)
         for b in (self.meter_h, self.meter_l, self.meter_v):
             self._meter_grp.addButton(b)
-        gap = QWidget(); gap.setFixedHeight(8); f.addRow(gap)          # malá mezera nad pozicí úrovně
-        f.addRow(tr("Pozice úrovně záznamu:"), mrow)
         self.hide_banner = QCheckBox(tr("Skrýt záhlaví s animací"))
         self.hide_banner.setChecked(self.s.value("ui/hide_banner", "false") == "true")
         f.addRow("", self.hide_banner)
@@ -105,6 +103,9 @@ class SettingsDialog(QDialog):
         self.rec_all = QCheckBox(tr("Přidávat nahrané soubory do dalších záložek"))
         self.rec_all.setChecked(self.s.value("flow/rec_all", "false") == "true")
         tf.addRow("", ui.with_help(self.rec_all, "rec_all"))
+        # --- samostatná oblast: úroveň záznamu
+        lg = QWidget(); lf = QFormLayout(lg); lf.setContentsMargins(12, 12, 12, 12)
+        lf.addRow(tr("Pozice:"), mrow)
         # --- samostatná oblast: miniaplikace na ploše
         mg = QWidget(); mf = QFormLayout(mg); mf.setContentsMargins(12, 12, 12, 12)
         self.w_min = QCheckBox(tr("Při minimalizaci zobrazit miniaplikaci"))
@@ -125,8 +126,8 @@ class SettingsDialog(QDialog):
         self.w_top = QCheckBox(tr("Zobrazit navrchu"))
         self.w_top.setChecked(self.s.value("widget/top", "true") == "true")
         mf.addRow("", ui.with_help(self.w_top, "widget_top"))
-        # Záložky a Miniaplikace na vlastních podzáložkách – dialog je nižší
-        self.ui_tabs = sub_tabs((tg, tr("Záložky")), (mg, tr("Miniaplikace")))
+        # Záložky, Úroveň záznamu a Miniaplikace na vlastních podzáložkách – dialog je nižší
+        self.ui_tabs = sub_tabs((tg, tr("Záložky")), (lg, tr("Úroveň záznamu")), (mg, tr("Miniaplikace")))
         sp = QWidget(); sp.setFixedHeight(10); f.addRow(sp)       # malá mezera nad podzáložkami
         f.addRow(self.ui_tabs)
         self._page(g, title)
@@ -168,11 +169,11 @@ class SettingsDialog(QDialog):
         spot.setTextFormat(Qt.RichText); spot.setWordWrap(True); spot.setStyleSheet("color: #888780;")
         spot.setObjectName("spotNote")
         # návod, jak nastavit Spotify – pod otazníkem u popisu volby
-        from PySide6.QtWidgets import QToolButton, QToolTip
+        from PySide6.QtWidgets import QToolTip
         from PySide6.QtGui import QCursor
         guide = ui.bubble_html(tr(
             "Doporučujeme placený tarif <b>Spotify Premium</b> – je bez reklam a jen v něm lze nastavit nejvyšší kvalitu zvuku. Ve Spotify vypněte <b>Prolínání skladeb</b>, <b>Automix</b> a <b>Normalizaci hlasitosti</b>, kvalitu nastavte na <b>Velmi vysoká</b>. Hlasitost Spotify nastavte na 100 %. Klikněte na <b>Začít nahrávat</b>, pak ve Spotify spusťte album od první skladby. S vybraným zdrojem <b>Jen aplikace Spotify</b> se nenahrají žádné zvuky z jiných aplikací a operačního systému. Se zdrojem <b>Veškeré zvuky z počítače</b> se nahrává vše, co slyšíte."), 380)
-        sh = QToolButton(); sh.setText("?"); sh.setObjectName("helpBtn"); sh.setFixedSize(20, 20)
+        sh = ui._help_button_class()(); sh.setText("?"); sh.setObjectName("helpBtn"); sh.setFixedSize(22, 22); sh.setAttribute(Qt.WA_Hover)
         sh.setCursor(Qt.WhatsThisCursor); sh.setToolTip(guide)
         sh.clicked.connect(lambda: QToolTip.showText(QCursor.pos(), guide, sh))
         srow = QHBoxLayout(); srow.setSpacing(6); srow.setContentsMargins(0, 0, 0, 4); srow.addWidget(spot, 1); srow.addWidget(sh, 0, Qt.AlignTop)
@@ -333,15 +334,26 @@ class SettingsDialog(QDialog):
         # nejdůležitější novinky poslední verze
         from core import changelog
         cv, items = changelog.latest(main.version)
-        sp = QWidget(); sp.setFixedHeight(10); f.addRow(sp)
-        f.addRow(QLabel("<b>" + tr("Novinky ve verzi {v}", v=cv) + "</b>"))
+        head = QLabel("<b>" + tr("Novinky ve verzi {v}", v=cv) + "</b>")
         news = QLabel("".join(f"<p style='margin:0 0 4px 0;'>•&nbsp;&nbsp;{tr(s)}</p>" for s in items))
         news.setTextFormat(Qt.RichText); news.setWordWrap(True); news.setStyleSheet("color: #888780;")
-        f.addRow(news)
-        allc = QLabel(f'<a style="color:{ui.accent()};" href="https://remaster.majo.cz/aktualizace">' + tr("Kompletní seznam změn") + "</a>")
-        allc.setTextFormat(Qt.RichText); allc.setOpenExternalLinks(True); allc.setToolTip("https://remaster.majo.cz/aktualizace")
-        f.addRow(allc)
-        self._page(g, title)
+        news.setObjectName("newsText"); news.setAlignment(Qt.AlignLeft | Qt.AlignTop)
+        # seznam novinek nikdy nezvětší dialog: je v oblasti s posuvníkem, která vyplní zbylé místo stránky
+        from PySide6.QtWidgets import QScrollArea, QFrame, QSizePolicy
+        class NewsArea(QScrollArea):
+            def sizeHint(self):       # výška podle obsahu – když se nevejde, zmenší se a ukáže posuvník
+                w = self.widget()
+                return QSize(super().sizeHint().width(), w.heightForWidth(max(200, self.viewport().width())) + 2)
+        sa = NewsArea(); sa.setWidget(news); sa.setWidgetResizable(True); sa.setFrameShape(QFrame.NoFrame)
+        sa.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        sa.setSizePolicy(QSizePolicy.Preferred, QSizePolicy.Maximum); sa.setMinimumHeight(60)
+        sa.viewport().setAutoFillBackground(False); news.setAutoFillBackground(False)
+        allc = QLabel(f'<a style="color:{ui.accent()};" href="https://remasteraudio.com/changelog">' + tr("Kompletní seznam změn") + "</a>")
+        allc.setTextFormat(Qt.RichText); allc.setOpenExternalLinks(True); allc.setToolTip("https://remasteraudio.com/changelog")
+        page = QWidget(); v = QVBoxLayout(page); v.setContentsMargins(14, 14, 14, 14)
+        f.setContentsMargins(0, 0, 0, 0)
+        v.addWidget(g); v.addSpacing(10); v.addWidget(head); v.addWidget(sa); v.addWidget(allc); v.addStretch(1)
+        self.tabs.addTab(page, title)
 
         # --- tlačítka
         bb = QDialogButtonBox()
@@ -354,7 +366,7 @@ class SettingsDialog(QDialog):
         from PySide6.QtWidgets import QLayout
         lay.setSizeConstraint(QLayout.SetMinimumSize)
         for l in self.findChildren(QLabel):
-            if l.wordWrap():
+            if l.wordWrap() and l.objectName() != "newsText":
                 l.setMinimumWidth(554 if l.objectName() == "spotNote" else 580)
                 if not isinstance(l, WrapLabel):
                     l.setMinimumHeight(l.heightForWidth(l.minimumWidth()))

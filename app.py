@@ -4,7 +4,7 @@ import sys
 import threading
 import traceback
 
-from PySide6.QtCore import QObject, QPoint, Qt, Signal, QSettings, QSize, QRect, QTimer, QUrl
+from PySide6.QtCore import QObject, QPoint, Qt, Signal, QSettings, QSize, QRect, QTimer, QUrl, QPointF
 from PySide6.QtGui import QColor, QFont, QPainter, QFontMetrics, QIcon, QPalette, QDesktopServices
 from PySide6.QtWidgets import (
     QFrame,
@@ -17,7 +17,7 @@ from PySide6.QtWidgets import (
 from core.audio_utils import fmt_time
 from core.i18n import tr, set_lang, help_text, WARN
 
-VERSION = "2.01"
+VERSION = "2.02"
 
 AUDIO_EXT = (".flac", ".wav", ".mp3", ".ogg", ".m4a", ".aiff", ".aif")
 
@@ -33,6 +33,7 @@ class Bus(QObject):
     busy = Signal(str, bool)
     status = Signal(str, str, object, str)  # (záložka, text, průběh 0..1 nebo None, stav normal/done/error)
     saved = Signal(str)                     # nově nahraná skladba
+    recording = Signal(str)                 # právě nahrávaná skladba ("" = žádná)
     alert = Signal(str, str)                # (nadpis, text) – dialog pro uživatele
     media = Signal(object)                  # stav disku v mechanice
     notify = Signal(str)                    # zvukové oznámení (rec/rm/cd/error)
@@ -247,14 +248,37 @@ def with_keys(text):
     return text
 
 
+def _help_button_class():
+    from PySide6.QtWidgets import QToolButton
+
+    class HelpButton(QToolButton):
+        """Otazník kreslený jako kolečko s odstupem od okraje – při zvětšení písma ve Windows
+        (125 %, 150 %) se kolečko nahoře ani dole neořízne."""
+        def paintEvent(self, _):
+            from PySide6.QtGui import QPen
+            from PySide6.QtCore import QRectF
+            p = QPainter(self); p.setRenderHint(QPainter.Antialiasing)
+            hl = QColor(accent()); hover = self.underMouse()
+            r = QRectF(self.rect()).adjusted(1.0, 1.0, -1.0, -1.0)
+            p.setPen(QPen(hl if hover else self.palette().color(QPalette.Mid), 1))
+            p.setBrush(hl if hover else Qt.NoBrush)
+            p.drawEllipse(r)
+            f = self.font(); f.setBold(True); p.setFont(f)
+            p.setPen(QColor("white") if hover else hl)
+            p.drawText(self.rect(), Qt.AlignCenter, "?")
+            p.end()
+    return HelpButton
+
+
 def help_button(key):
     """Kulatá ikonka s otazníkem; po najetí nebo kliknutí zobrazí doporučení."""
-    from PySide6.QtWidgets import QToolButton, QToolTip
+    from PySide6.QtWidgets import QToolTip
     from PySide6.QtGui import QCursor
-    b = QToolButton()
+    b = _help_button_class()()
     b.setText("?")
     b.setObjectName("helpBtn")
-    b.setFixedSize(20, 20)
+    b.setFixedSize(22, 22)
+    b.setAttribute(Qt.WA_Hover)
     b.setCursor(Qt.WhatsThisCursor)
     b.setProperty("helpKey", key)
     b.setToolTip(bubble(with_keys(help_text(key))))
@@ -277,9 +301,35 @@ class _NoTips(QObject):
 
     def eventFilter(self, obj, e):
         from PySide6.QtCore import QEvent
+        if e.type() == QEvent.ToolTip and self._cut_text_tip(obj, e):
+            return True
         if self.on and e.type() == QEvent.ToolTip and obj.objectName() != "helpBtn":
             return True
         return False
+
+    @staticmethod
+    def _cut_text_tip(obj, e):
+        """Seznamy: najetí myší na uříznutý text (nevejde se do sloupce, třeba cesta k souboru)
+        ukáže místo nápovědy celý text. Ukazuje se i při vypnuté kontextové nápovědě."""
+        from PySide6.QtWidgets import QAbstractItemView, QToolTip
+        view = obj.parent() if obj is not None else None
+        if not isinstance(view, QAbstractItemView) or obj is not view.viewport():
+            return False
+        idx = view.indexAt(e.pos())
+        text = idx.data(Qt.DisplayRole) if idx.isValid() else None
+        if not text or not isinstance(text, str):
+            return False
+        rect = view.visualRect(idx)
+        need = view.fontMetrics().horizontalAdvance(text) + 14          # text + okraje buňky
+        if idx.data(Qt.DecorationRole) is not None:
+            need += view.iconSize().width() + 6 if view.iconSize().width() > 0 else 22
+        if need <= rect.width():
+            return False
+        full = idx.data(Qt.UserRole)          # u názvů souborů je v datech celá cesta
+        if not (isinstance(full, str) and full.endswith(text)):
+            full = text
+        QToolTip.showText(e.globalPos(), full, obj, rect)
+        return True
 
 
 def with_help(widget, key):
@@ -540,7 +590,10 @@ class WaveView(QWidget):
         p = QPainter(self)
         r = self.rect(); W, H = r.width(), r.height(); mid = H / 2
         pal = self.palette()
-        p.fillRect(r, pal.color(QPalette.Base))                       # podklad jako u seznamů
+        win, txt = pal.color(QPalette.Window).name(), pal.color(QPalette.Text).name()
+        # tlumený podklad: o kousek tmavší než okno (ve světlém vzhledu bílé pozadí oslňovalo)
+        bg = mix(win, txt, 0.10) if pal.color(QPalette.Window).lightness() > 128 else pal.color(QPalette.Base).name()
+        p.fillRect(r, QColor(bg))
         acc = QColor(accent())
         if not self.peaks:
             p.setPen(pal.color(QPalette.Mid)); p.drawLine(0, int(mid), W, int(mid)); p.end(); return
@@ -640,6 +693,7 @@ class PlayerDialog(QWidget):
         self.blast = QPushButton(tr("Posledních 6 s")); self.blast.clicked.connect(self.play_last)
         # se zapnutým Opakovat zůstane tlačítko začátku / konce svítit a úsek se přehrává dokola
         self.loop = None
+        self.last_clip = None       # naposledy pouštěný úsek – Opakovat zapnuté až potom ho také roztočí dokola
         brow = QHBoxLayout(); brow.addWidget(self.bfirst, 1); brow.addWidget(self.bplay, 2); brow.addWidget(self.blast, 1)
         self.keys_help = help_button("player_keys"); brow.addWidget(self.keys_help)
         lay.addLayout(brow)
@@ -654,7 +708,7 @@ class PlayerDialog(QWidget):
         self.brepeat.setChecked(st.value("player/repeat", "false") == "true")
         self.brepeat.toggled.connect(lambda on: QSettings("Hudebnik", "Hudebnik").setValue("player/repeat", "true" if on else "false"))
         self.brepeat.toggled.connect(lambda *_: self._style())
-        self.brepeat.toggled.connect(lambda on: None if on else self._set_loop(None))
+        self.brepeat.toggled.connect(self._repeat_toggled)
         vrow = QHBoxLayout(); vrow.setSpacing(6)
         vrow.addWidget(QLabel(tr("Hlasitost:"))); vrow.addWidget(self.bmute); vrow.addWidget(self.vol); vrow.addWidget(self.vol_lbl)
         vrow.addStretch(1); vrow.addWidget(self.brepeat)
@@ -669,6 +723,22 @@ class PlayerDialog(QWidget):
         self.player.playbackStateChanged.connect(lambda *_: self._ui())
         self._style()
         self._ui()
+        # stejné šířky tlačítek v každém stavu: rozsvícené tlačítko smyčky má jiný vnitřní okraj,
+        # proto se šířky neřídí obsahem tlačítek, ale jen poměrem 1 : 2 : 1 (s pevnou nejmenší šířkou)
+        from PySide6.QtWidgets import QSizePolicy
+        side = max(self.bfirst.sizeHint().width(), self.blast.sizeHint().width())
+        extra = self.bplay.sizeHint().width() - self.bplay.fontMetrics().horizontalAdvance(self.bplay.text())
+        play = max(self.bplay.fontMetrics().horizontalAdvance(t) for t in (tr("Přehrát"), tr("Pozastavit"))) + extra
+        for b, w in ((self.bfirst, side), (self.blast, side), (self.bplay, play)):
+            b.setMinimumWidth(w); b.setSizePolicy(QSizePolicy.Ignored, b.sizePolicy().verticalPolicy())
+        # Opakovat: zapnuté má tučné písmo – šířka se počítá pro tučné, aby se tlačítko při zapnutí neroztáhlo
+        from PySide6.QtGui import QFontMetrics
+        bf = self.brepeat.font(); bf.setBold(True)
+        rw = self.brepeat.sizeHint().width() - self.brepeat.fontMetrics().horizontalAdvance(self.brepeat.text())
+        self.brepeat.setFixedWidth(rw + QFontMetrics(bf).horizontalAdvance(self.brepeat.text()) + 4)
+        h = self.bplay.sizeHint().height()
+        for b in (self.brepeat, self.bmute):
+            b.setFixedHeight(h)
 
     def _style(self):
         pal = self.palette()
@@ -685,8 +755,9 @@ class PlayerDialog(QWidget):
             f"QSlider::groove:horizontal {{ height: 6px; background: {groove}; border: 1px solid {mid}; border-radius: 3px; }}"
             f"QSlider::sub-page:horizontal {{ background: {acc}; border: 1px solid {acc}; border-radius: 3px; }}"
             f"QSlider::handle:horizontal {{ background: {acc}; width: 14px; margin: -5px 0; border-radius: 7px; }}")
-        self.brepeat.setStyleSheet(seg + "QPushButton { border-radius: 4px; }")
-        self.bmute.setStyleSheet(seg + "QPushButton { border-radius: 4px; padding: 4px; }")
+        # nezapnuté Opakovat a ztlumení vypadají stejně jako ostatní tlačítka přehrávače, zapnuté svítí barvou motivu
+        on = f"QPushButton:checked {{ background: {acc}; border: 1px solid {acc}; color: white; font-weight: bold; border-radius: 3px; }}"
+        self.brepeat.setStyleSheet(on); self.bmute.setStyleSheet(on)
         from banner import tab_icon as _ti
         self.brepeat.setIcon(_ti("repeat", "white" if self.brepeat.isChecked() else icon_color()))
         self.brm.setStyleSheet(seg + "QPushButton { border-top-right-radius: 4px; border-bottom-right-radius: 4px; }")
@@ -703,7 +774,7 @@ class PlayerDialog(QWidget):
 
     def load(self, path, seek=None, play=True):
         self.player.stop(); self.stop_at = None
-        self._set_loop(None)
+        self._set_loop(None); self.last_clip = None
         self.path = path
         self.pair = COMPARE.get(path_key(path))
         self.cmp_w.setVisible(self.pair is not None)
@@ -770,6 +841,8 @@ class PlayerDialog(QWidget):
     def toggle(self):
         from PySide6.QtMultimedia import QMediaPlayer
         self.stop_at = None
+        if self.loop is None:
+            self.last_clip = None       # běžné přehrávání – Opakovat pak opakuje celou skladbu
         if self.player.playbackState() == QMediaPlayer.PlayingState:
             self.player.pause()
         else:
@@ -780,11 +853,23 @@ class PlayerDialog(QWidget):
         self.loop = which
         self._style()
 
+    def _repeat_toggled(self, on):
+        """Opakovat vypnuté smyčku ukončí; zapnuté po Prvních / Posledních 6 s ten úsek roztočí dokola."""
+        from PySide6.QtMultimedia import QMediaPlayer
+        if not on:
+            self._set_loop(None); return
+        if self.last_clip and self.loop is None:
+            if self.player.playbackState() == QMediaPlayer.PlayingState:
+                self.stop_at = None; self._set_loop(self.last_clip)     # úsek právě hraje – jen se zacyklí
+            else:
+                self._clip(self.last_clip)                               # úsek už dohrál – pustí se znovu dokola
+
     def _clip(self, which):
         from PySide6.QtMultimedia import QMediaPlayer
+        self.last_clip = which
         if self.brepeat.isChecked():
             if self.loop == which:                    # druhé stisknutí rozsvíceného tlačítka smyčku ukončí
-                self._set_loop(None); self.stop_at = None; self.player.pause()
+                self._set_loop(None); self.stop_at = None; self.player.pause(); self.last_clip = None
                 return
             self._set_loop(which)
         else:
@@ -806,7 +891,7 @@ class PlayerDialog(QWidget):
 
     def _seek_released(self):
         self._dragging = False
-        self._set_loop(None)
+        self._set_loop(None); self.last_clip = None
         self.player.setPosition(self.slider.value())
 
     def _duration(self, d):
@@ -867,7 +952,7 @@ class PlayerDialog(QWidget):
         """Po změně kláves v Nastavení: nápověda a popisky tlačítek ukazují aktuální klávesy."""
         from core import shortcuts as sc
         self.keys_help.setToolTip(bubble("*" + tr("Klávesové zkratky přehrávače") + "*\n" + sc.help_lines(sc.PLAYER)
-                                         + "\n\n" + tr("Se zapnutým *Opakovat* zůstane tlačítko *Prvních 6 s* nebo *Posledních 6 s* rozsvícené a úsek se přehrává dokola, dokud tlačítko znovu nestisknete nebo nevypnete *Opakovat*.")
+                                         + "\n\n" + tr("Začátek nebo konec skladby se přehrává dokola, když zapnete *Opakovat* a stisknete *Prvních 6 s* nebo *Posledních 6 s*. Na pořadí nezáleží, *Opakovat* můžete zapnout i až během přehrávání úseku. Tlačítko úseku pak svítí, dokud ho znovu nestisknete nebo nevypnete *Opakovat*.")
                                          + "\n\n" + tr("*Hlasitost* a *Opakovat* si přehrávač pamatuje i po zavření.")
                                          + "\n" + tr("Klávesy si můžete změnit v Nastavení → Klávesové zkratky.")))
         self.bplay.setToolTip(tr("Přehrát / pozastavit") + f" ({sc.pretty(sc.key('play'))})")
@@ -1078,6 +1163,8 @@ class RecordTab(QWidget):
         self.side_w = side_w                         # šířku sjednotí Main pro všechny záložky
         h.addWidget(side_w)
         bus.saved.connect(self._add_saved)
+        self.rec_row = RecordingRow(self.files)          # řádek právě nahrávané skladby s pulzující tečkou
+        bus.recording.connect(self.rec_row.set_title)
         self.log = LogBox("rec")
         # ukazatel úrovně svisle vlevo nebo vpravo podél seznamu i protokolu, tloušťkou jako dřív vodorovný
         left = QVBoxLayout(); left.addLayout(h, 3); left.addWidget(self.log, 1)
@@ -1215,6 +1302,7 @@ class RecordTab(QWidget):
                             source=self.source(), app=self.s.value("rec/app", "Spotify.exe"),
                             on_level=self.bus.level.emit, on_levels=self.bus.levels.emit,
                             on_now_playing=self._now_playing,
+                            on_recording=self.bus.recording.emit,
                             on_saved=self._saved,
                             on_progress=self._progress,
                             auto_quiet=self.s.value("rec/auto_quiet", "false") == "true",
@@ -1265,12 +1353,14 @@ class RecordTab(QWidget):
         """complete=True: zastaveno samo po tichu – poslední skladba dohrála celá."""
         self.bstop.setEnabled(False)
         rec, self.rec = self.rec, None
+        self.bus.recording.emit("")          # rozpracovaná skladba se ukládá – řádek „Nahrává se…“ zmizí
         if rec:
             self._stopped = rec       # číslo další skladby se převezme až po uložení poslední (viz finished)
             self.bus.status.emit("rec", tr("Ukládám poslední skladbu…"), None, "normal")
             run_bg(lambda: rec.stop(complete=complete), self.bus, "rec", busy=False)
 
     def finished(self):
+        self.bus.recording.emit("")
         rec, self._stopped = getattr(self, "_stopped", None), None
         if rec is not None and rec.number:
             self.start_no.setValue(rec.number)
@@ -1494,10 +1584,11 @@ class RemasterTab(QWidget):
                 if tail > TAIL:
                     parts.append(tr("na konci {s} s", s=num1(tail)))
                 txt = tr("Ticho {where}", where=" · ".join(parts))
-                it.setIcon(icon); it.setToolTip(txt)
+                it.setIcon(icon); it.setToolTip(txt); it.setData(ICON_KIND, None)
                 self.bus.log.emit("rm", f"{name}: {txt}")
             else:
                 it.setIcon(ok_icon()); it.setToolTip(tr("Začátek i konec bez zbytečného ticha."))
+                it.setData(ICON_KIND, "ok")          # po změně vzhledu se fajfka přebarví
         n = len(self.silence)
         self.bar.setRange(0, max(1, n)); self.bar.setValue(max(1, n))
         txt = (tr("Kontrola ticha: {bad} z {n} skladeb má delší ticho – při remasteringu ho odstraní volba Automaticky oříznout ticho.", bad=bad, n=n)
@@ -2320,6 +2411,99 @@ def enable_header_sort(table, kinds, on_sorted=None):
     apply()
 
 
+class RecordingRow(QWidget):
+    """Řádek právě nahrávané skladby pod seznamem na záložce Záznam: pulzující červená tečka, název,
+    prázdná délka a „Nahrává se…“. Není to položka seznamu – nedá se vybrat ani předat dál; po uložení
+    se skladba objeví v seznamu jako obvykle a řádek patří další skladbě."""
+    RED = "#E24B4A"
+
+    def __init__(self, table):
+        super().__init__(table)
+        self.t, self.title, self.phase = table, "", 0.0
+        self.setAttribute(Qt.WA_TransparentForMouseEvents)
+        from PySide6.QtCore import QTimer
+        self.timer = QTimer(self); self.timer.setInterval(60); self.timer.timeout.connect(self._tick)
+        for sig in (table.model().rowsInserted, table.model().rowsRemoved, table.model().layoutChanged,
+                    table.verticalScrollBar().valueChanged, table.horizontalHeader().sectionResized):
+            sig.connect(lambda *_: self._place())
+        table.installEventFilter(self)
+        self.hide()
+
+    def eventFilter(self, obj, e):
+        from PySide6.QtCore import QEvent
+        if e.type() in (QEvent.Resize, QEvent.Show):
+            self._place()
+        return False
+
+    def set_title(self, title):
+        import time
+        if (title or "") != self.title:
+            self.since = time.monotonic()           # délka nahrávané skladby běží od začátku skladby
+        self.title = title or ""
+        if self.title:
+            self.timer.start()
+        else:
+            self.timer.stop()
+        self._place()
+
+    def _tick(self):
+        self.phase = (self.phase + 0.06) % 1.0
+        self.update()
+
+    def _rh(self):
+        return self.t.verticalHeader().defaultSectionSize()
+
+    def _place(self):
+        t = self.t
+        if not self.title:
+            t.setViewportMargins(0, 0, 0, 0); self.hide(); return
+        rh = self._rh()
+        t.setViewportMargins(0, 0, 0, rh)          # místo pro řádek – seznam se nad ním dá posouvat
+        vp = t.viewport().geometry()
+        n = t.rowCount()
+        y = vp.top() + (t.rowViewportPosition(n - 1) + t.rowHeight(n - 1) if n else 0)
+        y = min(y, vp.bottom() + 1)
+        self.setGeometry(t.frameWidth(), y, t.width() - 2 * t.frameWidth(), rh)
+        self.show(); self.raise_(); self.update()
+
+    def paintEvent(self, _):
+        import math
+        from PySide6.QtGui import QPen
+        t = self.t; p = QPainter(self); pal = t.palette()
+        vh = t.verticalHeader().width() if t.verticalHeader().isVisible() else 0
+        x0 = t.viewport().geometry().left() - t.frameWidth()
+        H = self.height()
+        p.fillRect(self.rect(), pal.color(QPalette.Base))
+        p.fillRect(self.rect(), QColor(226, 75, 74, 28))                 # jemný červený nádech
+        if vh:
+            p.fillRect(0, 0, x0, H, pal.color(QPalette.Button))
+            p.setPen(pal.color(QPalette.ButtonText))
+            p.drawText(0, 0, x0, H, Qt.AlignCenter, str(t.rowCount() + 1))
+        p.setPen(QPen(pal.color(QPalette.Mid), 1)); p.drawLine(x0, H - 1, self.width(), H - 1)
+        hh = t.horizontalHeader()
+        def col(c):
+            return x0 + hh.sectionViewportPosition(c), hh.sectionSize(c)
+        # tečka: plynule pulzuje (průhlednost i velikost)
+        k = 0.5 + 0.5 * math.sin(self.phase * 2 * math.pi)
+        p.setRenderHint(QPainter.Antialiasing)
+        import time
+        cx, cw = col(0)
+        p.setPen(pal.color(QPalette.Text))
+        fm = p.fontMetrics()
+        p.drawText(QRect(cx + 5, 0, cw - 10, H), Qt.AlignVCenter | Qt.AlignLeft,
+                   fm.elidedText(self.title, Qt.ElideRight, cw - 14))
+        dx, dw = col(1)                              # délka roste, jak se skladba nahrává
+        sec = int(time.monotonic() - getattr(self, "since", time.monotonic()))
+        p.drawText(QRect(dx + 4, 0, dw - 9, H), Qt.AlignVCenter | Qt.AlignRight, f"{sec // 60}:{sec % 60:02d}")
+        fx, fw = col(4)
+        r = 3.2 + 1.3 * k
+        c = QColor(self.RED); c.setAlphaF(0.45 + 0.55 * k)
+        p.setPen(Qt.NoPen); p.setBrush(c); p.drawEllipse(QPointF(fx + 4 + 6, H / 2), r, r)
+        f = p.font(); f.setItalic(True); p.setFont(f); p.setPen(QColor(self.RED))
+        p.drawText(QRect(fx + 22, 0, fw - 26, H), Qt.AlignVCenter | Qt.AlignLeft, tr("Nahrává se…"))
+        p.end()
+
+
 class FileTable(QTableWidget):
     """Seznam souborů vzhledem stejný jako tabulky na záložkách Tagy a Vypalování
     (záhlaví sloupců, mřížka, nízké řádky). Navenek se chová jako dřívější QListWidget."""
@@ -2702,6 +2886,21 @@ def num1(x):
     from core import i18n
     t = f"{x:.1f}"
     return t.replace(".", ",") if i18n.LANG == "cs" else t
+
+
+ICON_KIND = Qt.UserRole + 40      # druh ikony v seznamu, která je v barvě motivu (přebarví se po změně vzhledu)
+
+
+def recolor_list_icons(root):
+    """Po změně vzhledu nebo barvy: ikony v seznamech v barvě motivu se vykreslí znovu v nové barvě."""
+    makers = {"ok": ok_icon}
+    for t in root.findChildren(QTableWidget):
+        for r in range(t.rowCount()):
+            for c in range(t.columnCount()):
+                it = t.item(r, c)
+                kind = it.data(ICON_KIND) if it is not None else None
+                if kind in makers:
+                    it.setIcon(makers[kind]())
 
 
 def ok_icon():
@@ -4315,6 +4514,7 @@ class MediaWatcher(threading.Thread):
         super().__init__(daemon=True)
         self.cd, self.bus = cd_tab, bus
         self.active = False
+        self.shown = None           # naposledy ukázaný stav mechaniky
         self.stop_evt = threading.Event()
 
     def run(self):
@@ -4334,10 +4534,26 @@ class MediaWatcher(threading.Thread):
             if key == last:
                 continue
             last = key
-            st = media_status(letter, data=data) if letter else dict(state="unknown", media="", seconds=0)
-            st["letter"] = letter
-            st["data"] = data
-            self.bus.media.emit(st)
+            if not letter:
+                self.bus.media.emit(dict(state="unknown", media="", seconds=0, letter=letter, data=data))
+                continue
+            # dotaz běží zvlášť: po zavření mechaniky ho Windows často podrží, dokud se disk nenačte.
+            # Když se do chvilky neozve, ukáže se hned „Načítám médium…“ místo staré „Mechanika je otevřená“.
+            box = []
+            q = threading.Thread(target=lambda: box.append(media_status(letter, data=data)), daemon=True)
+            q.start(); q.join(1.2)
+            if q.is_alive():
+                if self.shown in ("open", "none", "loading"):
+                    self._emit(dict(state="loading", media="", seconds=0), letter, data)
+                while q.is_alive() and not self.stop_evt.is_set():
+                    q.join(0.5)
+            if box:
+                self._emit(box[0], letter, data)
+
+    def _emit(self, st, letter, data):
+        st = dict(st); st["letter"] = letter; st["data"] = data
+        self.shown = st["state"]
+        self.bus.media.emit(st)
 
 
 # =================================================================== vzhled
@@ -4374,6 +4590,16 @@ def dialog_style():
     class DialogIconStyle(QProxyStyle):
         GLYPHS = {QStyle.SP_MessageBoxQuestion: "?", QStyle.SP_MessageBoxInformation: "i",
                   QStyle.SP_MessageBoxWarning: "!", QStyle.SP_MessageBoxCritical: "×"}
+
+        def drawPrimitive(self, pe, opt, p, widget=None):
+            # aktivní pole v označeném řádku seznamu: místo slabého rámečku o kousek tmavší podklad pole
+            from PySide6.QtWidgets import QAbstractItemView
+            sel = bool(opt.state & QStyle.State_Selected) and isinstance(widget, QAbstractItemView)
+            if sel and pe == QStyle.PE_FrameFocusRect:
+                return
+            super().drawPrimitive(pe, opt, p, widget)
+            if sel and pe == QStyle.PE_PanelItemViewItem and opt.state & QStyle.State_HasFocus:
+                p.fillRect(opt.rect, QColor(0, 0, 0, 45))     # jen aktivní pole, ne celý řádek
 
         def standardIcon(self, sp, opt=None, widget=None):
             if sp in self.GLYPHS:
@@ -4458,10 +4684,10 @@ def apply_theme(app, theme, accent_name="green"):
                       # podzáložky v Nastavení: zaoblená „tlačítka“ v barvě motivu (jako tlačítko Menu při stisku)
                       f"QTabWidget[sub=\"true\"]::pane {{ background: {win}; border: 1px solid {mid}; border-radius: 6px; top: 6px; }}"
                       f"QTabWidget[sub=\"true\"] > QStackedWidget, QTabWidget[sub=\"true\"] > QStackedWidget > QWidget {{ background: transparent; }}"
-                      f"QTabWidget[sub=\"true\"] > QTabBar::tab:top {{ padding: 3px 16px; background: {btn}; border: 1px solid {mid}; "
-                      f"border-radius: 12px; margin: 0 6px 0 0; }}"
+                      f"QTabWidget[sub=\"true\"] > QTabBar::tab:top {{ padding: 4px 16px; background: {btn}; border: 1px solid {mid}; "
+                      f"border-radius: 12px; margin: 2px 6px 1px 0; min-height: 16px; }}"
                       f"QTabWidget[sub=\"true\"] > QTabBar::tab:top:selected {{ background: {mix(win, hl, 0.22)}; color: {text}; border: 1px solid {hl}; "
-                      f"margin: 0 6px 0 0; padding: 3px 16px; font-weight: bold; }}"
+                      f"margin: 2px 6px 1px 0; padding: 4px 16px; font-weight: bold; }}"
                       f"QTabWidget[sub=\"true\"] > QTabBar::tab:top:!selected:hover {{ background: {mix(win, hl, 0.10)}; }}"
                       f"QProgressBar {{ border: 1px solid {mid}; border-radius: 4px; text-align: center; height: 16px; }}"
                       f"QProgressBar::chunk {{ background: {hl}; border-radius: 3px; }}")
@@ -4506,8 +4732,8 @@ def about_dialog(parent, theme):
     top.addWidget(ver, 0, Qt.AlignVCenter)
     lay.addLayout(top)
     info = QLabel("Copyright © 2026 Martin Jonáš" + "<br>" + tr("Webové stránky:") +
-                  f' <a style="color:{accent()};" href="https://remaster.majo.cz">remaster.majo.cz</a>'
-                  + "<br>" + '<a style="color:#D85A30;" href="https://remaster.majo.cz/podpora">♥ '
+                  f' <a style="color:{accent()};" href="https://remasteraudio.com">remasteraudio.com</a>'
+                  + "<br>" + '<a style="color:#D85A30;" href="https://remasteraudio.com/podpora">♥ '
                   + tr("Podpořit autora") + '</a>')
     info.setOpenExternalLinks(True)
     info.setTextFormat(Qt.RichText)
@@ -4885,6 +5111,9 @@ class Main(QMainWindow):
         self.banner.set_theme(theme, self.accent_name)
         self.header.set_theme(theme, self.accent_name)
         self.update_tab_icons()
+        recolor_list_icons(self)
+        if PlayerDialog._inst is not None:
+            PlayerDialog._inst._style(); PlayerDialog._inst._volume()
         if getattr(self, "desk", None) is not None:
             self.desk.set_theme(theme, self.accent_name)
 

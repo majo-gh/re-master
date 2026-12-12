@@ -65,10 +65,9 @@ def _recorder(letter):
     return None
 
 
-def unit_ready(letter):
-    """Dotaz SCSI TEST UNIT READY přímo na mechaniku. Vrací (ready, sense_key, asc, ascq),
-    nebo None, když dotaz nejde poslat. Podle sense kódu se pozná, že se disk právě načítá
-    (02/04/01) nebo že v mechanice žádný není (02/3A)."""
+def _scsi(letter, cdb, data_len=0):
+    """Pošle mechanice příkaz SCSI přímo (bez čekání na Windows). Vrací (scsi_status, sense, data),
+    nebo None, když dotaz nejde poslat."""
     if sys.platform != "win32":
         return None
     import ctypes
@@ -92,10 +91,15 @@ def unit_ready(letter):
         return None
     try:
         b = SPTDWB()
+        buf = ctypes.create_string_buffer(max(1, data_len))
         b.sptd.Length = ctypes.sizeof(SPTD)
-        b.sptd.CdbLength = 6                      # TEST UNIT READY = 00 00 00 00 00 00
+        b.sptd.CdbLength = len(cdb)
+        for k, v in enumerate(cdb):
+            b.sptd.Cdb[k] = v
         b.sptd.SenseInfoLength = 32
-        b.sptd.DataIn = 2                         # SCSI_IOCTL_DATA_UNSPECIFIED
+        b.sptd.DataIn = 1 if data_len else 2      # SCSI_IOCTL_DATA_IN / UNSPECIFIED
+        b.sptd.DataTransferLength = data_len
+        b.sptd.DataBuffer = ctypes.cast(buf, ctypes.c_void_p) if data_len else None
         b.sptd.TimeOutValue = 2                   # odpověď je okamžitá, i když se disk roztáčí
         b.sptd.SenseInfoOffset = SPTDWB.sense.offset
         ret = wintypes.DWORD()
@@ -103,11 +107,37 @@ def unit_ready(letter):
                                  ctypes.byref(ret), None)       # IOCTL_SCSI_PASS_THROUGH_DIRECT
         if not ok:
             return None
-        if b.sptd.ScsiStatus == 0:
-            return (True, 0, 0, 0)
-        return (False, b.sense[2] & 0x0F, b.sense[12], b.sense[13])
+        return b.sptd.ScsiStatus, bytes(b.sense), buf.raw[:data_len]
     finally:
         k32.CloseHandle(h)
+
+
+def unit_ready(letter):
+    """Dotaz SCSI TEST UNIT READY přímo na mechaniku. Vrací (ready, sense_key, asc, ascq),
+    nebo None, když dotaz nejde poslat. Podle sense kódu se pozná, že se disk právě načítá
+    (02/04/01) nebo že v mechanice žádný není (02/3A)."""
+    r = _scsi(letter, [0, 0, 0, 0, 0, 0])
+    if r is None:
+        return None
+    status, sense, _ = r
+    if status == 0:
+        return (True, 0, 0, 0)
+    return (False, sense[2] & 0x0F, sense[12], sense[13])
+
+
+def tray_open(letter):
+    """Je mechanika otevřená? Dotaz GET EVENT STATUS NOTIFICATION (třída médium) – mechanika ho
+    hlásí podle skutečné polohy šuplíku. True / False, None = nejde zjistit."""
+    try:
+        r = _scsi(letter, [0x4A, 0x01, 0, 0, 0x10, 0, 0, 0, 8, 0], 8)
+    except Exception:
+        return None
+    if r is None or r[0] != 0 or len(r[2]) < 6:
+        return None
+    data = r[2]
+    if data[2] & 0x07 != 4:                       # odpověď není pro třídu médium
+        return None
+    return bool(data[5] & 0x01)
 
 
 def _loading(letter):
@@ -141,9 +171,12 @@ def _quick_state(letter):
     if (key == 2 and asc == 0x04 and ascq in (0x00, 0x01, 0x07, 0x08)) or (key == 6 and asc == 0x28):
         return dict(state="loading", media="", seconds=0)
     if key == 2 and asc == 0x3A:                       # žádné médium
-        if ascq == 0x02:                               # mechanika je otevřená
+        if ascq == 0x02 and tray_open(letter) is not False:     # mechanika je otevřená
+            _tray[letter] = time.monotonic()                     # (některé mechaniky hlásí „otevřená“
+            return dict(state="open", media="", seconds=0)       # i chvíli po zavření – ověří se šuplík)
+        if ascq == 0x02:
             _tray[letter] = time.monotonic()
-            return dict(state="open", media="", seconds=0)
+            return dict(state="loading", media="", seconds=0)
         if time.monotonic() - _tray.get(letter, -99) < 8:
             return dict(state="loading", media="", seconds=0)   # právě zavřená – disk se teprve roztáčí
         return dict(state="none", media="", seconds=0)
