@@ -369,13 +369,36 @@ class SettingsDialog(QDialog):
         lay.invalidate(); lay.activate()
         self.setMinimumHeight(0)
         h = lay.totalMinimumSize().height() if hasattr(lay, "totalMinimumSize") else lay.minimumSize().height()
+        anchor = getattr(self, "_anchor", None) if self.isVisible() else None
+        self._fitting = True
         self.resize(self._width, h)
+        if anchor is not None:
+            # horní okraj okna zůstává na místě (Windows jinak okno při změně výšky posouvá nahoru);
+            # jen když by se okno nevešlo na obrazovku, posune se nahoru o nezbytný kus
+            fr = self.frameGeometry(); scr = self.screen().availableGeometry()
+            y = anchor.y()
+            if y + fr.height() > scr.bottom() + 1:
+                y = max(scr.top(), scr.bottom() + 1 - fr.height())
+            self.move(anchor.x(), y)
+        from PySide6.QtCore import QTimer
+        QTimer.singleShot(0, self._fit_done)
+
+    def _fit_done(self):
+        self._fitting = False
+
+    def moveEvent(self, e):
+        # místo, kam okno dal uživatel (nebo kam se otevřelo); posuny při změně výšky se nepočítají
+        super().moveEvent(e)
+        if self.isVisible() and not getattr(self, "_fitting", False):
+            self._anchor = self.pos()
 
     def showEvent(self, e):
         import sys as _sys
         _ui = _sys.modules[type(self.main).__module__]
         _ui.tab_layout(self.tabs, self.s.value("ui/tabs_pos", "top") == "left", self.main.theme)
         super().showEvent(e)
+        from PySide6.QtCore import QTimer
+        QTimer.singleShot(0, lambda: setattr(self, "_anchor", self.pos()))
 
     def load_drives(self):
         from core.drives import list_drives
