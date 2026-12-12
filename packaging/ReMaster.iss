@@ -34,14 +34,18 @@ Name: "czech"; MessagesFile: "compiler:Languages\Czech.isl"
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [CustomMessages]
-czech.InstalledTitle=Re-Master audio je už nainstalovaný
-czech.InstalledText=V počítači je nainstalovaná verze %1.%n%nAktualizovat – nainstaluje verzi %2 místo současné. Nastavení a seznamy skladeb zůstanou zachované.%nOdinstalovat – odebere současnou verzi z počítače.
-czech.BtnUpdate=Aktualizovat
-czech.BtnUninstall=Odinstalovat
-english.InstalledTitle=Re-Master audio is already installed
-english.InstalledText=Version %1 is installed on this computer.%n%nUpdate – installs version %2 in place of the current one. Settings and track lists are kept.%nUninstall – removes the current version from the computer.
-english.BtnUpdate=Update
-english.BtnUninstall=Uninstall
+czech.InstalledTitle=Nainstalovaná verze
+czech.InstalledDesc=V počítači je už nainstalovaný Re-Master audio %1.
+czech.InstalledText=Vyberte, co chcete udělat, a pokračujte tlačítkem dole.
+czech.OptUpdate=Aktualizovat na verzi %1 (nastavení a seznamy skladeb zůstanou zachované)
+czech.OptUninstall=Odinstalovat současnou verzi z počítače
+czech.BtnUninstall=&Odinstalovat
+english.InstalledTitle=Installed version
+english.InstalledDesc=Re-Master audio %1 is already installed on this computer.
+english.InstalledText=Choose what you want to do and continue with the button below.
+english.OptUpdate=Update to version %1 (settings and track lists are kept)
+english.OptUninstall=Uninstall the current version from the computer
+english.BtnUninstall=&Uninstall
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
@@ -63,6 +67,82 @@ Name: "{autodesktop}\Re-Master audio"; Filename: "{app}\ReMaster.exe"; Tasks: de
 Filename: "{app}\ReMaster.exe"; Description: "{cm:LaunchProgram,Re-Master audio}"; Flags: nowait postinstall skipifsilent
 
 [Code]
+{ Nainstalovaná verze: vlastní krok průvodce (s ikonou v záhlaví jako ostatní kroky)
+  s volbou Aktualizovat / Odinstalovat. Bez nainstalované verze se krok přeskočí. }
+const
+  UninstKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{8F2C6A41-3B7E-4D19-A6C2-5E0B9D7F1A23}_is1';
+
+var
+  ExistPage: TInputOptionWizardPage;
+  InstalledVer, UninstCmd: String;
+  ForceClose: Boolean;
+
+function InstalledValue(const Name: String; var Value: String): Boolean;
+begin
+  Result := RegQueryStringValue(HKLM, UninstKey, Name, Value) or
+            RegQueryStringValue(HKCU, UninstKey, Name, Value);
+end;
+
+function InitializeSetup(): Boolean;
+begin
+  Result := True;
+  if not InstalledValue('UninstallString', UninstCmd) then
+    UninstCmd := '';
+  if not InstalledValue('DisplayVersion', InstalledVer) then
+    InstalledVer := '?';
+end;
+
+{ tlačítko dole podle volby: Další / Odinstalovat }
+procedure UpdateExistButton;
+begin
+  if ExistPage.SelectedValueIndex = 1 then
+    WizardForm.NextButton.Caption := CustomMessage('BtnUninstall')
+  else
+    WizardForm.NextButton.Caption := SetupMessage(msgButtonNext);
+end;
+
+procedure ExistChoiceClick(Sender: TObject);
+begin
+  UpdateExistButton;
+end;
+
+procedure CreateExistPage;
+begin
+  ExistPage := CreateInputOptionPage(wpWelcome, CustomMessage('InstalledTitle'),
+    FmtMessage(CustomMessage('InstalledDesc'), [InstalledVer]),
+    CustomMessage('InstalledText'), True, False);
+  ExistPage.Add(FmtMessage(CustomMessage('OptUpdate'), ['{#AppVersion}']));
+  ExistPage.Add(CustomMessage('OptUninstall'));
+  ExistPage.SelectedValueIndex := 0;
+  ExistPage.CheckListBox.OnClickCheck := @ExistChoiceClick;
+end;
+
+function ShouldSkipPage(PageID: Integer): Boolean;
+begin
+  Result := (PageID = ExistPage.ID) and (UninstCmd = '');
+end;
+
+function NextButtonClick(CurPageID: Integer): Boolean;
+var
+  Code: Integer;
+begin
+  Result := True;
+  if (CurPageID = ExistPage.ID) and (ExistPage.SelectedValueIndex = 1) then
+  begin
+    { odinstalovat současnou verzi a průvodce zavřít }
+    Exec(RemoveQuotes(UninstCmd), '', '', SW_SHOW, ewWaitUntilTerminated, Code);
+    ForceClose := True;
+    WizardForm.Close;
+    Result := False;
+  end;
+end;
+
+procedure CancelButtonClick(CurPageID: Integer; var Cancel, Confirm: Boolean);
+begin
+  if ForceClose then
+    Confirm := False;      { po odinstalování se průvodce zavře bez dotazu }
+end;
+
 { Odkaz na webové stránky vlevo dole na každé stránce průvodce }
 procedure WebLinkClick(Sender: TObject);
 var
@@ -113,6 +193,7 @@ begin
   WizardForm.PageNameLabel.Width := Img.Left - WizardForm.PageNameLabel.Left - ScaleX(8);
   WizardForm.PageDescriptionLabel.Width := Img.Left - WizardForm.PageDescriptionLabel.Left - ScaleX(8);
   AddWebLink;
+  CreateExistPage;
 end;
 
 procedure CurPageChanged(CurPageID: Integer);
@@ -126,39 +207,6 @@ begin
   else
     Name := 'small_rec.bmp';
   WizardForm.WizardSmallBitmapImage.Bitmap.LoadFromFile(ExpandConstant('{tmp}\') + Name);
-end;
-
-{ Upozornění na už nainstalovanou verzi: Aktualizovat / Odinstalovat / Zrušit }
-const
-  UninstKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{8F2C6A41-3B7E-4D19-A6C2-5E0B9D7F1A23}_is1';
-
-function InstalledValue(const Name: String; var Value: String): Boolean;
-begin
-  Result := RegQueryStringValue(HKLM, UninstKey, Name, Value) or
-            RegQueryStringValue(HKCU, UninstKey, Name, Value);
-end;
-
-function InitializeSetup(): Boolean;
-var
-  Ver, Uninst: String;
-  Code: Integer;
-begin
-  Result := True;
-  if WizardSilent or not InstalledValue('UninstallString', Uninst) then
-    Exit;
-  if not InstalledValue('DisplayVersion', Ver) then
-    Ver := '?';
-  case TaskDialogMsgBox(CustomMessage('InstalledTitle'),
-         FmtMessage(CustomMessage('InstalledText'), [Ver, '{#AppVersion}']),
-         mbConfirmation, MB_YESNOCANCEL, [CustomMessage('BtnUpdate'), CustomMessage('BtnUninstall')], 0) of
-    IDYES:
-      Result := True;                       { aktualizovat – instalace pokračuje }
-    IDNO:
-      begin                                 { odinstalovat současnou verzi a instalaci ukončit }
-        Exec(RemoveQuotes(Uninst), '', '', SW_SHOW, ewWaitUntilTerminated, Code);
-        Result := False;
-      end;
-  else
-    Result := False;                        { Zrušit }
-  end;
+  if CurPageID = ExistPage.ID then
+    UpdateExistButton;
 end;
