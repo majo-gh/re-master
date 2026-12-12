@@ -338,6 +338,9 @@ class SettingsDialog(QDialog):
         news = QLabel("".join(f"<p style='margin:0 0 4px 0;'>•&nbsp;&nbsp;{tr(s)}</p>" for s in items))
         news.setTextFormat(Qt.RichText); news.setWordWrap(True); news.setStyleSheet("color: #888780;")
         f.addRow(news)
+        allc = QLabel(f'<a style="color:{ui.accent()};" href="https://remaster.majo.cz/aktualizace">' + tr("Kompletní seznam změn") + "</a>")
+        allc.setTextFormat(Qt.RichText); allc.setOpenExternalLinks(True); allc.setToolTip("https://remaster.majo.cz/aktualizace")
+        f.addRow(allc)
         self._page(g, title)
 
         # --- tlačítka

@@ -531,6 +531,11 @@ EN.update({   # novinky verze (Nastavení → Aktualizace)
     'Novinky ve verzi {v}': "What's new in version {v}",
 })
 
+
+EN.update({   # odkaz na web (Nastavení → Aktualizace)
+    'Kompletní seznam změn': 'Complete list of changes',
+})
+
 HELP = {
     "cs": {
         "icons_only": "Záložky hlavního okna budou mít pouze ikony bez názvu. Název se zobrazí po najetí myší. Záložky v *Nastavení* zůstávají s názvy.",
