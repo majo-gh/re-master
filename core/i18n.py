@@ -513,6 +513,13 @@ EN.update({   # doplněno pro verzi 2.00
     'Hraje reklama – přerušuje album. Pro nahrávání bez reklam doporučujeme placený tarif přehrávací služby.': 'An ad is playing – it interrupts the album. For recording without ads we recommend a paid plan of the streaming service.',
 })
 
+
+EN.update({   # podzáložky v Nastavení (2.01)
+    'Zdroj zvuku': 'Audio source',
+    'Mechanika': 'Drive',
+    'Způsob vypalování': 'Burning method',
+})
+
 HELP = {
     "cs": {
         "icons_only": "Záložky hlavního okna budou mít pouze ikony bez názvu. Název se zobrazí po najetí myší. Záložky v *Nastavení* zůstávají s názvy.",

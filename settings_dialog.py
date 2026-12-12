@@ -2,13 +2,21 @@
 import os
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QLineEdit, QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QGroupBox,
+from PySide6.QtWidgets import (QCheckBox, QComboBox, QLineEdit, QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QTabWidget,
                                QHBoxLayout, QLabel, QPushButton, QRadioButton, QSlider, QVBoxLayout, QWidget)
 
 from core.i18n import tr
 from core import sounds
 
 CUSTOM = "__custom__"
+
+
+def sub_tabs(*pages):
+    """Podzáložky uvnitř záložky Nastavení – vypadají jinak než hlavní záložky (zaoblená tlačítka)."""
+    tw = QTabWidget(); tw.setProperty("sub", True)
+    for w, name in pages:
+        tw.addTab(w, name)
+    return tw
 
 
 class SettingsDialog(QDialog):
@@ -117,14 +125,14 @@ class SettingsDialog(QDialog):
         self.w_top.setChecked(self.s.value("widget/top", "true") == "true")
         mf.addRow("", ui.with_help(self.w_top, "widget_top"))
         # Záložky a Miniaplikace na vlastních podzáložkách – dialog je nižší
-        self.ui_tabs = QTabWidget()
-        self.ui_tabs.addTab(tg, tr("Záložky")); self.ui_tabs.addTab(mg, tr("Miniaplikace"))
+        self.ui_tabs = sub_tabs((tg, tr("Záložky")), (mg, tr("Miniaplikace")))
         sp = QWidget(); sp.setFixedHeight(10); f.addRow(sp)       # malá mezera nad podzáložkami
         f.addRow(self.ui_tabs)
         self._page(g, title)
 
         # --- záznam
-        g = QWidget(); f = QFormLayout(g); title = tr("Záznam")
+        g = QWidget(); gv = QVBoxLayout(g); title = tr("Záznam")
+        src_page = QWidget(); f = QFormLayout(src_page); f.setContentsMargins(12, 12, 12, 12)
         from core.process_loopback import supported
         self.source = QComboBox()
         self.source.addItem(tr("Jen aplikace Spotify"), "spotify")
@@ -181,8 +189,7 @@ class SettingsDialog(QDialog):
         note.setWordWrap(True); note.setStyleSheet("color: #888780;")
         f.addRow(note)
         # volby ukládání nahraných skladeb – společná sekce
-        sp = QWidget(); sp.setFixedHeight(6); f.addRow(sp)       # mezera nad oblastí Úpravy skladeb
-        box = QGroupBox(tr("Úpravy skladeb")); bl = QVBoxLayout(box); bl.setSpacing(6)
+        box = QWidget(); bl = QVBoxLayout(box); bl.setContentsMargins(12, 12, 12, 12); bl.setSpacing(6)
         bl.addLayout(ui.with_help(self.auto_quiet, "auto_quiet"))
         bl.addLayout(ui.with_help(self.skip_ads, "skip_ads"))
         link = (f"<a href='https://www.spotify.com/premium/' style='color:{ui.accent()}; text-decoration:underline;'>"
@@ -191,18 +198,21 @@ class SettingsDialog(QDialog):
         prem.setTextFormat(Qt.RichText); prem.setWordWrap(True); prem.setOpenExternalLinks(True)
         prem.setToolTip("https://www.spotify.com/premium/")
         prem.setStyleSheet("color: #888780; margin-left: 24px;")
-        bl.addWidget(prem)
-        f.addRow(box)
+        bl.addWidget(prem); bl.addStretch(1)
+        # Zdroj zvuku a Úpravy skladeb na vlastních podzáložkách – dialog je nižší
+        self.rec_tabs = sub_tabs((src_page, tr("Zdroj zvuku")), (box, tr("Úpravy skladeb")))
+        gv.addWidget(self.rec_tabs)
         # stejné upozornění jako v okně O aplikaci
-        sp = QWidget(); sp.setFixedHeight(6); f.addRow(sp)
+        gv.addSpacing(10)
         legal = QLabel(tr("Záznam ze streamovacích služeb používejte jen pro soukromou potřebu. Podmínky většiny streamovacích služeb nahrávání nepovolují. Vytvořené záznamy nebo média prosím nešiřte dále."))
         legal.setWordWrap(True); legal.setStyleSheet("color: #888780;")
-        f.addRow(legal)
+        gv.addWidget(legal)
         self._page(g, title)
 
         # --- vypalování
         from core.cdburn import find_cdrdao, find_imgburn
-        g = QWidget(); f = QFormLayout(g); title = tr("Vypalování")
+        g = QWidget(); gv = QVBoxLayout(g); title = tr("Vypalování")
+        drv_page = QWidget(); f = QFormLayout(drv_page); f.setContentsMargins(12, 12, 12, 12)
         from PySide6.QtWidgets import QToolButton
         self.drive = QComboBox()
         rb = QToolButton(); rb.setText("⟳"); rb.setObjectName("refreshBtn"); rb.setFixedSize(28, 26)
@@ -234,7 +244,7 @@ class SettingsDialog(QDialog):
         if i < 0 or not self.burner.model().item(i).isEnabled():
             i = 0 if find_cdrdao() or not find_imgburn() else 1
         self.burner.setCurrentIndex(i)
-        gap = QWidget(); gap.setFixedHeight(14); f.addRow(gap)     # odsazení od mechaniky a pracovní složky
+        how_page = QWidget(); f = QFormLayout(how_page); f.setContentsMargins(12, 12, 12, 12)
         f.addRow(tr("Vypalovat pomocí:"), self.burner)
         desc = QLabel(
             "<b>" + tr("Vestavěný modul (CDRDAO)") + "</b> – " +
@@ -247,6 +257,9 @@ class SettingsDialog(QDialog):
         desc.setTextFormat(Qt.RichText); desc.setOpenExternalLinks(True)
         desc.setWordWrap(True); desc.setStyleSheet("color: #888780;")
         f.addRow(desc)
+        # Mechanika a Způsob vypalování na vlastních podzáložkách
+        self.burn_tabs = sub_tabs((drv_page, tr("Mechanika")), (how_page, tr("Způsob vypalování")))
+        gv.addWidget(self.burn_tabs)
         self._page(g, title)
 
         # --- zvuková oznámení
@@ -280,7 +293,7 @@ class SettingsDialog(QDialog):
         from core import shortcuts as sc
         g = QWidget(); v = QVBoxLayout(g); title = tr("Klávesové zkratky")
         self.key_edits = {}
-        self.key_tabs = QTabWidget()          # Přehrávač / Seznamy skladeb na vlastních záložkách – dialog je nižší
+        self.key_tabs = sub_tabs()            # Přehrávač / Seznamy skladeb na vlastních záložkách – dialog je nižší
         for grp, name in sc.GROUPS:
             box = QWidget(); f = QFormLayout(box); f.setContentsMargins(12, 12, 12, 12)
             for a, ag, desc, default in sc.ACTIONS:
