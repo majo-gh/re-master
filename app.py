@@ -17,7 +17,7 @@ from PySide6.QtWidgets import (
 from core.audio_utils import fmt_time
 from core.i18n import tr, set_lang, help_text, WARN
 
-VERSION = "2.01"
+VERSION = "2.02"
 
 AUDIO_EXT = (".flac", ".wav", ".mp3", ".ogg", ".m4a", ".aiff", ".aif")
 
@@ -5041,8 +5041,8 @@ def about_dialog(parent, theme):
     top.addWidget(ver, 0, Qt.AlignVCenter)
     lay.addLayout(top)
     info = QLabel("Copyright © 2026 Martin Jonáš" + "<br>" + tr("Webové stránky:") +
-                  f' <a style="color:{accent()};" href="https://remaster.majo.cz">remaster.majo.cz</a>'
-                  + "<br>" + '<a style="color:#D85A30;" href="https://remaster.majo.cz/podpora">♥ '
+                  f' <a style="color:{accent()};" href="https://remasteraudio.com">remasteraudio.com</a>'
+                  + "<br>" + '<a style="color:#D85A30;" href="https://remasteraudio.com/podpora">♥ '
                   + tr("Podpořit autora") + '</a>')
     info.setOpenExternalLinks(True)
     info.setTextFormat(Qt.RichText)

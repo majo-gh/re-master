@@ -603,7 +603,15 @@ T.update({   # doplněno pro verzi 2.00
 
 
 T.update({   # smyčka začátku / konce v přehrávači (2.01)
-    'Se zapnutým *Opakovat* zůstane tlačítko *Prvních 6 s* nebo *Posledních 6 s* rozsvícené a úsek se přehrává dokola, dokud tlačítko znovu nestisknete nebo nevypnete *Opakovat*.': 'Przy włączonym *Powtarzaj* przycisk *Pierwsze 6 s* lub *Ostatnie 6 s* pozostaje podświetlony, a fragment odtwarza się w kółko, dopóki nie naciśniesz przycisku ponownie lub nie wyłączysz *Powtarzaj*.',
+    'Začátek nebo konec skladby se přehrává dokola, když zapnete *Opakovat* a stisknete *Prvních 6 s* nebo *Posledních 6 s*. Na pořadí nezáleží, *Opakovat* můžete zapnout i až během přehrávání úseku. Tlačítko úseku pak svítí, dokud ho znovu nestisknete nebo nevypnete *Opakovat*.': 'Początek lub koniec utworu odtwarza się w kółko, gdy włączysz *Powtarzaj* i naciśniesz *Pierwsze 6 s* lub *Ostatnie 6 s*. Kolejność nie ma znaczenia, *Powtarzaj* możesz włączyć także dopiero podczas odtwarzania fragmentu. Przycisk fragmentu pozostaje wtedy podświetlony, dopóki nie naciśniesz go ponownie lub nie wyłączysz *Powtarzaj*.',
+    'Pozice:': 'Pozycja:',
+    'Úroveň záznamu': 'Poziom nagrywania',
+    'Přehrávač má tlumené pozadí průběhu a opakování úseku jde zapnout v libovolném pořadí.': 'Odtwarzacz ma stonowane tło przebiegu, a zapętlenie fragmentu można włączyć w dowolnej kolejności.',
+    'Nastavení má novou podzáložku Úroveň záznamu.': 'Ustawienia mają nową podkartę Poziom nagrywania.',
+    'Najetím myší na uříznutý text v seznamu uvidíte celý text.': 'Po najechaniu myszą na ucięty tekst na liście zobaczysz cały tekst.',
+    'Aktivní pole v označeném řádku je lépe vidět, ikony se přebarví se vzhledem.': 'Aktywne pole w zaznaczonym wierszu jest lepiej widoczne, ikony zmieniają kolor razem z wyglądem.',
+    'Po zavření mechaniky se hned ukáže, že se disk načítá.': 'Zaraz po zamknięciu napędu widać, że płyta się wczytuje.',
+    'Instalátor nabízí aktualizaci nebo odinstalování přímo v průvodci.': 'Instalator oferuje aktualizację lub odinstalowanie bezpośrednio w kreatorze.',
 })
 
 
@@ -648,7 +656,7 @@ HELP = {
     "disc": "*Audio CD* odtworzy każdy odtwarzacz CD – mieści około 80 minut muzyki. *Płyta MP3* to płyta CD lub DVD z danymi i plikami MP3 – na CD zmieści się około 4,5 godziny muzyki, na DVD ponad 30 godzin (przy 320 kb/s). Płyty MP3 CD odtworzy większość radioodtwarzaczy samochodowych i odtwarzaczy, MP3 DVD tylko odtwarzacze DVD i komputery.",
     "widget": "Po zminimalizowaniu okno programu schowa się do obszaru powiadomień, a na pulpicie pojawi się mały widżet. Pokazuje, co program właśnie robi: nagrywany utwór, postęp remasteringu lub wypalania. Pierścień wokół logo pokazuje stan operacji, a kropka pulsuje podczas pracy. Widżet przeciągniesz myszą w dowolne miejsce, następnym razem pojawi się w tym samym miejscu. Po najechaniu myszą pokaże się krzyżyk, który zamyka widżet i przywraca okno programu. Widżet wyświetlisz w każdej chwili także z *Menu*.",
     "widget_top": "Widżet będzie wyświetlany nad innymi oknami. Gdy wyłączysz tę opcję, inne okna mogą go zasłonić.",
-    "no_help": "Po najechaniu myszą na przyciski, opcje i nagłówki kolumn przestaną się pokazywać objaśniające podpowiedzi. Znaki zapytania z pomocą przy przyciskach zostaną.",
+    "no_help": "Po najechaniu myszą na przyciski, opcje i nagłówki kolumn przestaną się pokazywać objaśniające podpowiedzi. Znaki zapytania z pomocą przy przyciskach zostaną.\n\nCały tekst, który nie mieści się w kolumnie listy (np. długa ścieżka do pliku), pokaże się po najechaniu myszą zawsze.",
     "cover_search": "Okładki są wyszukiwane według tytułu albumu i wykonawcy. Wyszukiwanie odbywa się w wolnej bazie muzycznej *MusicBrainz*, obrazy udostępnia *Cover Art Archive*. Aby pobrać, kliknij dwukrotnie okładkę na liście albo zapisz ją przyciskiem *Użyj okładki*. Okładka zostanie pobrana w najwyższej dostępnej jakości. Do utworów zapisze się dopiero przyciskiem *Zapisz tagi*, tak samo jak obraz z pliku. Gdy wyszukiwanie się nie powiedzie, spróbuj krótszego tytułu albumu lub wykonawcy.\n\nOkno dodawania okładki otworzy się także po dwukrotnym kliknięciu pustego obrazu albumu.",
     "burn_check": "Przed nagraniem pliki na liście zostaną sprawdzone i pojawi się informacja, czy płytę da się nagrać, czy nie.",
     "confirm": "Przed każdym nagraniem pojawi się podsumowanie – liczba i długość utworów, napęd i prędkość – a nagrywanie zacznie się dopiero po potwierdzeniu. Chroni przed przypadkowym rozpoczęciem zapisu na nową płytę. Zalecamy pozostawić włączone.",
@@ -669,5 +677,5 @@ HELP = {
     "simulate": "Nagrywanie w trybie testowym. Na płytę nic nie zostanie zapisane. Służy do sprawdzenia, czy zwykłe nagrywanie przejdzie bez błędów.",
     "loudness": "*Wspólna głośność* wyrównuje wszystkie utwory do tej samej odczuwalnej głośności, mierzonej w jednostkach LUFS. Im niższa liczba, tym cichszy wynik: −14 LUFS odpowiada głośności serwisów streamingowych i oszczędza dynamikę oraz sprzęt analogowy, typowe komercyjne płyty CD mają −9 do −10 LUFS. *Maks. szczyt* określa, jak blisko maksimum (0 dBFS) może być najgłośniejsze miejsce utworu, zalecana wartość −0,5 dBFS chroni przed przesterowaniem. Jeśli nie masz pewności, pozostaw domyślne wartości −14 LUFS i −0,5 dBFS. Na liście utworów widać przy każdym utworze jego obecną głośność (kolumna *LUFS*) i najwyższy szczyt (kolumna *Szczyt*); szczyt 0,0 jest wyróżniony, bo utwór może być przesterowany.",
     "verify": "Po nagraniu aplikacja odczyta z płyty listę ścieżek i CD-TEXT i porówna je z tym, co miało zostać zapisane.",
-    "meter_pos": "*Pozycja poziomu nagrywania* określa, gdzie na karcie *Nagrywanie* jest wyświetlany wskaźnik poziomu.\n\nJeśli w ustawieniach *Kart* wybrano wyświetlanie *Po lewej*, położenie jest ignorowane. Wskaźnik poziomu nagrywania jest wtedy zawsze wyświetlany po lewej pod kartami.",
+    "meter_pos": "*Pozycja* określa, gdzie na karcie *Nagrywanie* jest wyświetlany wskaźnik poziomu: *Poziomo*, *Pionowo z lewej* lub *Pionowo z prawej*.\n\nJeśli na podkarcie *Karty* wybrano wyświetlanie *Po lewej*, położenie jest ignorowane. Wskaźnik poziomu nagrywania jest wtedy zawsze wyświetlany po lewej pod kartami.",
 }

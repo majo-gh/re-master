@@ -1,5 +1,5 @@
 ﻿; Instalátor Re-Master (Inno Setup 6)
-#define AppVersion "2.01"
+#define AppVersion "2.02"
 
 [Setup]
 AppId={{8F2C6A41-3B7E-4D19-A6C2-5E0B9D7F1A23}
@@ -8,9 +8,9 @@ AppVersion={#AppVersion}
 AppVerName=Re-Master audio {#AppVersion}
 AppPublisher=Martin Jonáš
 AppCopyright=Copyright © 2026 Martin Jonáš
-AppPublisherURL=https://remaster.majo.cz
-AppSupportURL=https://remaster.majo.cz
-AppUpdatesURL=https://remaster.majo.cz
+AppPublisherURL=https://remasteraudio.com
+AppSupportURL=https://remasteraudio.com
+AppUpdatesURL=https://remasteraudio.com
 DefaultDirName={autopf}\Re-Master
 DefaultGroupName=Re-Master audio
 DisableProgramGroupPage=yes
@@ -148,7 +148,7 @@ procedure WebLinkClick(Sender: TObject);
 var
   Code: Integer;
 begin
-  ShellExec('open', 'https://remaster.majo.cz', '', '', SW_SHOWNORMAL, ewNoWait, Code);
+  ShellExec('open', 'https://remasteraudio.com', '', '', SW_SHOWNORMAL, ewNoWait, Code);
 end;
 
 procedure AddWebLink;
@@ -157,7 +157,7 @@ var
 begin
   L := TNewStaticText.Create(WizardForm);
   L.Parent := WizardForm;
-  L.Caption := 'remaster.majo.cz';
+  L.Caption := 'remasteraudio.com';
   L.Cursor := crHand;
   L.Font.Style := [fsUnderline];
   L.Font.Color := $75 * 65536 + $9E * 256 + $1D;   { zelená #1D9E75 (BGR) }
