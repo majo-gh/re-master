@@ -1936,9 +1936,6 @@ class _Clip(QWidget):
         from PySide6.QtCore import QRectF, QPointF
         p = QPainter(self); p.setRenderHint(QPainter.Antialiasing)
         col = QColor(accent()) if (self.closed or self.underMouse()) else QColor("#B4B2A9")
-        # podklad, aby byla sponka vidět i přes obsah oken na jejich spoji
-        p.setPen(QPen(self.palette().color(QPalette.Mid), 1)); p.setBrush(self.palette().color(QPalette.Window))
-        p.drawRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), self.W / 2, self.W / 2)
         pen = QPen(col, 2.6); pen.setCapStyle(Qt.RoundCap); p.setPen(pen); p.setBrush(Qt.NoBrush)
         cx, w = self.W / 2, 10.0
         if self.closed:
