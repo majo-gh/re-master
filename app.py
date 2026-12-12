@@ -4455,14 +4455,14 @@ def dialog_style():
                   QStyle.SP_MessageBoxWarning: "!", QStyle.SP_MessageBoxCritical: "×"}
 
         def drawPrimitive(self, pe, opt, p, widget=None):
-            # aktivní pole v označeném řádku seznamu: místo slabého rámečku světlejší podklad pole
+            # aktivní pole v označeném řádku seznamu: místo slabého rámečku o kousek tmavší podklad pole
             from PySide6.QtWidgets import QAbstractItemView
             sel = bool(opt.state & QStyle.State_Selected) and isinstance(widget, QAbstractItemView)
             if sel and pe == QStyle.PE_FrameFocusRect:
                 return
             super().drawPrimitive(pe, opt, p, widget)
             if sel and pe == QStyle.PE_PanelItemViewItem and opt.state & QStyle.State_HasFocus:
-                p.fillRect(opt.rect, QColor(255, 255, 255, 60))
+                p.fillRect(opt.rect, QColor(0, 0, 0, 45))     # jen aktivní pole, ne celý řádek
 
         def standardIcon(self, sp, opt=None, widget=None):
             if sp in self.GLYPHS:
