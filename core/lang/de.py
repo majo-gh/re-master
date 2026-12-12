@@ -641,6 +641,13 @@ T.update({
     'Nastavení má pevnou velikost a přehlednější podzáložky.': 'Die Einstellungen haben eine feste Größe und übersichtlichere Unterregisterkarten.',
     'Nastavení ukazuje novinky poslední verze.': 'Die Einstellungen zeigen die Neuerungen der letzten Version.',
     'Instalátor upozorní na nainstalovanou verzi a nabídne aktualizaci nebo odinstalování.': 'Das Installationsprogramm erkennt eine installierte Version und bietet Aktualisieren oder Deinstallieren an.',
+    'Remasterovat vše': 'Alle remastern',
+    'Remasterovat vybrané': 'Ausgewählte remastern',
+    'Označte v seznamu skladby, které chcete remasterovat.': 'Markieren Sie in der Liste die Titel, die Sie remastern möchten.',
+    'Dvojklik na skladbu v kterémkoli seznamu ji přehraje ve vestavěném přehrávači.': 'Ein Doppelklick auf einen Titel in jeder Liste spielt ihn im eingebauten Player ab.',
+    'Remastering umí zpracovat všechny skladby nebo jen označené.': 'Remastering kann alle Titel oder nur die markierten bearbeiten.',
+    'Při načítání média se disk v záhlaví Vypalování točí.': 'Beim Laden eines Mediums dreht sich die Disc in der Kopfzeile von Brennen.',
+    'Kolečko posuvníku v přehrávači už není oříznuté.': 'Der Knopf des Schiebereglers im Player wird nicht mehr abgeschnitten.',
 })
 
 HELP = {
@@ -654,7 +661,7 @@ HELP = {
     "header_sort": "Standardmäßig können Sie die Liste durch Klick auf einen Spaltennamen (z. B. Titel, Länge, LUFS) nach dieser Spalte sortieren, ein weiterer Klick sortiert umgekehrt.\n\nWenn Sie die Option ankreuzen, ist das Sortieren ausgeschaltet. Das ist praktisch, wenn Sie die Reihenfolge der Titel von Hand zusammenstellen und sie nicht versehentlich durcheinanderbringen möchten.",
     "remember": "Die Titellisten auf den Registerkarten *Remastering*, *Tags* und *Brennen* bleiben auch nach dem Schließen der App erhalten. Beim nächsten Start finden Sie darin dieselben Dateien samt Reihenfolge und Pausen auf der CD. Dateien, die Sie inzwischen löschen oder verschieben, sind nicht mehr in den Listen. Wir empfehlen, die Option eingeschaltet zu lassen.",
     "tray": "Das Schließen des Fensters beendet die App nicht, sondern blendet sie in den Infobereich rechts unten neben der Uhr aus. Aufnahme, Remastering und Brennen laufen weiter. Ein oranger Punkt auf dem Symbol zeigt eine laufende Tätigkeit, beim Zeigen mit der Maus sehen Sie Details. Ein Klick auf das Symbol öffnet die App wieder, mit der rechten Maustaste beenden Sie sie.",
-    "bulk": "Ausgefüllte Tags und das gewählte Cover werden zu den Titeln gespeichert. Leere Felder ändern nichts. *Groß-/Kleinschreibung* wird bei Titel, Interpret, Album und Genre geändert. Wenn Sie einen Titel auswählen, zeigen Felder und Cover seine Tags. Jeden Titel können Sie auch direkt in der Liste per Doppelklick bearbeiten. Änderungen schreiben Sie mit der Schaltfläche *Tags speichern* in die Dateien.",
+    "bulk": "Ausgefüllte Tags und das gewählte Cover werden zu den Titeln gespeichert. Leere Felder ändern nichts. *Groß-/Kleinschreibung* wird bei Titel, Interpret, Album und Genre geändert. Wenn Sie einen Titel auswählen, zeigen Felder und Cover seine Tags. Jeden Titel können Sie auch direkt in der Liste per Doppelklick bearbeiten. Ein Doppelklick auf die Spalte *Datei* spielt den Titel ab. Änderungen schreiben Sie mit der Schaltfläche *Tags speichern* in die Dateien.",
     "disc": "Eine *Audio-CD* spielt jeder CD-Player ab – sie fasst etwa 80 Minuten Musik. Eine *MP3-Disc* ist eine Daten-CD oder -DVD mit MP3-Dateien – auf eine CD passen etwa 4,5 Stunden Musik, auf eine DVD über 30 Stunden (bei 320 kb/s). MP3-CDs spielen die meisten Autoradios und Player ab, MP3-DVDs nur DVD-Player und Computer.",
     "widget": "Beim Minimieren wird das Programmfenster in den Infobereich ausgeblendet und auf dem Desktop erscheint ein kleines Widget. Es zeigt, was das Programm gerade tut: den aufgenommenen Titel, den Fortschritt des Remasterings oder des Brennens. Der Ring um das Logo zeigt den Stand der Vorgänge und der Punkt pulsiert während der Arbeit. Das Widget ziehen Sie mit der Maus an eine beliebige Stelle, beim nächsten Mal erscheint es am selben Ort. Beim Zeigen mit der Maus erscheint ein Kreuz, das das Widget schließt und das Programmfenster wiederherstellt. Das Widget können Sie jederzeit auch über das *Menü* anzeigen.",
     "widget_top": "Das Widget wird über den anderen Fenstern angezeigt. Wenn Sie die Option ausschalten, können andere Fenster es überdecken.",

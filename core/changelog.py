@@ -5,6 +5,12 @@ protože si je uživatel může změnit.
 """
 
 CHANGES = {
+    "2.03": [
+        "Dvojklik na skladbu v kterémkoli seznamu ji přehraje ve vestavěném přehrávači.",
+        "Remastering umí zpracovat všechny skladby nebo jen označené.",
+        "Při načítání média se disk v záhlaví Vypalování točí.",
+        "Kolečko posuvníku v přehrávači už není oříznuté.",
+    ],
     "2.02": [
         "Právě nahrávaná skladba se hned ukáže v seznamu Záznam s průběžnou délkou.",
         "Přehrávač má tlumené pozadí průběhu a opakování úseku jde zapnout v libovolném pořadí.",

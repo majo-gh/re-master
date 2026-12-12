@@ -641,6 +641,13 @@ T.update({
     'Nastavení má pevnou velikost a přehlednější podzáložky.': 'Nastavenia majú pevnú veľkosť a prehľadnejšie podzáložky.',
     'Nastavení ukazuje novinky poslední verze.': 'Nastavenia ukazujú novinky poslednej verzie.',
     'Instalátor upozorní na nainstalovanou verzi a nabídne aktualizaci nebo odinstalování.': 'Inštalátor upozorní na nainštalovanú verziu a ponúkne aktualizáciu alebo odinštalovanie.',
+    'Remasterovat vše': 'Remasterovať všetko',
+    'Remasterovat vybrané': 'Remasterovať vybrané',
+    'Označte v seznamu skladby, které chcete remasterovat.': 'Označte v zozname skladby, ktoré chcete remasterovať.',
+    'Dvojklik na skladbu v kterémkoli seznamu ji přehraje ve vestavěném přehrávači.': 'Dvojklik na skladbu v ktoromkoľvek zozname ju prehrá vo vstavanom prehrávači.',
+    'Remastering umí zpracovat všechny skladby nebo jen označené.': 'Remastering vie spracovať všetky skladby alebo len označené.',
+    'Při načítání média se disk v záhlaví Vypalování točí.': 'Pri načítaní média sa disk v záhlaví Napaľovania točí.',
+    'Kolečko posuvníku v přehrávači už není oříznuté.': 'Koliesko posúvača v prehrávači už nie je orezané.',
 })
 
 HELP = {
@@ -654,7 +661,7 @@ HELP = {
     "header_sort": "Štandardne môžete kliknutím na názov stĺpca (napr. Názov, Dĺžka, LUFS) zoradiť zoznam skladieb podľa tohto stĺpca, ďalším kliknutím opačne.\n\nKeď voľbu zaškrtnete, zoraďovanie bude vypnuté. To sa hodí, keď si poradie skladieb skladáte ručne a nechcete ho omylom poprehadzovať.",
     "remember": "Zoznamy skladieb na záložkách *Remastering*, *Tagy* a *Napaľovanie* zostanú zachované aj po zatvorení aplikácie. Po novom spustení v nich nájdete rovnaké súbory vrátane poradia a medzier na CD. Súbory, ktoré medzitým zmažete alebo presuniete, v zoznamoch nebudú. Odporúčame ponechať zapnuté.",
     "tray": "Zatvorením okna aplikáciu neukončíte, ale schováte do oznamovacej oblasti vpravo dole vedľa hodín. Záznam, remastering aj napaľovanie pobežia ďalej. Oranžová bodka na ikone ukazuje prebiehajúcu činnosť, po nabehnutí myšou uvidíte podrobnosti. Kliknutím na ikonu aplikáciu znova otvoríte, pravým tlačidlom ukončíte.",
-    "bulk": "Vyplnené tagy a vybraný obal sa uložia ku skladbám. Prázdne polia nič nemenia. *Veľkosť písmen* sa zmení pri názve, interpretovi, albume a žánri. Keď vyberiete jednu skladbu, polia a obal ukážu jej tagy. Každú skladbu môžete upraviť aj priamo v zozname dvojklikom. Zmeny do súborov zapíšete tlačidlom *Uložiť tagy*.",
+    "bulk": "Vyplnené tagy a vybraný obal sa uložia ku skladbám. Prázdne polia nič nemenia. *Veľkosť písmen* sa zmení pri názve, interpretovi, albume a žánri. Keď vyberiete jednu skladbu, polia a obal ukážu jej tagy. Každú skladbu môžete upraviť aj priamo v zozname dvojklikom. Dvojklikom na stĺpec *Súbor* si skladbu prehráte. Zmeny do súborov zapíšete tlačidlom *Uložiť tagy*.",
     "disc": "*Audio CD* prehrá každý CD prehrávač – zmestí sa naň asi 80 minút hudby. *MP3 disk* je dátové CD alebo DVD so súbormi MP3 – na CD sa zmestí asi 4,5 hodiny hudby, na DVD vyše 30 hodín (pri 320 kb/s). MP3 CD prehrá väčšina autorádií a prehrávačov, MP3 DVD len DVD prehrávače a počítače.",
     "widget": "Pri minimalizácii bude okno programu schované do oznamovacej oblasti a na ploche sa objaví malá miniaplikácia. Ukazuje, čo program práve robí: nahrávanú skladbu, priebeh remasteringu alebo napaľovania. Kruh okolo loga ukazuje stav operácií a bodka pri práci pulzuje. Miniaplikáciu presuniete myšou kamkoľvek, nabudúce sa objaví na rovnakom mieste. Po nabehnutí myšou sa ukáže krížik, ktorý miniaplikáciu zavrie a obnoví okno programu. Miniaplikáciu zobrazíte kedykoľvek aj z *Ponuky*.",
     "widget_top": "Miniaplikácia sa zobrazí nad ostatnými oknami. Keď voľbu vypnete, ostatné okná ju môžu prekryť.",

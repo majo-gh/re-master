@@ -190,6 +190,8 @@ EN = {
     "Oříznout ticho na začátku a konci": "Trim silence at start and end",
     "Výstup:": "Output:", "Výstupní složka:": "Output folder:", "Výstupní složka": "Output folder",
     "Remasterovat": "Remaster",
+    "Remasterovat vše": "Remaster all", "Remasterovat vybrané": "Remaster selected",
+    "Označte v seznamu skladby, které chcete remasterovat.": "Select the tracks you want to remaster in the list.",
     "Zpracovávám {i}/{n}: {name} (zbývá {left})": "Processing {i}/{n}: {name} ({left} left)",
     "Hotovo: {n} skladeb": "Done: {n} tracks",
     "Přidejte skladby a vyberte výstupní složku.": "Add tracks and choose an output folder.",
@@ -553,6 +555,10 @@ EN.update({
     'Nastavení má pevnou velikost a přehlednější podzáložky.': 'Settings have a fixed size and clearer sub-tabs.',
     'Nastavení ukazuje novinky poslední verze.': "Settings show what's new in the latest version.",
     'Instalátor upozorní na nainstalovanou verzi a nabídne aktualizaci nebo odinstalování.': 'The installer detects an installed version and offers to update or uninstall it.',
+    'Dvojklik na skladbu v kterémkoli seznamu ji přehraje ve vestavěném přehrávači.': 'Double-clicking a track in any list plays it in the built-in player.',
+    'Remastering umí zpracovat všechny skladby nebo jen označené.': 'Remastering can process all tracks or only the selected ones.',
+    'Při načítání média se disk v záhlaví Vypalování točí.': 'While a disc is loading, the disc in the Burning header spins.',
+    'Kolečko posuvníku v přehrávači už není oříznuté.': 'The player slider knob is no longer cut off.',
 })
 
 HELP = {
@@ -567,7 +573,7 @@ HELP = {
         "header_sort": "Standardně můžete kliknutím na název sloupce (např. Název, Délka, LUFS) seřadit seznam skladeb podle tohoto sloupce, dalším kliknutím obráceně.\n\nKdyž volbu zaškrtnete, řazení bude vypnuté. To se hodí, když si pořadí skladeb skládáte ručně a nechcete ho omylem přeházet.",
         "remember": "Seznamy skladeb na záložkách *Remastering*, *Tagy* a *Vypalování* zůstanou zachované i po zavření aplikace. Po novém spuštění v nich najdete stejné soubory včetně pořadí a mezer na CD. Soubory, které mezitím smažete nebo přesunete, v seznamech nebudou. Doporučujeme ponechat zapnuté.",
         "tray": "Zavřením okna aplikaci neukončíte, ale schováte do oznamovací oblasti vpravo dole vedle hodin. Záznam, remastering i vypalování poběží dál. Oranžová tečka na ikoně ukazuje probíhající činnost, po najetí myší uvidíte podrobnosti. Kliknutím na ikonu aplikaci znovu otevřete, pravým tlačítkem ukončíte.",
-        "bulk": "Vyplněné tagy a vybraný obal bude uložený ke skladbám. Prázdná pole nic nemění. *Velikost písmen* se změní u názvu, interpreta, alba a žánru. Když vyberete jednu skladbu, pole a obal ukážou její tagy. Každou skladbu můžete upravit také přímo v seznamu dvojklikem. Změny do souborů zapíšete tlačítkem *Uložit tagy*.",
+        "bulk": "Vyplněné tagy a vybraný obal bude uložený ke skladbám. Prázdná pole nic nemění. *Velikost písmen* se změní u názvu, interpreta, alba a žánru. Když vyberete jednu skladbu, pole a obal ukážou její tagy. Každou skladbu můžete upravit také přímo v seznamu dvojklikem. Dvojklikem na sloupec *Soubor* si skladbu přehrajete. Změny do souborů zapíšete tlačítkem *Uložit tagy*.",
         "disc": "*Audio CD* přehraje každý CD přehrávač – vejde se na něj asi 80 minut hudby. *MP3 disk* je datové CD nebo DVD se soubory MP3 – na CD se vejde asi 4,5 hodiny hudby, na DVD přes 30 hodin (při 320 kb/s). MP3 CD přehraje většina autorádií a přehrávačů, MP3 DVD jen DVD přehrávače a počítače.",
         "widget": "Při minimalizaci bude okno programu schované do oznamovací oblasti a na ploše se objeví malá miniaplikace. Ukazuje, co program právě dělá: nahrávanou skladbu, průběh remasteringu nebo vypalování. Kruh kolem loga ukazuje stav operací a tečka při práci pulzuje. Miniaplikaci přetáhnete myší kamkoli, příště se objeví na stejném místě. Po najetí myší se ukáže křížek, který miniaplikaci zavře a obnoví okno programu. Miniaplikaci zobrazíte kdykoli i z *Menu*.",
         "widget_top": "Miniaplikace se zobrazí nad ostatními okny. Když volbu vypnete, ostatní okna ji mohou překrýt.",
@@ -605,7 +611,7 @@ HELP = {
         "header_sort": "By default you can click a column name (e.g. Name, Length, LUFS) to sort the track list by that column, click again to reverse.\n\nWhen this is ticked, sorting is turned off. Useful when you arrange the track order by hand and do not want to mix it up by accident.",
         "remember": "The track lists on the *Remastering*, *Tags* and *Burning* tabs are kept after you close the app. When you start it again, you'll find the same files there, including their order and CD gaps. Files you've deleted or moved in the meantime are skipped. We recommend keeping this on.",
         "tray": "Closing the window doesn't quit the app, it hides it in the notification area at the bottom right next to the clock. Recording, remastering and burning keep running. An orange dot on the icon shows ongoing activity; hover over it for details. Click the icon to reopen the app, right-click it to quit.",
-        "bulk": "The filled-in tags and the chosen cover will be saved to the tracks. Empty fields change nothing. *Letter case* changes the title, artist, album and genre. When you select a single track, the fields and cover show its tags. You can also edit any track right in the list by double-clicking. You write the changes to the files with *Save tags*.",
+        "bulk": "The filled-in tags and the chosen cover will be saved to the tracks. Empty fields change nothing. *Letter case* changes the title, artist, album and genre. When you select a single track, the fields and cover show its tags. You can also edit any track right in the list by double-clicking. Double-click the *File* column to play the track. You write the changes to the files with *Save tags*.",
         "disc": "An *Audio CD* plays in any CD player and holds about 80 minutes of music. An *MP3 disc* is a data CD or DVD with MP3 files – a CD holds about 4.5 hours of music, a DVD over 30 hours (at 320 kb/s). Most car stereos and players play MP3 CDs; MP3 DVDs play only in DVD players and computers.",
         "widget": "When minimized, the app window hides in the notification area and a small widget appears on the desktop. It shows what the app is doing: the track being recorded, the progress of remastering or burning. The ring around the logo shows the progress and the dot pulses while working. Drag the widget anywhere with the mouse; next time it appears in the same place. Hovering shows a cross that closes the widget and restores the app window. You can also show the widget any time from the *Menu*.",
         "widget_top": "The widget stays visible above other windows. If you turn this off, other windows may cover it.",

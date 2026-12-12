@@ -60,6 +60,7 @@ class Banner(QWidget):
         self.ready = dict(self.text)       # výchozí texty pro návrat po smazání protokolu
         self.state = {m: "normal" for m in self.MODES}   # normal / done / error
         self.frac = {m: None for m in self.MODES}
+        self.loading = False     # médium v mechanice se načítá: disk se točí a obdélníčky postupně pulzují
         self.cap = None          # obsazení vloženého média: dict(parts=[podíly skladeb], label=text, over=bool)
         self.set_theme(theme)
         self.t = 0.0
@@ -88,9 +89,17 @@ class Banner(QWidget):
         self.busy[mode] = busy
         if busy:
             self.state[mode] = "normal"
+            if mode == "cd":
+                self.loading = False     # při vypalování se ukazuje průběh, ne načítání
         else:
             self.frac[mode] = None
             self.parts.clear()
+        self._update_timer()
+        self.update()
+
+    def set_loading(self, on):
+        """Načítání média v mechanice: disk se točí, dokud se médium nenačte."""
+        self.loading = bool(on)
         self._update_timer()
         self.update()
 
@@ -111,7 +120,7 @@ class Banner(QWidget):
         self.update()
 
     def _update_timer(self):
-        if self.busy[self.mode]:
+        if self.busy[self.mode] or (self.mode == "cd" and self.loading):
             if not self.timer.isActive():
                 self.timer.start(16)
         else:
@@ -254,6 +263,7 @@ class Banner(QWidget):
         done = (not busy) and self.state["cd"] == "done"
         prog = self.burn_p if busy else (1.0 if done else 0.0)
         cap = self.cap if not busy and not done else None
+        loading = self.loading and not busy
         used = min(1.0, sum(cap["parts"])) if cap else 0.0
         rb = r0 + (R - r0) * prog
         p.setPen(Qt.NoPen)
@@ -265,7 +275,7 @@ class Banner(QWidget):
         if prog > 0:
             # šedý disk se od středu zaplňuje barvou podle průběhu vypalování
             p.setBrush(c["coral"]); p.drawEllipse(QPointF(cx, cy), rb, rb)
-        p.save(); p.translate(cx, cy); p.rotate(math.degrees(t * 8) if busy else 25)
+        p.save(); p.translate(cx, cy); p.rotate(math.degrees(t * 8) if busy or loading else 25)
         p.setPen(QPen(c["sheen"], 3)); p.setBrush(Qt.NoBrush)
         for rad, a0, a1 in ((R - 6, -0.4, 0.4), (R - 12, 2.7, 3.4)):
             p.drawArc(QRectF(-rad, -rad, 2 * rad, 2 * rad), int(-math.degrees(a1) * 16), int(math.degrees(a1 - a0) * 16))
@@ -308,6 +318,11 @@ class Banner(QWidget):
             self._rr(p, x, cy - 5, sw, 10, 3, c["track"])
             if f > 0 and (busy or done):
                 self._rr(p, x, cy - 5, sw * f, 10, 3, c["coral"])
+            elif loading:
+                # načítání média: obdélníčky postupně pulzují od prvního k poslednímu
+                a = max(0.0, math.sin(t * 5 - i * 0.55)) ** 2
+                col = QColor(c["teal"]); col.setAlphaF(0.85 * a)
+                self._rr(p, x, cy - 5, sw, 10, 3, col)
 
 
 class Logo(QWidget):
@@ -552,6 +567,13 @@ def tab_icon(kind, color, busy=False, size=18):
         p.setPen(Qt.NoPen); p.setBrush(col)
         for i, h in enumerate((6, 11, 14, 9, 5)):
             p.drawRoundedRect(QRectF(1.5 + i * 3.2, 16 - h, 2.3, h), 1, 1)
+    elif kind == "rmsel":                        # tři sloupky ekvalizéru + fajfka – remasterovat vybrané
+        p.setPen(Qt.NoPen); p.setBrush(col)
+        for i, h in enumerate((7, 12, 9)):
+            p.drawRoundedRect(QRectF(1.5 + i * 3.2, 16 - h, 2.3, h), 1, 1)
+        p.setPen(pen); p.setBrush(Qt.NoBrush)
+        ck = QPainterPath(QPointF(11, 11)); ck.lineTo(13.3, 13.6); ck.lineTo(17, 7.5)
+        p.drawPath(ck)
     elif kind == "tag":
         path = QPainterPath(QPointF(1.5, 9))
         path.lineTo(6, 3.5); path.lineTo(15, 3.5); path.quadTo(16.5, 3.5, 16.5, 5)
