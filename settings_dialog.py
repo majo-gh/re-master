@@ -93,7 +93,6 @@ class SettingsDialog(QDialog):
         tf.addRow(tr("Zobrazení:"), trow)
         self.remember = QCheckBox(tr("Pamatovat si přidané soubory v záložkách"))
         self.remember.setChecked(self.s.value("ui/remember_files", "true") == "true")
-        tf.addRow("", ui.with_help(self.remember, "remember"))
         self.lists_win = QCheckBox(tr("Zobrazit seznamy v samostatném okně"))
         self.lists_win.setChecked(main.lists is not None and main.lists.isVisible())
         # --- samostatná oblast: seznamy skladeb
@@ -105,6 +104,7 @@ class SettingsDialog(QDialog):
         self.header_sort = QCheckBox(tr("Vypnout řazení sloupců"))
         self.header_sort.setChecked(self.s.value("ui/header_sort", "true") != "true")
         sf.addRow("", ui.with_help(self.header_sort, "header_sort"))
+        sf.addRow("", ui.with_help(self.remember, "remember"))
         self.chain = QCheckBox(tr("Přidávat zpracované soubory do dalších záložek"))
         self.chain.setChecked(self.s.value("flow/chain", "true") == "true")
         tf.addRow("", ui.with_help(self.chain, "chain"))
