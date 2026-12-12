@@ -63,7 +63,8 @@ class SettingsDialog(QDialog):
         self.meter_h = QRadioButton(tr("Vodorovná")); self.meter_l = QRadioButton(tr("Svislá vlevo"))
         self.meter_v = QRadioButton(tr("Svislá vpravo"))
         {"horizontal": self.meter_h, "left": self.meter_l}.get(self.s.value("rec/meter", "horizontal"), self.meter_v).setChecked(True)
-        mrow = QHBoxLayout(); mrow.addWidget(self.meter_h); mrow.addWidget(self.meter_l); mrow.addWidget(self.meter_v); mrow.addStretch(1)
+        mrow = QHBoxLayout(); mrow.addWidget(self.meter_h); mrow.addWidget(self.meter_l); mrow.addWidget(self.meter_v)
+        mrow.addWidget(ui.help_button("meter_pos")); mrow.addStretch(1)
         from PySide6.QtWidgets import QButtonGroup
         self._meter_grp = QButtonGroup(self)
         for b in (self.meter_h, self.meter_l, self.meter_v):
