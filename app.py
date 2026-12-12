@@ -1706,6 +1706,15 @@ def enable_file_drops(page, add_paths, view, exts=AUDIO_EXT, on_image=None):
 class CoverBox(QLabel):
     """Čtverec obalu alba: přesný čárkovaný rámeček se zaoblenými rohy, obrázek oříznutý do rámečku."""
 
+    on_double_click = None
+
+    def mouseDoubleClickEvent(self, e):
+        # dvojklik na prázdný obal otevře výběr obalu (Z disku / Z internetu)
+        if self.on_double_click and not getattr(self, "cover", False) and self.isEnabled():
+            self.on_double_click()
+        else:
+            super().mouseDoubleClickEvent(e)
+
     def paintEvent(self, e):
         from PySide6.QtGui import QPainter, QPen, QPainterPath
         from PySide6.QtCore import QRectF
@@ -2887,6 +2896,7 @@ class TagTab(QWidget):
         top.addLayout(form, 1)
         cov = QVBoxLayout(); cov.setSpacing(4)
         self.cover_lbl = CoverBox(); self.cover_lbl.setFixedSize(96, 96)
+        self.cover_lbl.on_double_click = lambda: self.cover_source()
         cov.addWidget(self.cover_lbl, 0, Qt.AlignHCenter)
         cb = QHBoxLayout(); cb.setSpacing(4)
         b = QPushButton(tr("Obal…")); b.clicked.connect(self.cover_source); cb.addWidget(b)
