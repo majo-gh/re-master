@@ -235,6 +235,16 @@ def with_help(widget, key):
     return row
 
 
+def side_help(button, key):
+    """Tlačítko ve sloupci bočních tlačítek s otazníkem vedle: tlačítko vyplní zbytek šířky sloupce,
+    takže všechna taková tlačítka na všech záložkách jsou stejně široká."""
+    row = QHBoxLayout()
+    row.setSpacing(6)
+    row.addWidget(button, 1)
+    row.addWidget(help_button(key))
+    return row
+
+
 def hrow(*items):
     """Řádek formuláře: widgety a popisky vedle sebe. Položka (widget, stretch) nebo text popisku."""
     row = QHBoxLayout()
@@ -1228,7 +1238,7 @@ class RemasterTab(QWidget):
         self.bplay = QPushButton(); self.bplay.clicked.connect(self.toggle_play)
         side.addWidget(self.bplay)
         self.bcheck = QPushButton(tr("Zkontrolovat ticho")); self.bcheck.clicked.connect(self.check_silence)
-        side.addLayout(with_help(self.bcheck, "silence"))
+        side.addLayout(side_help(self.bcheck, "silence"))
         side.addStretch(1)
         side.addWidget(list_total(self.files, lambda r: self.files.item(r).text()))
         side_w = QWidget(); side_w.setLayout(side); side.setContentsMargins(0, 0, 0, 0)
@@ -3500,7 +3510,7 @@ class CdTab(QWidget):
         self.gap_widgets = (gl, self.gap_all, b)
         side.addSpacing(10)
         self.bm3u = QPushButton(tr("Uložit seznam…")); self.bm3u.clicked.connect(self.save_m3u)
-        side.addLayout(with_help(self.bm3u, "m3u"))
+        side.addLayout(side_help(self.bm3u, "m3u"))
         side.addStretch(1)
         side_w = QWidget(); side_w.setLayout(side); side.setContentsMargins(0, 0, 0, 0)
         self.side_w = side_w                         # šířku sjednotí Main pro všechny záložky
