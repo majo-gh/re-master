@@ -567,6 +567,13 @@ def tab_icon(kind, color, busy=False, size=18):
         p.setPen(Qt.NoPen); p.setBrush(col)
         for i, h in enumerate((6, 11, 14, 9, 5)):
             p.drawRoundedRect(QRectF(1.5 + i * 3.2, 16 - h, 2.3, h), 1, 1)
+    elif kind == "rmsel":                        # tři sloupky ekvalizéru + fajfka – remasterovat vybrané
+        p.setPen(Qt.NoPen); p.setBrush(col)
+        for i, h in enumerate((7, 12, 9)):
+            p.drawRoundedRect(QRectF(1.5 + i * 3.2, 16 - h, 2.3, h), 1, 1)
+        p.setPen(pen); p.setBrush(Qt.NoBrush)
+        ck = QPainterPath(QPointF(11, 11)); ck.lineTo(13.3, 13.6); ck.lineTo(17, 7.5)
+        p.drawPath(ck)
     elif kind == "tag":
         path = QPainterPath(QPointF(1.5, 9))
         path.lineTo(6, 3.5); path.lineTo(15, 3.5); path.quadTo(16.5, 3.5, 16.5, 5)

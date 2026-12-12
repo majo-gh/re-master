@@ -4951,7 +4951,7 @@ class Main(QMainWindow):
         if not (self.cd.burning and getattr(self.cd, "_burning_disc", False)):
             self.cd.bburn.setIcon(tab_icon("cd", color))
         # ikony hlavních tlačítek – barva podle vzhledu (nečinné tlačítko ji Qt samo ztlumí)
-        for btn, kind in ((self.rec.bstart, "record"), (self.rm.go, "rm"), (self.rm.gosel, "rm"), (self.tag.bsave, "save"),
+        for btn, kind in ((self.rec.bstart, "record"), (self.rm.go, "rm"), (self.rm.gosel, "rmsel"), (self.tag.bsave, "save"),
                           (self.tag.bclear, "trash"), (self.cd.bimg, "image")):
             btn.setIcon(tab_icon(kind, color))
         # zastavení – červená ikona ve všech vzhledech (jako Přerušit zápis)
