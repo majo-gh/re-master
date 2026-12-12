@@ -4634,7 +4634,7 @@ def about_dialog(parent, theme):
     lay.addLayout(top)
     info = QLabel("Copyright © 2026 Martin Jonáš" + "<br>" + tr("Webové stránky:") +
                   f' <a style="color:{accent()};" href="https://remasteraudio.com">remasteraudio.com</a>'
-                  + "<br>" + '<a style="color:#D85A30;" href="https://remasteraudio.com/podpora">♥ '
+                  + "<br>" + '<a style="color:#D85A30;" href="https://remasteraudio.com/donate">♥ '
                   + tr("Podpořit autora") + '</a>')
     info.setOpenExternalLinks(True)
     info.setTextFormat(Qt.RichText)
