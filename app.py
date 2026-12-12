@@ -39,6 +39,7 @@ class Bus(QObject):
     notify = Signal(str)                    # zvukové oznámení (rec/rm/cd/error)
     update = Signal(object)                 # výsledek kontroly nové verze
     remastered = Signal(list)               # hotové remasterované skladby
+    loading = Signal(bool)                  # médium v mechanice se načítá (disk v záhlaví se točí)
     capacity = Signal(object)               # zaplnění vloženého disku (pro záhlaví)
     silence_stop = Signal()                 # záznam má skončit po nastavené délce ticha
     deleted = Signal(list)                  # nahrané skladby smazané z disku
@@ -637,6 +638,54 @@ def remember_pair(src, dst, r):
     COMPARE[path_key(src)] = COMPARE[path_key(dst)] = pair
 
 
+def round_slider(fill=False):
+    """Vodorovný posuvník přehrávače s kulatým kolečkem. Kreslí se sám, svisle přesně uprostřed,
+    takže se kolečko nikdy neořízne (ve Windows bylo kolečko kreslené stylem nahoře uříznuté).
+    fill=True: část vlevo od kolečka v barvě motivu (hlasitost)."""
+    from PySide6.QtWidgets import QSlider, QStyle
+    from PySide6.QtCore import QRectF
+
+    class _Round(QSlider):
+        D = 14            # průměr kolečka
+
+        def __init__(self):
+            super().__init__(Qt.Horizontal)
+            self.setFixedHeight(self.D + 8)
+            self.cols = ("#dddddd", "#999999", "#e06c5a")
+
+        def set_colors(self, groove, mid, acc):
+            self.cols = (groove, mid, acc)
+            # styl jen kvůli rozměru kolečka (kam jde kliknout a táhnout); kreslí paintEvent
+            self.setStyleSheet(f"QSlider::groove:horizontal {{ height: 6px; }}"
+                               f"QSlider::handle:horizontal {{ width: {self.D}px; margin: -4px 0; }}")
+            self.update()
+
+        def paintEvent(self, _):
+            groove, mid, acc = (QColor(c) for c in self.cols)
+            p = QPainter(self); p.setRenderHint(QPainter.Antialiasing)
+            d, w, cy = self.D, self.width(), self.height() / 2
+            x = QStyle.sliderPositionFromValue(self.minimum(), self.maximum(), self.value(), w - d) + d / 2 \
+                if self.maximum() > self.minimum() else d / 2
+            p.setPen(mid); p.setBrush(groove)
+            p.drawRoundedRect(QRectF(0.5, cy - 3.5, w - 1, 7), 3.5, 3.5)
+            if fill and x > d / 2:
+                p.setPen(acc); p.setBrush(acc)
+                p.drawRoundedRect(QRectF(0.5, cy - 3.5, x, 7), 3.5, 3.5)
+            p.setPen(Qt.NoPen); p.setBrush(acc if self.isEnabled() else mid)
+            p.drawEllipse(QRectF(x - d / 2, cy - d / 2, d, d))
+
+    return _Round()
+
+
+def dbl_play(path, w):
+    """Dvojklik na skladbu v kterémkoli seznamu: vždy vestavěný přehrávač, nikdy přehrávač Windows.
+    Během záznamu nebo remasteringu nic (stejně jako tlačítko Přehrát), aby se poslech nenahrál."""
+    busy = getattr(w.window(), "_tab_busy", {}) or {}
+    if not path or busy.get("rec") or busy.get("rm"):
+        return
+    PlayerDialog.open(path, w)
+
+
 class PlayerDialog(QWidget):
     """Malý přehrávač: posuvník, přehrát/pozastavit a poslech prvních / posledních 6 sekund
     (kontrola ticha na začátku a konci skladby). Jedno okno pro celou aplikaci."""
@@ -652,7 +701,6 @@ class PlayerDialog(QWidget):
         return cls._inst
 
     def __init__(self, parent=None):
-        from PySide6.QtWidgets import QSlider
         from PySide6.QtMultimedia import QMediaPlayer, QAudioOutput
         super().__init__(parent, Qt.Dialog)
         self.setWindowTitle(tr("Přehrávač"))
@@ -682,8 +730,7 @@ class PlayerDialog(QWidget):
         self.player.mediaStatusChanged.connect(self._media_status)
         self.wave = WaveView()            # průběh skladby nad posuvníkem
         self.wave.seek.connect(lambda f: self.player.setPosition(int(f * self.player.duration())))
-        self.slider = QSlider(Qt.Horizontal); self.slider.setRange(0, 0)
-        self.slider.setMinimumHeight(22)      # kolečko posuvníku se celé vejde (jinak bylo nahoře uříznuté)
+        self.slider = round_slider(); self.slider.setRange(0, 0)   # kolečko se celé vejde, nikdy neořízne
         self.time = QLabel("0:00 / 0:00"); self.time.setMinimumWidth(90); self.time.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
         lay.addWidget(self.wave)          # přes celou šířku okna
         row = QHBoxLayout(); row.addWidget(self.slider, 1); row.addWidget(self.time)
@@ -701,7 +748,7 @@ class PlayerDialog(QWidget):
         st = QSettings("Hudebnik", "Hudebnik")
         self.bmute = QPushButton(); self.bmute.setCheckable(True); self.bmute.setFixedWidth(36)
         self.bmute.setChecked(st.value("player/mute", "false") == "true"); self.bmute.toggled.connect(self._vol_changed)
-        self.vol = QSlider(Qt.Horizontal); self.vol.setRange(0, 100); self.vol.setFixedWidth(150)
+        self.vol = round_slider(fill=True); self.vol.setRange(0, 100); self.vol.setFixedWidth(150)
         self.vol.setValue(int(st.value("player/volume", 80))); self.vol.valueChanged.connect(self._vol_changed)
         self.vol_lbl = QLabel(); self.vol_lbl.setMinimumWidth(44)
         self.brepeat = QPushButton(tr("Opakovat")); self.brepeat.setCheckable(True)
@@ -743,18 +790,12 @@ class PlayerDialog(QWidget):
     def _style(self):
         pal = self.palette()
         groove = pal.color(QPalette.Button).name(); mid = pal.color(QPalette.Mid).name(); acc = accent()
-        self.slider.setStyleSheet(
-            f"QSlider::groove:horizontal {{ height: 6px; background: {groove}; border: 1px solid {mid}; border-radius: 3px; }}"
-            f"QSlider::sub-page:horizontal {{ background: {groove}; border: 1px solid {mid}; border-radius: 3px; }}"   # přehranou část ukazuje průběh nad ním
-            f"QSlider::handle:horizontal {{ background: {acc}; width: 14px; margin: -5px 0; border-radius: 7px; }}")
+        self.slider.set_colors(groove, mid, acc)   # přehranou část ukazuje průběh nad ním
         btn = pal.color(QPalette.Button).name(); txt = pal.color(QPalette.ButtonText).name()
         seg = (f"QPushButton {{ background: {btn}; border: 1px solid {mid}; padding: 4px 12px; color: {txt}; }}"
                f"QPushButton:checked {{ background: {acc}; border-color: {acc}; color: white; font-weight: bold; }}")
         self.borig.setStyleSheet(seg + "QPushButton { border-top-left-radius: 4px; border-bottom-left-radius: 4px; border-right: none; }")
-        self.vol.setStyleSheet(
-            f"QSlider::groove:horizontal {{ height: 6px; background: {groove}; border: 1px solid {mid}; border-radius: 3px; }}"
-            f"QSlider::sub-page:horizontal {{ background: {acc}; border: 1px solid {acc}; border-radius: 3px; }}"
-            f"QSlider::handle:horizontal {{ background: {acc}; width: 14px; margin: -5px 0; border-radius: 7px; }}")
+        self.vol.set_colors(groove, mid, acc)
         # nezapnuté Opakovat a ztlumení vypadají stejně jako ostatní tlačítka přehrávače, zapnuté svítí barvou motivu
         on = f"QPushButton:checked {{ background: {acc}; border: 1px solid {acc}; color: white; font-weight: bold; border-radius: 3px; }}"
         self.brepeat.setStyleSheet(on); self.bmute.setStyleSheet(on)
@@ -1143,8 +1184,7 @@ class RecordTab(QWidget):
         lay.addWidget(self.hmeter)
         # nahrané skladby – stejná tabulka jako na ostatních záložkách
         self.files = FileTable()
-        self.files.itemDoubleClicked2.connect(
-            lambda it: QDesktopServices.openUrl(QUrl.fromLocalFile(it.text())))
+        self.files.itemDoubleClicked2.connect(lambda it: dbl_play(it.text(), self))   # vestavěný přehrávač
         list_keys(self.files, self.remove_files, lambda: None)
         ListUndo(self.files, self, lambda r: self.files.item(r).text())
         # nabídka pravým tlačítkem a Shift+Delete: smazat nahrané skladby i z disku (do Koše)
@@ -1411,7 +1451,7 @@ class RemasterTab(QWidget):
         h.addWidget(side_w)
         lay.addLayout(h, 3)
         self.checking = False
-        self.files.itemDoubleClicked2.connect(lambda it: self.play(it.text()))
+        self.files.itemDoubleClicked2.connect(lambda it: dbl_play(it.text(), self))
         self._play_ui(False)
 
         form = QFormLayout()
@@ -1449,9 +1489,10 @@ class RemasterTab(QWidget):
         lay.addLayout(form)
         self.status = QLabel(""); lay.addWidget(self.status)
         btns = QHBoxLayout()
-        self.go = QPushButton(tr("Remasterovat")); self.go.clicked.connect(self.run)
+        self.go = QPushButton(tr("Remasterovat vše")); self.go.clicked.connect(lambda: self.run())
+        self.gosel = QPushButton(tr("Remasterovat vybrané")); self.gosel.clicked.connect(lambda: self.run(selected=True))
         self.bstop = QPushButton(tr("■ Zastavit").lstrip("●■ ")); self.bstop.setEnabled(False); self.bstop.clicked.connect(self.stop)
-        btns.addWidget(self.go, 1); btns.addWidget(self.bstop, 1)   # obě stejně široká jako na záložce Záznam
+        btns.addWidget(self.go, 1); btns.addWidget(self.gosel, 1); btns.addWidget(self.bstop, 1)   # všechna tři stejně široká
         lay.addLayout(btns)
         self.bar = ProgressBar(); lay.addWidget(self.bar)
         self.log = LogBox("rm")
@@ -1549,7 +1590,7 @@ class RemasterTab(QWidget):
             QMessageBox.information(self, tr("Remastering"), tr("Přidejte skladby."))
             return
         self.checking = True
-        self.go.setEnabled(False); self.bcheck.setEnabled(False)
+        self.go.setEnabled(False); self.gosel.setEnabled(False); self.bcheck.setEnabled(False)
         bus = self.bus
         self.silence = {}
 
@@ -1625,8 +1666,15 @@ class RemasterTab(QWidget):
         self.status.setText(txt)
         self.bus.status.emit("rm", txt, None, "normal")
 
-    def run(self):
-        files = [self.files.item(i).text() for i in range(self.files.count())]
+    def run(self, selected=False):
+        if selected:
+            # jen označené skladby, v pořadí seznamu
+            files = [self.files.item(r).text() for r in sorted({it.row() for it in self.files.selectedItems()})]
+            if self.files.count() and not files:
+                QMessageBox.information(self, tr("Remastering"), tr("Označte v seznamu skladby, které chcete remasterovat."))
+                return
+        else:
+            files = [self.files.item(i).text() for i in range(self.files.count())]
         out, ref = self.out.text().strip(), self.ref.text().strip()
         if not files or not out:
             QMessageBox.warning(self, tr("Remastering"), tr("Přidejte skladby a vyberte výstupní složku."))
@@ -1645,7 +1693,7 @@ class RemasterTab(QWidget):
                     bits=24 if self.bits.currentIndex() == 1 else 16)
         fmt = ("flac", "flac", "mp3", "flac+mp3")[self.bits.currentIndex()]
         self.s.setValue("rm/fmt", self.bits.currentIndex())
-        self.go.setEnabled(False); self.bstop.setEnabled(True); self.bcheck.setEnabled(False)
+        self.go.setEnabled(False); self.gosel.setEnabled(False); self.bstop.setEnabled(True); self.bcheck.setEnabled(False)
         self.cancel.clear()
         bus, cancel = self.bus, self.cancel
         self.result = (0, len(files), False)
@@ -1699,10 +1747,10 @@ class RemasterTab(QWidget):
     def finished(self):
         if self.checking:
             self.checking = False
-            self.go.setEnabled(True); self.bcheck.setEnabled(True)
+            self.go.setEnabled(True); self.gosel.setEnabled(True); self.bcheck.setEnabled(True)
             self._silence_done()
             return
-        self.go.setEnabled(True); self.bstop.setEnabled(False); self.bcheck.setEnabled(True)
+        self.go.setEnabled(True); self.gosel.setEnabled(True); self.bstop.setEnabled(False); self.bcheck.setEnabled(True)
         done, n, stopped = self.result
         self.bar.setRange(0, n); self.bar.setValue(done)
         txt = (tr("Zastaveno – zpracováno {d} z {n} skladeb", d=done, n=n) if stopped
@@ -3195,6 +3243,9 @@ class TagTab(QWidget):
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
         list_keys(self.table, lambda: self.remove(), lambda: self.add_files(), self, self.move)
         ListUndo(self.table, self, self._path, lambda kind, paths: self.show_selected())
+        # dvojklik na sloupec Soubor přehraje skladbu ve vestavěném přehrávači (ostatní sloupce se upravují)
+        self.table.cellDoubleClicked.connect(
+            lambda r, c: dbl_play(self._path(r), self) if c == self.C_FILE and self.table.item(r, c) else None)
         from core import tags as _t
         enable_file_drops(self, self.add_paths, self.table, _t.TAG_EXT, self.set_cover_file)
         enable_header_sort(self.table, {self.C_NO: "num", self.C_TITLE: "text", self.C_ARTIST: "text", self.C_ALBUM: "text",
@@ -3781,6 +3832,9 @@ class CdTab(QWidget):
         self.table.itemChanged.connect(lambda *_: self.update_total())
         list_keys(self.table, lambda: self.remove(), lambda: self.add_files(), self, self.move)
         ListUndo(self.table, self, lambda r: self.table.item(r, 4).text(), lambda kind, paths: self.update_total())
+        # dvojklik na Délku nebo Soubor přehraje skladbu ve vestavěném přehrávači (Název a Interpret se upravují)
+        self.table.cellDoubleClicked.connect(
+            lambda r, c: dbl_play(self.table.item(r, 4).text(), self) if c in (2, 4) and self.table.item(r, 4) else None)
         enable_file_drops(self, self.add_paths, self.table)
         enable_header_sort(self.table, {0: "text", 1: "text", 2: "time", 3: "num", 4: "text"}, self.update_total)
         enable_files_menu(self.table, self._files_menu, self.delete_files)
@@ -4036,6 +4090,7 @@ class CdTab(QWidget):
         self.media_state = st
         d = st.get("letter", "")
         state = st["state"]
+        self.bus.loading.emit(state == "loading")
         if state == "loading":
             self.bus.status.emit("cd", tr("Načítám médium v mechanice {d}…", d=d), None, "normal")
             self.bus.capacity.emit(None)
@@ -4846,6 +4901,7 @@ class Main(QMainWindow):
         for t in (self.rec, self.rm, self.tag, self.cd):
             t.log.cleared = self._log_cleared
         self.bus.capacity.connect(self.banner.set_capacity)
+        self.bus.loading.connect(self.banner.set_loading)
         self.setup_tray()
         self.bus.busy.connect(lambda *_: self.update_tray())
         self.bus.busy.connect(lambda *_: self.update_pulse())
@@ -4895,7 +4951,7 @@ class Main(QMainWindow):
         if not (self.cd.burning and getattr(self.cd, "_burning_disc", False)):
             self.cd.bburn.setIcon(tab_icon("cd", color))
         # ikony hlavních tlačítek – barva podle vzhledu (nečinné tlačítko ji Qt samo ztlumí)
-        for btn, kind in ((self.rec.bstart, "record"), (self.rm.go, "rm"), (self.tag.bsave, "save"),
+        for btn, kind in ((self.rec.bstart, "record"), (self.rm.go, "rm"), (self.rm.gosel, "rm"), (self.tag.bsave, "save"),
                           (self.tag.bclear, "trash"), (self.cd.bimg, "image")):
             btn.setIcon(tab_icon(kind, color))
         # zastavení – červená ikona ve všech vzhledech (jako Přerušit zápis)

@@ -641,6 +641,13 @@ T.update({
     'Nastavení má pevnou velikost a přehlednější podzáložky.': 'Ustawienia mają stały rozmiar i czytelniejsze podzakładki.',
     'Nastavení ukazuje novinky poslední verze.': 'Ustawienia pokazują nowości ostatniej wersji.',
     'Instalátor upozorní na nainstalovanou verzi a nabídne aktualizaci nebo odinstalování.': 'Instalator wykrywa zainstalowaną wersję i proponuje aktualizację lub odinstalowanie.',
+    'Remasterovat vše': 'Remasteruj wszystkie',
+    'Remasterovat vybrané': 'Remasteruj zaznaczone',
+    'Označte v seznamu skladby, které chcete remasterovat.': 'Zaznacz na liście utwory, które chcesz zremasterować.',
+    'Dvojklik na skladbu v kterémkoli seznamu ji přehraje ve vestavěném přehrávači.': 'Dwukrotne kliknięcie utworu na dowolnej liście odtwarza go we wbudowanym odtwarzaczu.',
+    'Remastering umí zpracovat všechny skladby nebo jen označené.': 'Remastering może przetworzyć wszystkie utwory lub tylko zaznaczone.',
+    'Při načítání média se disk v záhlaví Vypalování točí.': 'Podczas wczytywania nośnika płyta w nagłówku Nagrywania się obraca.',
+    'Kolečko posuvníku v přehrávači už není oříznuté.': 'Gałka suwaka w odtwarzaczu nie jest już ucięta.',
 })
 
 HELP = {
@@ -654,7 +661,7 @@ HELP = {
     "header_sort": "Domyślnie kliknięcie nazwy kolumny (np. Tytuł, Długość, LUFS) sortuje listę utworów według tej kolumny, kolejne kliknięcie odwraca kolejność.\n\nGdy zaznaczysz tę opcję, sortowanie będzie wyłączone. Przydaje się to, gdy układasz kolejność utworów ręcznie i nie chcesz jej przypadkiem pomieszać.",
     "remember": "Listy utworów na kartach *Remastering*, *Tagi* i *Wypalanie* zostaną zachowane także po zamknięciu aplikacji. Po ponownym uruchomieniu znajdziesz w nich te same pliki wraz z kolejnością i przerwami na CD. Plików, które w międzyczasie usuniesz lub przeniesiesz, nie będzie na listach. Zalecamy pozostawić włączone.",
     "tray": "Zamknięcie okna nie kończy aplikacji, tylko chowa ją do obszaru powiadomień w prawym dolnym rogu obok zegara. Nagrywanie, remastering i wypalanie będą trwać dalej. Pomarańczowa kropka na ikonie oznacza trwającą pracę, po najechaniu myszą zobaczysz szczegóły. Kliknięcie ikony ponownie otwiera aplikację, prawym przyciskiem ją zamkniesz.",
-    "bulk": "Wypełnione tagi i wybrana okładka zostaną zapisane do utworów. Puste pola niczego nie zmieniają. *Wielkość liter* zmieni się w tytule, wykonawcy, albumie i gatunku. Gdy wybierzesz jeden utwór, pola i okładka pokażą jego tagi. Każdy utwór możesz też edytować bezpośrednio na liście dwukrotnym kliknięciem. Zmiany zapiszesz do plików przyciskiem *Zapisz tagi*.",
+    "bulk": "Wypełnione tagi i wybrana okładka zostaną zapisane do utworów. Puste pola niczego nie zmieniają. *Wielkość liter* zmieni się w tytule, wykonawcy, albumie i gatunku. Gdy wybierzesz jeden utwór, pola i okładka pokażą jego tagi. Każdy utwór możesz też edytować bezpośrednio na liście dwukrotnym kliknięciem. Dwukrotne kliknięcie kolumny *Plik* odtwarza utwór. Zmiany zapiszesz do plików przyciskiem *Zapisz tagi*.",
     "disc": "*Audio CD* odtworzy każdy odtwarzacz CD – mieści około 80 minut muzyki. *Płyta MP3* to płyta CD lub DVD z danymi i plikami MP3 – na CD zmieści się około 4,5 godziny muzyki, na DVD ponad 30 godzin (przy 320 kb/s). Płyty MP3 CD odtworzy większość radioodtwarzaczy samochodowych i odtwarzaczy, MP3 DVD tylko odtwarzacze DVD i komputery.",
     "widget": "Po zminimalizowaniu okno programu schowa się do obszaru powiadomień, a na pulpicie pojawi się mały widżet. Pokazuje, co program właśnie robi: nagrywany utwór, postęp remasteringu lub wypalania. Pierścień wokół logo pokazuje stan operacji, a kropka pulsuje podczas pracy. Widżet przeciągniesz myszą w dowolne miejsce, następnym razem pojawi się w tym samym miejscu. Po najechaniu myszą pokaże się krzyżyk, który zamyka widżet i przywraca okno programu. Widżet wyświetlisz w każdej chwili także z *Menu*.",
     "widget_top": "Widżet będzie wyświetlany nad innymi oknami. Gdy wyłączysz tę opcję, inne okna mogą go zasłonić.",
