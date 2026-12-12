@@ -502,7 +502,7 @@ class Header(QWidget):
         def open_support():
             from PySide6.QtGui import QDesktopServices
             from PySide6.QtCore import QUrl
-            QDesktopServices.openUrl(QUrl("https://remasteraudio.com/podpora"))
+            QDesktopServices.openUrl(QUrl("https://remasteraudio.com/donate"))
         a = QAction(tr("Podpořit autora…"), menu); a.triggered.connect(open_support); menu.addAction(a)
         a = QAction(tr("O aplikaci"), menu); a.triggered.connect(on_about); menu.addAction(a)
         self.btn.setMenu(menu)
