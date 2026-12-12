@@ -6,6 +6,7 @@ protože si je uživatel může změnit.
 
 CHANGES = {
     "2.02": [
+        "Právě nahrávaná skladba se hned ukáže v seznamu Záznam s průběžnou délkou.",
         "Přehrávač má tlumené pozadí průběhu a opakování úseku jde zapnout v libovolném pořadí.",
         "Nastavení má novou podzáložku Úroveň záznamu.",
         "Najetím myší na uříznutý text v seznamu uvidíte celý text.",
