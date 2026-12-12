@@ -515,7 +515,15 @@ EN.update({   # doplněno pro verzi 2.00
 
 
 EN.update({   # smyčka začátku / konce v přehrávači (2.01)
-    'Se zapnutým *Opakovat* zůstane tlačítko *Prvních 6 s* nebo *Posledních 6 s* rozsvícené a úsek se přehrává dokola, dokud tlačítko znovu nestisknete nebo nevypnete *Opakovat*.': 'With *Repeat* on, the *First 6 s* or *Last 6 s* button stays lit and the section plays over and over until you press the button again or turn *Repeat* off.',
+    'Začátek nebo konec skladby se přehrává dokola, když zapnete *Opakovat* a stisknete *Prvních 6 s* nebo *Posledních 6 s*. Na pořadí nezáleží, *Opakovat* můžete zapnout i až během přehrávání úseku. Tlačítko úseku pak svítí, dokud ho znovu nestisknete nebo nevypnete *Opakovat*.': 'The start or end of the track plays over and over when you turn on *Repeat* and press *First 6 s* or *Last 6 s*. The order does not matter, you can also turn on *Repeat* while the section is playing. The section button then stays lit until you press it again or turn *Repeat* off.',
+    'Pozice:': 'Position:',
+    'Úroveň záznamu': 'Recording level',
+    'Přehrávač má tlumené pozadí průběhu a opakování úseku jde zapnout v libovolném pořadí.': 'The player has a softer waveform background and the section loop can be turned on in any order.',
+    'Nastavení má novou podzáložku Úroveň záznamu.': 'Settings have a new Recording level sub-tab.',
+    'Najetím myší na uříznutý text v seznamu uvidíte celý text.': 'Hover over cut-off text in a list to see the full text.',
+    'Aktivní pole v označeném řádku je lépe vidět, ikony se přebarví se vzhledem.': 'The active cell in a selected row is easier to see, and icons recolour with the theme.',
+    'Po zavření mechaniky se hned ukáže, že se disk načítá.': 'Right after the drive is closed, it shows that the disc is loading.',
+    'Instalátor nabízí aktualizaci nebo odinstalování přímo v průvodci.': 'The installer offers update or uninstall right in the wizard.',
 })
 
 
@@ -561,7 +569,7 @@ HELP = {
         "disc": "*Audio CD* přehraje každý CD přehrávač – vejde se na něj asi 80 minut hudby. *MP3 disk* je datové CD nebo DVD se soubory MP3 – na CD se vejde asi 4,5 hodiny hudby, na DVD přes 30 hodin (při 320 kb/s). MP3 CD přehraje většina autorádií a přehrávačů, MP3 DVD jen DVD přehrávače a počítače.",
         "widget": "Při minimalizaci bude okno programu schované do oznamovací oblasti a na ploše se objeví malá miniaplikace. Ukazuje, co program právě dělá: nahrávanou skladbu, průběh remasteringu nebo vypalování. Kruh kolem loga ukazuje stav operací a tečka při práci pulzuje. Miniaplikaci přetáhnete myší kamkoli, příště se objeví na stejném místě. Po najetí myší se ukáže křížek, který miniaplikaci zavře a obnoví okno programu. Miniaplikaci zobrazíte kdykoli i z *Menu*.",
         "widget_top": "Miniaplikace se zobrazí nad ostatními okny. Když volbu vypnete, ostatní okna ji mohou překrýt.",
-        "no_help": "Po najetí myší na tlačítka, volby a záhlaví sloupců se přestanou ukazovat vysvětlující popisky. Otazníky s nápovědou u tlačítek zůstanou.",
+        "no_help": "Po najetí myší na tlačítka, volby a záhlaví sloupců se přestanou ukazovat vysvětlující popisky. Otazníky s nápovědou u tlačítek zůstanou.\n\nCelý text, který se v seznamu nevejde do sloupce (třeba dlouhá cesta k souboru), se po najetí myší ukáže vždy.",
         "cover_search": "Obaly jsou vyhledány podle názvu alba a interpreta. Hledá se ve volné hudební databázi *MusicBrainz*, obrázky poskytuje *Cover Art Archive*. Pro stažení klikněte 2x na obal v seznamu nebo ho uložte tlačítkem *Použít obal*. Obal se stáhne v nejvyšší dostupné kvalitě. Ke skladbám se uloží až tlačítkem *Uložit tagy*, stejně jako obrázek ze souboru. Při neúspěšném hledání zkuste kratší název alba nebo interpreta.\n\nDialog pro přidání se objeví i po dvojkliku na prázdný obrázek alba.",
         "burn_check": "Před vypálením budou soubory v seznamu zkontrolovány a zobrazeno upozornění, zdali je možné médium vypálit či nikoliv.",
         "confirm": "Před každým vypálením se zobrazí souhrn – počet a délka skladeb, mechanika a rychlost – a vypalování začne až po potvrzení. Chrání před omylem spuštěným zápisem na nové médium. Doporučujeme ponechat zapnuté.",
@@ -582,7 +590,7 @@ HELP = {
         "simulate": "Vypalování v testovacím režimu. Na disk nebude nic zapsáno. Slouží pro ověření, že standardní vypálení projde bez chyb.",
         "loudness": "*Společná hlasitost* srovná všechny skladby na stejnou vnímanou hlasitost, která se měří v jednotkách LUFS. Čím nižší číslo, tím tišší výsledek: −14 LUFS odpovídá hlasitosti streamovacích služeb a šetří dynamiku i analogovou techniku, běžná komerční CD mívají −9 až −10 LUFS. *Max. špička* určuje, jak blízko maximu (0 dBFS) smí být nejhlasitější místo skladby, doporučená hodnota −0,5 dBFS chrání před přebuzením. Pokud si nejste jistí, ponechte výchozí hodnoty −14 LUFS a −0,5 dBFS. V seznamu skladeb vidíte u každé skladby její současnou hlasitost (sloupec *LUFS*) a nejvyšší špičku (sloupec *Špička*); špička 0,0 je zvýrazněna, protože skladba může být přebuzená.",
         "verify": "Po vypálení aplikace přečte z disku seznam stop a CD-TEXT a porovná je s tím, co mělo být zapsáno.",
-        "meter_pos": "*Pozice úrovně záznamu* určuje, kde se na záložce *Záznam* zobrazuje ukazatel úrovně.\n\nPokud je v nastavení *Záložek* zvoleno zobrazování *Vlevo*, pozice se ignoruje. Ukazatel úrovně záznamu se v takovém případě zobrazuje pevně vlevo pod záložkami.",
+        "meter_pos": "*Pozice* určuje, kde se na záložce *Záznam* zobrazuje ukazatel úrovně: *Vodorovná*, *Svislá vlevo* nebo *Svislá vpravo*.\n\nPokud je na podzáložce *Záložky* zvoleno zobrazení *Vlevo*, pozice se ignoruje. Ukazatel úrovně záznamu se v takovém případě zobrazuje pevně vlevo pod záložkami.",
     },
     "en": {
         "icons_only": "The main window tabs show only an icon without a name. The name appears when you hover over it. The tabs in *Settings* keep their names.",
@@ -599,7 +607,7 @@ HELP = {
         "disc": "An *Audio CD* plays in any CD player and holds about 80 minutes of music. An *MP3 disc* is a data CD or DVD with MP3 files – a CD holds about 4.5 hours of music, a DVD over 30 hours (at 320 kb/s). Most car stereos and players play MP3 CDs; MP3 DVDs play only in DVD players and computers.",
         "widget": "When minimized, the app window hides in the notification area and a small widget appears on the desktop. It shows what the app is doing: the track being recorded, the progress of remastering or burning. The ring around the logo shows the progress and the dot pulses while working. Drag the widget anywhere with the mouse; next time it appears in the same place. Hovering shows a cross that closes the widget and restores the app window. You can also show the widget any time from the *Menu*.",
         "widget_top": "The widget stays visible above other windows. If you turn this off, other windows may cover it.",
-        "no_help": "Explanatory tooltips stop appearing when you hover over buttons, options and column headers. The question marks with help next to the buttons stay.",
+        "no_help": "Explanatory tooltips stop appearing when you hover over buttons, options and column headers. The question marks with help next to the buttons stay.\n\nFull text that does not fit in a list column (such as a long file path) is always shown when you hover over it.",
         "cover_search": "Covers are searched by album title and artist. The search uses the free music database *MusicBrainz*, the images come from the *Cover Art Archive*. To download, double-click a cover in the list or save it with the *Use cover* button. The cover is downloaded in the highest available quality. It is saved to the tracks only with the *Save tags* button, just like an image from a file. If the search fails, try a shorter album title or artist.\n\nThe dialog for adding a cover also opens when you double-click the empty album picture.",
         "burn_check": "Before burning, the files in the list are checked and a notice shows whether the disc can be burned or not.",
         "confirm": "Before each burn a summary is shown – the number and length of tracks, the drive and the speed – and burning starts only after you confirm. It protects against starting a write to a new disc by mistake. We recommend keeping this on.",
@@ -624,7 +632,7 @@ HELP = {
                     "sets how close to the maximum (0 dBFS) the loudest point of a track may get; the recommended −0.5 dBFS "
                     "prevents clipping. If you're not sure, keep the defaults of −14 LUFS and −0.5 dBFS. The track list shows each track's current loudness (*LUFS* column) and highest peak (*Peak* column); a peak of 0.0 is highlighted because the track may be clipping.",
         "verify": "After burning, the application reads the track list and CD-TEXT back from the disc and compares them with what should have been written.",
-        "meter_pos": "*Recording level position* sets where the level meter is shown on the *Recording* tab.\n\nIf *Left* is chosen in the *Tabs* settings, the position is ignored. In that case the recording level meter is always shown on the left below the tabs.",
+        "meter_pos": "*Position* sets where the level meter is shown on the *Recording* tab: *Horizontal*, *Vertical left* or *Vertical right*.\n\nIf *Left* is chosen on the *Tabs* sub-tab, the position is ignored. In that case the recording level meter is always shown on the left below the tabs.",
     },
 }
 

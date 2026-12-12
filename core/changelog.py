@@ -5,6 +5,14 @@ protože si je uživatel může změnit.
 """
 
 CHANGES = {
+    "2.02": [
+        "Přehrávač má tlumené pozadí průběhu a opakování úseku jde zapnout v libovolném pořadí.",
+        "Nastavení má novou podzáložku Úroveň záznamu.",
+        "Najetím myší na uříznutý text v seznamu uvidíte celý text.",
+        "Aktivní pole v označeném řádku je lépe vidět, ikony se přebarví se vzhledem.",
+        "Po zavření mechaniky se hned ukáže, že se disk načítá.",
+        "Instalátor nabízí aktualizaci nebo odinstalování přímo v průvodci.",
+    ],
     "2.01": [
         "Ukazatel úrovně záznamu je složený z hranatých ledek.",
         "Přehrávač se zapnutým opakováním přehrává dokola prvních nebo posledních 6 sekund.",

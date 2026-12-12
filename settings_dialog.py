@@ -69,8 +69,6 @@ class SettingsDialog(QDialog):
         self._meter_grp = QButtonGroup(self)
         for b in (self.meter_h, self.meter_l, self.meter_v):
             self._meter_grp.addButton(b)
-        gap = QWidget(); gap.setFixedHeight(8); f.addRow(gap)          # malá mezera nad pozicí úrovně
-        f.addRow(tr("Pozice úrovně záznamu:"), mrow)
         self.hide_banner = QCheckBox(tr("Skrýt záhlaví s animací"))
         self.hide_banner.setChecked(self.s.value("ui/hide_banner", "false") == "true")
         f.addRow("", self.hide_banner)
@@ -105,6 +103,9 @@ class SettingsDialog(QDialog):
         self.rec_all = QCheckBox(tr("Přidávat nahrané soubory do dalších záložek"))
         self.rec_all.setChecked(self.s.value("flow/rec_all", "false") == "true")
         tf.addRow("", ui.with_help(self.rec_all, "rec_all"))
+        # --- samostatná oblast: úroveň záznamu
+        lg = QWidget(); lf = QFormLayout(lg); lf.setContentsMargins(12, 12, 12, 12)
+        lf.addRow(tr("Pozice:"), mrow)
         # --- samostatná oblast: miniaplikace na ploše
         mg = QWidget(); mf = QFormLayout(mg); mf.setContentsMargins(12, 12, 12, 12)
         self.w_min = QCheckBox(tr("Při minimalizaci zobrazit miniaplikaci"))
@@ -125,8 +126,8 @@ class SettingsDialog(QDialog):
         self.w_top = QCheckBox(tr("Zobrazit navrchu"))
         self.w_top.setChecked(self.s.value("widget/top", "true") == "true")
         mf.addRow("", ui.with_help(self.w_top, "widget_top"))
-        # Záložky a Miniaplikace na vlastních podzáložkách – dialog je nižší
-        self.ui_tabs = sub_tabs((tg, tr("Záložky")), (mg, tr("Miniaplikace")))
+        # Záložky, Úroveň záznamu a Miniaplikace na vlastních podzáložkách – dialog je nižší
+        self.ui_tabs = sub_tabs((tg, tr("Záložky")), (lg, tr("Úroveň záznamu")), (mg, tr("Miniaplikace")))
         sp = QWidget(); sp.setFixedHeight(10); f.addRow(sp)       # malá mezera nad podzáložkami
         f.addRow(self.ui_tabs)
         self._page(g, title)
@@ -168,11 +169,11 @@ class SettingsDialog(QDialog):
         spot.setTextFormat(Qt.RichText); spot.setWordWrap(True); spot.setStyleSheet("color: #888780;")
         spot.setObjectName("spotNote")
         # návod, jak nastavit Spotify – pod otazníkem u popisu volby
-        from PySide6.QtWidgets import QToolButton, QToolTip
+        from PySide6.QtWidgets import QToolTip
         from PySide6.QtGui import QCursor
         guide = ui.bubble_html(tr(
             "Doporučujeme placený tarif <b>Spotify Premium</b> – je bez reklam a jen v něm lze nastavit nejvyšší kvalitu zvuku. Ve Spotify vypněte <b>Prolínání skladeb</b>, <b>Automix</b> a <b>Normalizaci hlasitosti</b>, kvalitu nastavte na <b>Velmi vysoká</b>. Hlasitost Spotify nastavte na 100 %. Klikněte na <b>Začít nahrávat</b>, pak ve Spotify spusťte album od první skladby. S vybraným zdrojem <b>Jen aplikace Spotify</b> se nenahrají žádné zvuky z jiných aplikací a operačního systému. Se zdrojem <b>Veškeré zvuky z počítače</b> se nahrává vše, co slyšíte."), 380)
-        sh = QToolButton(); sh.setText("?"); sh.setObjectName("helpBtn"); sh.setFixedSize(20, 20)
+        sh = ui._help_button_class()(); sh.setText("?"); sh.setObjectName("helpBtn"); sh.setFixedSize(22, 22); sh.setAttribute(Qt.WA_Hover)
         sh.setCursor(Qt.WhatsThisCursor); sh.setToolTip(guide)
         sh.clicked.connect(lambda: QToolTip.showText(QCursor.pos(), guide, sh))
         srow = QHBoxLayout(); srow.setSpacing(6); srow.setContentsMargins(0, 0, 0, 4); srow.addWidget(spot, 1); srow.addWidget(sh, 0, Qt.AlignTop)
