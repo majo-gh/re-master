@@ -1989,7 +1989,7 @@ class ListWindow(QWidget):
         elif self.side == "left":
             x = sf.right() + 1 - self.clip.W // 2
         else:
-            x = sf.right() + 2                         # rozpojená vpravo vedle okna
+            x = sf.right() + 1 - self.clip.W // 2     # rozpojená napůl přes pravý okraj okna
         self.clip.set_closed(bool(self.side))
         self.clip.move(x, sf.top() + (sf.height() - self.clip.H) // 2)
         self.clip.show()
