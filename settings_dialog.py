@@ -75,7 +75,7 @@ class SettingsDialog(QDialog):
         self.no_help.setChecked(self.s.value("ui/no_help", "false") == "true")
         f.addRow("", ui.with_help(self.no_help, "no_help"))
         # --- samostatná oblast: volby týkající se záložek
-        tg = QGroupBox(tr("Záložky")); tf = QFormLayout(tg)
+        tg = QWidget(); tf = QFormLayout(tg); tf.setContentsMargins(12, 12, 12, 12)
         self.tabs_top = QRadioButton(tr("Nahoře")); self.tabs_bottom = QRadioButton(tr("Dole"))
         self.tabs_left = QRadioButton(tr("Vlevo"))
         {"left": self.tabs_left, "bottom": self.tabs_bottom}.get(self.s.value("ui/tabs_pos", "top"), self.tabs_top).setChecked(True)
@@ -96,10 +96,8 @@ class SettingsDialog(QDialog):
         self.rec_all = QCheckBox(tr("Přidávat nahrané soubory do dalších záložek"))
         self.rec_all.setChecked(self.s.value("flow/rec_all", "false") == "true")
         tf.addRow("", ui.with_help(self.rec_all, "rec_all"))
-        sp = QWidget(); sp.setFixedHeight(10); f.addRow(sp)       # malá mezera nad oblastí Záložky
-        f.addRow(tg)
         # --- samostatná oblast: miniaplikace na ploše
-        mg = QGroupBox(tr("Miniaplikace")); mf = QFormLayout(mg)
+        mg = QWidget(); mf = QFormLayout(mg); mf.setContentsMargins(12, 12, 12, 12)
         self.w_min = QCheckBox(tr("Při minimalizaci zobrazit miniaplikaci"))
         self.w_min.setChecked(self.s.value("widget/on_min", "false") == "true")
         mf.addRow("", ui.with_help(self.w_min, "widget"))
@@ -118,8 +116,11 @@ class SettingsDialog(QDialog):
         self.w_top = QCheckBox(tr("Zobrazit navrchu"))
         self.w_top.setChecked(self.s.value("widget/top", "true") == "true")
         mf.addRow("", ui.with_help(self.w_top, "widget_top"))
-        sp = QWidget(); sp.setFixedHeight(10); f.addRow(sp)
-        f.addRow(mg)
+        # Záložky a Miniaplikace na vlastních podzáložkách – dialog je nižší
+        self.ui_tabs = QTabWidget()
+        self.ui_tabs.addTab(tg, tr("Záložky")); self.ui_tabs.addTab(mg, tr("Miniaplikace"))
+        sp = QWidget(); sp.setFixedHeight(10); f.addRow(sp)       # malá mezera nad podzáložkami
+        f.addRow(self.ui_tabs)
         self._page(g, title)
 
         # --- záznam
