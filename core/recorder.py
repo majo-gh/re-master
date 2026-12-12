@@ -10,7 +10,7 @@ import time
 
 import numpy as np
 
-from .i18n import tr
+from .i18n import tr, WARN
 
 from .audio_utils import SR, write_audio, trim_silence, safe_filename, peak_db, fmt_time
 from .splitter import TrackSplitter
@@ -22,12 +22,17 @@ SILENCE_DB = -60.0      # tišší zvuk se pro automatické zastavení počítá
 class Recorder:
     def __init__(self, out_dir, album="", year="", genre="", bits=16,
                  save_partial=False, min_length=30.0, start_number=1, source="spotify", app="", fmt=None,
-                 log=print, on_level=None, on_now_playing=None, on_saved=None, on_progress=None,
-                 stop_after_silence=0, on_silence_stop=None):
+                 log=print, on_level=None, on_levels=None, on_now_playing=None, on_saved=None, on_progress=None,
+                 stop_after_silence=0, on_silence_stop=None, auto_quiet=False, skip_dupes=False, skip_ads=False):
         self.out_dir = out_dir
         self.album, self.year, self.genre = album, year, genre
         self.bits = bits
         self.save_partial = save_partial
+        self.auto_quiet = auto_quiet    # přebuzenou skladbu (špičky nad 0 dBFS) před uložením ztišit
+        self.skip_ads = skip_ads        # reklamy neukládat (jen ohlásit v protokolu)
+        self.ads = 0; self.ads_time = 0.0; self._ad_since = None
+        self.premium_tip = False        # doporučení Spotify Premium jen jednou za záznam
+        self.skip_dupes = skip_dupes    # skladbu, která už je v cílové složce nahraná, znovu neukládat
         self.min_length = min_length
         self.number = start_number
         self.source = source
@@ -36,6 +41,7 @@ class Recorder:
         self.capture = None
         self.log = log
         self.on_level = on_level or (lambda d: None)
+        self.on_levels = on_levels or (lambda left, right: None)   # špička levého a pravého kanálu (dBFS)
         self.on_now_playing = on_now_playing or (lambda s: None)
         self.on_saved = on_saved or (lambda path: None)
         self.on_progress = on_progress or (lambda frac: None)
@@ -114,8 +120,9 @@ class Recorder:
                 self.log(tr("Upozornění: Přehrávající aplikace zatím neposílá do Windows název skladby. Spusťte přehrávání, jinak nebude známý název skladby."))
             now = None
         self.current = now
+        self._ad_change(now)
         self.splitter.set_initial_title(self._key(now))
-        if now:
+        if now and now != spotify_title.AD:
             self.log(tr("Skladba už hraje – první záznam bude neúplný. Pro celé skladby spusťte záznam před stiskem Play."))
         self.on_now_playing(self._label(now))
         self._open_stream()
@@ -139,6 +146,9 @@ class Recorder:
         self.splitter.finish(last_complete=complete)
         self.saver_q.put(None)
         self.threads[2].join(timeout=120)
+        self._ad_change(None)
+        if self.ads:
+            self.log(tr("Přeskočeno reklam: {n} (celkem {dur}).", n=self.ads, dur=fmt_time(self.ads_time)))
         self.log(tr("Záznam ukončen."))
 
     # ------------------------------------------------------------ vlákna
@@ -153,15 +163,36 @@ class Recorder:
         return "spotify" if self.source == "spotify" else (self.app if self.source == "app" else None)
 
     def _key(self, now):
+        if now == spotify_title.AD:
+            if not self.premium_tip:
+                self.premium_tip = True
+                self.log(WARN + (tr("Ve Spotify hraje reklama – přerušuje album. Pro nahrávání bez reklam a v nejvyšší kvalitě zvuku doporučujeme Spotify Premium.")
+                                 if self.source == "spotify" else
+                                 tr("Hraje reklama – přerušuje album. Pro nahrávání bez reklam doporučujeme placený tarif přehrávací služby.")))
+            if self.skip_ads:
+                return None
+            now = (tr("Reklama"), tr("Reklama"))
         if not now:
             return None
         k = f"{now[0]} - {now[1]}"
         self.titles[k] = now
         return k
 
-    @staticmethod
-    def _label(now):
+    def _label(self, now):
+        if now == spotify_title.AD:
+            return tr("Reklama – nenahrává se") if self.skip_ads else tr("Reklama")
         return f"{now[0]} – {now[1]}" if now else tr("(pozastaveno / nehraje hudba)")
+
+    def _ad_change(self, now):
+        """Začátek a konec reklamy: délku každé přeskočené reklamy zapíše do protokolu."""
+        if not self.skip_ads:
+            return
+        if now == spotify_title.AD and self._ad_since is None:
+            self._ad_since = time.monotonic()
+        elif now != spotify_title.AD and self._ad_since is not None:
+            dur = time.monotonic() - self._ad_since; self._ad_since = None
+            self.ads += 1; self.ads_time += dur
+            self.log(tr("Reklama přeskočena ({dur}) – do záznamu se nedostala.", dur=fmt_time(dur)))
 
     def _watch_title(self):
         from .media_session import track_progress
@@ -175,6 +206,7 @@ class Recorder:
             if now is False:
                 now = None
             if now != self.current:
+                self._ad_change(now)
                 self.current = now
                 self.q.put(("title", self._key(now)))
                 self.on_now_playing(self._label(now))
@@ -208,6 +240,7 @@ class Recorder:
                 x = rs.resample_chunk(x)
             lv = peak_db(x)
             self.on_level(lv)
+            self.on_levels(peak_db(x[:, 0]), peak_db(x[:, 1]))
             if lv > SILENCE_DB:
                 self._heard, self._last_sound = True, time.monotonic()
             if not self.current and lv < -90:
@@ -240,6 +273,21 @@ class Recorder:
             except Exception as e:
                 self.log(tr("Chyba při ukládání: {e}", e=e))
 
+    def _already(self, title, artist):
+        """Název souboru, pod kterým je stejná skladba (název + interpret) už v cílové složce, jinak None.
+        Číslo stopy na začátku názvu a velikost písmen se neberou v úvahu."""
+        import re
+        want = safe_filename(f"{title} - {artist}").casefold()
+        try:
+            names = os.listdir(self.out_dir)
+        except OSError:
+            return None
+        for f in sorted(names):
+            stem, ext = os.path.splitext(f)
+            if ext.lower() in (".flac", ".mp3") and re.sub(r"^\d+\.\s*", "", stem).casefold() == want:
+                return f
+        return None
+
     def _save(self, audio, key, partial):
         if key is None:
             return  # reklama / ticho mezi skladbami
@@ -252,6 +300,27 @@ class Recorder:
         if dur < self.min_length:
             self.log(tr("Vynechávám krátký úsek ({dur} s): {title}", dur=f"{dur:.1f}", title=title))
             return
+        same = self._already(title, artist)
+        if same:
+            if self.skip_dupes:
+                self.log(WARN + tr("Přeskakuji „{title}“ – už je nahraná jako {file}.", title=title, file=same))
+                return
+            self.log(WARN + tr("Pozor: „{title}“ už je nahraná jako {file} – ukládám znovu.", title=title, file=same))
+        # přebuzení: zachycený zvuk je s plovoucí čárkou, takže špičky nad 0 dBFS se dají zachránit
+        # rovnoměrným ztišením celé skladby (jinak by se při uložení uřízly)
+        pk = float(np.abs(y).max()) if len(y) else 0.0
+        if pk > 1.0:
+            from . import i18n
+            over = f"{20 * np.log10(pk):.1f}"
+            if i18n.LANG != "en":
+                over = over.replace(".", ",")
+            if self.auto_quiet:
+                y = y * (10 ** (-0.1 / 20) / pk)
+                self.log(WARN + tr("Skladba „{title}“ byla přebuzená o {db} dB – automaticky ztišena, bez zkreslení.",
+                            title=title, db=over))
+            else:
+                self.log(WARN + tr("Skladba „{title}“ je přebuzená o {db} dB – špičky nad 0 dBFS se při uložení uříznou.",
+                            title=title, db=over))
         name = safe_filename(f"{self.number:02d}. {title} - {artist}" if self.number else f"{title} - {artist}")
         path = os.path.join(self.out_dir, name + (".mp3" if self.fmt == "mp3" else ".flac"))
         write_audio(path, y, self.fmt)

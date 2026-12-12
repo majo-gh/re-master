@@ -96,7 +96,7 @@ def unit_ready(letter):
         b.sptd.CdbLength = 6                      # TEST UNIT READY = 00 00 00 00 00 00
         b.sptd.SenseInfoLength = 32
         b.sptd.DataIn = 2                         # SCSI_IOCTL_DATA_UNSPECIFIED
-        b.sptd.TimeOutValue = 5
+        b.sptd.TimeOutValue = 2                   # odpověď je okamžitá, i když se disk roztáčí
         b.sptd.SenseInfoOffset = SPTDWB.sense.offset
         ret = wintypes.DWORD()
         ok = k32.DeviceIoControl(h, 0x4D014, ctypes.byref(b), ctypes.sizeof(b), ctypes.byref(b), ctypes.sizeof(b),
@@ -122,6 +122,34 @@ def _loading(letter):
     return (key == 2 and asc == 0x04 and ascq in (0x00, 0x01, 0x07, 0x08)) or (key == 6 and asc == 0x28)
 
 
+_tray = {}      # písmeno -> (čas, kdy byla mechanika naposledy vidět otevřená)
+
+
+def _quick_state(letter):
+    """Rychlý stav přímo z mechaniky (TEST UNIT READY), bez čekání na Windows.
+    'open' = otevřená mechanika, 'loading' = disk se načítá (i chvíli po zavření mechaniky,
+    než ho mechanika začne hlásit), 'none' = zavřená bez disku. None = disk je připravený
+    nebo se mechaniky nejde zeptat – pak rozhodne IMAPI."""
+    import time
+    try:
+        r = unit_ready(letter)
+    except Exception:
+        return None
+    if not r or r[0]:
+        return None
+    _, key, asc, ascq = r
+    if (key == 2 and asc == 0x04 and ascq in (0x00, 0x01, 0x07, 0x08)) or (key == 6 and asc == 0x28):
+        return dict(state="loading", media="", seconds=0)
+    if key == 2 and asc == 0x3A:                       # žádné médium
+        if ascq == 0x02:                               # mechanika je otevřená
+            _tray[letter] = time.monotonic()
+            return dict(state="open", media="", seconds=0)
+        if time.monotonic() - _tray.get(letter, -99) < 8:
+            return dict(state="loading", media="", seconds=0)   # právě zavřená – disk se teprve roztáčí
+        return dict(state="none", media="", seconds=0)
+    return None
+
+
 def media_status(letter, data=False):
     """Stav disku v mechanice.
 
@@ -132,6 +160,9 @@ def media_status(letter, data=False):
     data=True: MP3 disk – vhodná jsou i DVD a BD; bytes = volné místo v bajtech, kind = CD/DVD/BD."""
     if sys.platform != "win32":
         return dict(state="unknown", media="", seconds=0)
+    quick = _quick_state(letter)
+    if quick is not None:                 # mechanika odpověděla hned – dotaz přes Windows (IMAPI) by se
+        return quick                      # při roztáčení disku zasekl na mnoho sekund a nic by se neukázalo
     try:
         import comtypes.client as cc
         rec = _recorder(letter)

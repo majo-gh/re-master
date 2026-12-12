@@ -1,7 +1,7 @@
 """Dialog Nastavení: vzhled, jazyk, zdroj záznamu, vypalovací nástroj a zvuková oznámení."""
 import os
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QLineEdit, QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QGroupBox,
                                QHBoxLayout, QLabel, QPushButton, QRadioButton, QSlider, QVBoxLayout, QWidget)
 
@@ -54,12 +54,13 @@ class SettingsDialog(QDialog):
         f.addRow(tr("Jazyk:"), self.lang)
         self.meter_h = QRadioButton(tr("Vodorovná")); self.meter_l = QRadioButton(tr("Svislá vlevo"))
         self.meter_v = QRadioButton(tr("Svislá vpravo"))
-        {"horizontal": self.meter_h, "left": self.meter_l}.get(self.s.value("rec/meter", "vertical"), self.meter_v).setChecked(True)
+        {"horizontal": self.meter_h, "left": self.meter_l}.get(self.s.value("rec/meter", "horizontal"), self.meter_v).setChecked(True)
         mrow = QHBoxLayout(); mrow.addWidget(self.meter_h); mrow.addWidget(self.meter_l); mrow.addWidget(self.meter_v); mrow.addStretch(1)
         from PySide6.QtWidgets import QButtonGroup
         self._meter_grp = QButtonGroup(self)
         for b in (self.meter_h, self.meter_l, self.meter_v):
             self._meter_grp.addButton(b)
+        gap = QWidget(); gap.setFixedHeight(8); f.addRow(gap)          # malá mezera nad pozicí úrovně
         f.addRow(tr("Pozice úrovně záznamu:"), mrow)
         self.hide_banner = QCheckBox(tr("Skrýt záhlaví s animací"))
         self.hide_banner.setChecked(self.s.value("ui/hide_banner", "false") == "true")
@@ -70,6 +71,9 @@ class SettingsDialog(QDialog):
         self.tray = QCheckBox(tr("Při zavření minimalizovat do oznamovací oblasti"))
         self.tray.setChecked(self.s.value("ui/tray", "false") == "true")
         f.addRow("", ui.with_help(self.tray, "tray"))
+        self.no_help = QCheckBox(tr("Nezobrazovat kontextovou nápovědu"))
+        self.no_help.setChecked(self.s.value("ui/no_help", "false") == "true")
+        f.addRow("", ui.with_help(self.no_help, "no_help"))
         # --- samostatná oblast: volby týkající se záložek
         tg = QGroupBox(tr("Záložky")); tf = QFormLayout(tg)
         self.tabs_top = QRadioButton(tr("Nahoře")); self.tabs_bottom = QRadioButton(tr("Dole"))
@@ -83,6 +87,9 @@ class SettingsDialog(QDialog):
         self.remember = QCheckBox(tr("Pamatovat si přidané soubory v záložkách"))
         self.remember.setChecked(self.s.value("ui/remember_files", "true") == "true")
         tf.addRow("", ui.with_help(self.remember, "remember"))
+        self.header_sort = QCheckBox(tr("Vypnout řazení sloupců"))
+        self.header_sort.setChecked(self.s.value("ui/header_sort", "true") != "true")
+        tf.addRow("", ui.with_help(self.header_sort, "header_sort"))
         self.chain = QCheckBox(tr("Přidávat zpracované soubory do dalších záložek"))
         self.chain.setChecked(self.s.value("flow/chain", "true") == "true")
         tf.addRow("", ui.with_help(self.chain, "chain"))
@@ -130,9 +137,13 @@ class SettingsDialog(QDialog):
         else:
             self.source.setCurrentIndex(max(0, self.source.findData(src)))
         f.addRow(tr("Zdroj zvuku:"), self.source)
+        self.auto_quiet = QCheckBox(tr("Automaticky ztišit přebuzenou skladbu"))
+        self.auto_quiet.setChecked(self.s.value("rec/auto_quiet", "false") == "true")
+        self.skip_ads = QCheckBox(tr("Nenahrávat reklamy"))
+        self.skip_ads.setChecked(self.s.value("rec/skip_ads", "false") == "true")
         # výběr aplikace (jen pro zdroj „Jen vybraná aplikace“)
         self.app = QComboBox(); self.app.setMinimumWidth(320)
-        refresh = QPushButton("⟳"); refresh.setFixedWidth(32); refresh.setToolTip(tr("Obnovit seznam aplikací"))
+        refresh = QPushButton("⟳"); refresh.setFixedWidth(32); refresh.setToolTip(tr("Obnoví seznam aplikací pro záznam."))
         refresh.clicked.connect(self.load_apps)
         arow = QHBoxLayout(); arow.addWidget(self.app, 1); arow.addWidget(refresh)
         self.app_lbl = QLabel(tr("Aplikace:"))
@@ -144,18 +155,18 @@ class SettingsDialog(QDialog):
         self.source.currentIndexChanged.connect(self._source_changed)
         self.load_apps()
         self._source_changed()
-        spot = QLabel("<p style='margin:0 0 10px 0;'>" + tr("<b>Jen aplikace Spotify</b> - nahrává se pouze zvuk z aplikace Spotify, ostatní zvuky z počítače a ostatních aplikací se do záznamu nedostanou. Názvy skladeb se čtou přímo z aplikace Spotify.") + "</p>")
+        spot = WrapLabel("<p style='margin:0;'>" + tr("<b>Jen aplikace Spotify</b> - nahrává se pouze zvuk z aplikace Spotify, ostatní zvuky z počítače a ostatních aplikací se do záznamu nedostanou. Názvy skladeb se čtou přímo z aplikace Spotify.") + "</p>")
         spot.setTextFormat(Qt.RichText); spot.setWordWrap(True); spot.setStyleSheet("color: #888780;")
         spot.setObjectName("spotNote")
         # návod, jak nastavit Spotify – pod otazníkem u popisu volby
         from PySide6.QtWidgets import QToolButton, QToolTip
         from PySide6.QtGui import QCursor
         guide = ui.bubble_html(tr(
-            "Doporučujeme placený tarif Spotify Premium – je bez reklam a jen v něm lze nastavit nejvyšší kvalitu zvuku. Ve Spotify vypněte <b>Prolínání skladeb</b>, <b>Automix</b> a <b>Normalizaci hlasitosti</b>, kvalitu nastavte na <b>Velmi vysoká</b>. Hlasitost Spotify nastavte na 100 %. Klikněte na <b>Začít nahrávat</b>, pak ve Spotify spusťte album od první skladby. S vybraným zdrojem <b>Jen aplikace Spotify</b> se nenahrají žádné jiné zvuky z jiných aplikací a operačního systému. Se zdrojem <b>Veškeré zvuky z počítače</b> během záznamu nepouštějte jiné zvuky, jinak budou součástí záznamu."), 380)
+            "Doporučujeme placený tarif <b>Spotify Premium</b> – je bez reklam a jen v něm lze nastavit nejvyšší kvalitu zvuku. Ve Spotify vypněte <b>Prolínání skladeb</b>, <b>Automix</b> a <b>Normalizaci hlasitosti</b>, kvalitu nastavte na <b>Velmi vysoká</b>. Hlasitost Spotify nastavte na 100 %. Klikněte na <b>Začít nahrávat</b>, pak ve Spotify spusťte album od první skladby. S vybraným zdrojem <b>Jen aplikace Spotify</b> se nenahrají žádné zvuky z jiných aplikací a operačního systému. Se zdrojem <b>Veškeré zvuky z počítače</b> se nahrává vše, co slyšíte."), 380)
         sh = QToolButton(); sh.setText("?"); sh.setObjectName("helpBtn"); sh.setFixedSize(20, 20)
         sh.setCursor(Qt.WhatsThisCursor); sh.setToolTip(guide)
         sh.clicked.connect(lambda: QToolTip.showText(QCursor.pos(), guide, sh))
-        srow = QHBoxLayout(); srow.setSpacing(6); srow.addWidget(spot, 1); srow.addWidget(sh, 0, Qt.AlignTop)
+        srow = QHBoxLayout(); srow.setSpacing(6); srow.setContentsMargins(0, 0, 0, 4); srow.addWidget(spot, 1); srow.addWidget(sh, 0, Qt.AlignTop)
         f.addRow(srow)
         lines = [tr("<b>Jen vybraná aplikace</b> - nahrává se pouze zvuk z vybrané aplikace (např. Deezer, Apple Music, Tidal nebo webový prohlížeč), ostatní zvuky z počítače se do záznamu nedostanou."),
                  tr("<b>Veškeré zvuky z počítače</b> - nahrává se vše, co v počítači přehrajete. Proto během záznamu nepouštějte jiné zvuky či aplikace."),
@@ -164,10 +175,28 @@ class SettingsDialog(QDialog):
         html = "".join(f"<p style='margin:0 0 10px 0;'>{l}</p>" for l in lines)
         if not supported():
             html += "<p style='margin:0;'>" + tr("Volby <b>Jen aplikace Spotify</b> a <b>Jen vybraná aplikace</b> jsou dostupné pouze pro operační systém Windows 11.") + "</p>"
-        note = QLabel(html)
+        note = WrapLabel(html)
         note.setTextFormat(Qt.RichText)
         note.setWordWrap(True); note.setStyleSheet("color: #888780;")
         f.addRow(note)
+        # volby ukládání nahraných skladeb – společná sekce
+        sp = QWidget(); sp.setFixedHeight(6); f.addRow(sp)       # mezera nad oblastí Úpravy skladeb
+        box = QGroupBox(tr("Úpravy skladeb")); bl = QVBoxLayout(box); bl.setSpacing(6)
+        bl.addLayout(ui.with_help(self.auto_quiet, "auto_quiet"))
+        bl.addLayout(ui.with_help(self.skip_ads, "skip_ads"))
+        link = (f"<a href='https://www.spotify.com/premium/' style='color:{ui.accent()}; text-decoration:underline;'>"
+                f"<b>Spotify Premium</b></a>")
+        prem = QLabel(tr("Reklamy přerušují album a snižují kvalitu záznamu. Pro nahrávání bez reklam a v nejvyšší kvalitě zvuku doporučujeme {link}.", link=link))
+        prem.setTextFormat(Qt.RichText); prem.setWordWrap(True); prem.setOpenExternalLinks(True)
+        prem.setToolTip("https://www.spotify.com/premium/")
+        prem.setStyleSheet("color: #888780; margin-left: 24px;")
+        bl.addWidget(prem)
+        f.addRow(box)
+        # stejné upozornění jako v okně O aplikaci
+        sp = QWidget(); sp.setFixedHeight(6); f.addRow(sp)
+        legal = QLabel(tr("Záznam ze streamovacích služeb používejte jen pro soukromou potřebu. Podmínky většiny streamovacích služeb nahrávání nepovolují. Vytvořené záznamy nebo média prosím nešiřte dále."))
+        legal.setWordWrap(True); legal.setStyleSheet("color: #888780;")
+        f.addRow(legal)
         self._page(g, title)
 
         # --- vypalování
@@ -176,7 +205,7 @@ class SettingsDialog(QDialog):
         from PySide6.QtWidgets import QToolButton
         self.drive = QComboBox()
         rb = QToolButton(); rb.setText("⟳"); rb.setObjectName("refreshBtn"); rb.setFixedSize(28, 26)
-        rb.setToolTip(ui.bubble(tr("Znovu načíst mechaniky (např. po připojení externí vypalovačky).")))
+        rb.setToolTip(ui.bubble(tr("Znovu načte mechaniky (např. po připojení externí vypalovačky).")))
         rb.clicked.connect(self.load_drives)
         drow = QHBoxLayout(); drow.addWidget(self.drive, 1); drow.addWidget(rb)
         f.addRow(tr("Mechanika:"), drow)
@@ -189,8 +218,11 @@ class SettingsDialog(QDialog):
         self.confirm = QCheckBox(tr("Před vypálením zobrazit potvrzení"))
         self.confirm.setChecked(self.s.value("cd/confirm", "true") == "true")
         f.addRow("", ui.with_help(self.confirm, "confirm"))
+        self.burn_check = QCheckBox(tr("Před vypálením zkontrolovat skladby"))
+        self.burn_check.setChecked(self.s.value("cd/check", "true") == "true")
+        f.addRow("", ui.with_help(self.burn_check, "burn_check"))
         self.burner = QComboBox()
-        self.burner.addItem(tr("Vestavěná aplikace (CDRDAO)"), "cdrdao")
+        self.burner.addItem(tr("Vestavěný modul (CDRDAO)"), "cdrdao")
         self.burner.addItem(tr("Externí aplikace ImgBurn") + ("" if find_imgburn() else tr(" (není nainstalována)")), "imgburn")
         if not find_cdrdao():
             self.burner.model().item(0).setEnabled(False)
@@ -204,12 +236,12 @@ class SettingsDialog(QDialog):
         gap = QWidget(); gap.setFixedHeight(14); f.addRow(gap)     # odsazení od mechaniky a pracovní složky
         f.addRow(tr("Vypalovat pomocí:"), self.burner)
         desc = QLabel(
-            "<b>" + tr("Vestavěná aplikace (CDRDAO)") + "</b> – " +
-            tr("je součástí Re-Master. Vypaluje v režimu Disc-At-Once, zapisuje CD-TEXT, umí libovolné mezery mezi skladbami, "
+            "<b>" + tr("Vestavěný modul (CDRDAO)") + "</b> – " +
+            tr("je součástí aplikace. Vypaluje v režimu Disc-At-Once, zapisuje CD-TEXT, umí libovolné mezery mezi skladbami, "
                "test zápisu i kontrolu po vypálení. Průběh vidíte přímo v aplikaci.") + "<br><br>" +
             "<b>" + tr("Externí aplikace ImgBurn") + "</b> – " +
             tr("samostatný program zdarma, který je potřeba nainstalovat. Vypaluje ve vlastním okně podle připraveného obrazu CD. "
-               "Hodí se jako záloha, pokud by vestavěná aplikace s vaší mechanikou nefungovala.") +
+               "Hodí se jako záloha, pokud by vestavěný modul s vaší mechanikou nefungoval.") +
             f' <a style="color:{ui.accent()};" href="https://www.imgburn.com/index.php?act=download">' + tr("Stáhnout ImgBurn") + "</a>")
         desc.setTextFormat(Qt.RichText); desc.setOpenExternalLinks(True)
         desc.setWordWrap(True); desc.setStyleSheet("color: #888780;")
@@ -241,6 +273,34 @@ class SettingsDialog(QDialog):
         hint = QLabel(tr("Vlastní zvuk musí být soubor ve formátu WAV."))
         hint.setStyleSheet("color: #888780;")
         f.addRow(hint)
+        self._page(g, title)
+
+        # --- klávesové zkratky
+        from core import shortcuts as sc
+        g = QWidget(); v = QVBoxLayout(g); title = tr("Klávesové zkratky")
+        self.key_edits = {}
+        self.key_tabs = QTabWidget()          # Přehrávač / Seznamy skladeb na vlastních záložkách – dialog je nižší
+        for grp, name in sc.GROUPS:
+            box = QWidget(); f = QFormLayout(box); f.setContentsMargins(12, 12, 12, 12)
+            for a, ag, desc, default in sc.ACTIONS:
+                if ag != grp:
+                    continue
+                ed = KeyEdit(sc.key(a)); ed.changed.connect(lambda k, a=a: self._key_set(a, k))
+                rst = QPushButton("↺"); rst.setFixedWidth(34)
+                rst.setToolTip(tr("Vrátí výchozí klávesovou zkratku: {k}", k=sc.pretty(default)))
+                rst.clicked.connect(lambda _=False, a=a: self._key_set(a, sc.DEFAULTS[a]))
+                row = QHBoxLayout(); row.addWidget(ed); row.addWidget(rst); row.addStretch(1)
+                f.addRow(QLabel(tr(desc) + ":"), row)
+                self.key_edits[a] = ed
+            self.key_tabs.addTab(box, tr(name))
+        v.addWidget(self.key_tabs)
+        v.addSpacing(14)                   # tlačítko platí pro obě části, ne jen pro seznamy
+        self.key_msg = QLabel(""); self.key_msg.setStyleSheet("color: #F0A04B;"); self.key_msg.hide()
+        v.addWidget(self.key_msg)
+        ball = QPushButton(tr("Obnovit výchozí klávesy"))
+        ball.clicked.connect(lambda: [self._key_set(a, d) for a, d in sc.DEFAULTS.items()])
+        row = QHBoxLayout(); row.addWidget(ball); row.addWidget(ui.help_button("shortcuts")); row.addStretch(1)
+        v.addLayout(row)
         self._page(g, title)
 
         # --- aktualizace
@@ -276,8 +336,40 @@ class SettingsDialog(QDialog):
         for l in self.findChildren(QLabel):
             if l.wordWrap():
                 l.setMinimumWidth(554 if l.objectName() == "spotNote" else 580)
-                l.setMinimumHeight(l.heightForWidth(l.minimumWidth()))
-        self.adjustSize()
+                if not isinstance(l, WrapLabel):
+                    l.setMinimumHeight(l.heightForWidth(l.minimumWidth()))
+                # text nahoru: ve širším okně má méně řádků a zbylé místo nesmí vzniknout nad ním (mezera mezi odstavci)
+                l.setAlignment((l.alignment() & Qt.AlignHorizontal_Mask) | Qt.AlignTop)
+        # výška okna podle obsahu právě otevřené záložky (bez prázdného místa dole u kratších záložek)
+        self._width = None
+        self.tabs.currentChanged.connect(self._fit_tab)
+        self.key_tabs.currentChanged.connect(self._fit_tab)
+        self._fit_tab()
+
+    def _fit_tab(self, *_):
+        """Okno má výšku jen podle obsahu otevřené záložky; šířka zůstává stejná pro všechny."""
+        from PySide6.QtWidgets import QSizePolicy
+        if self._width is None:
+            self.adjustSize(); self._width = self.width()     # šířka podle nejširší záložky
+        for tabs in (self.tabs, self.key_tabs):
+            for i in range(tabs.count()):
+                pol = QSizePolicy.Preferred if i == tabs.currentIndex() else QSizePolicy.Ignored
+                tabs.widget(i).setSizePolicy(pol, pol)
+            tabs.updateGeometry()
+        from PySide6.QtCore import QTimer
+        QTimer.singleShot(0, self._fit_now)
+
+    def _fit_now(self):
+        w = self.key_tabs
+        while w is not None and w is not self:      # vnořené záložky: přepočítat všechny úrovně
+            if w.layout() is not None:
+                w.layout().invalidate()
+            w.updateGeometry(); w = w.parentWidget()
+        lay = self.layout()
+        lay.invalidate(); lay.activate()
+        self.setMinimumHeight(0)
+        h = lay.totalMinimumSize().height() if hasattr(lay, "totalMinimumSize") else lay.minimumSize().height()
+        self.resize(self._width, h)
 
     def showEvent(self, e):
         import sys as _sys
@@ -303,6 +395,21 @@ class SettingsDialog(QDialog):
         w.layout().setContentsMargins(0, 0, 0, 0)
         v.addWidget(w); v.addStretch(1)
         self.tabs.addTab(page, title)
+
+    def _key_set(self, action, k):
+        """Nová klávesa akce; klávesu, kterou už ve stejné skupině používá jiná akce, nepřijme."""
+        from core import shortcuts as sc
+        grp = next(g for a, g, _, _ in sc.ACTIONS if a == action)
+        other = next((a for a, g, _, _ in sc.ACTIONS
+                      if g == grp and a != action and k and self.key_edits[a].key == k), None)
+        if other:
+            self.key_msg.setText(tr("Klávesu {k} už používá: {a}. Nastavte jinou klávesu.",
+                                    k=sc.pretty(k), a=sc.label(other)))
+            self.key_msg.show()
+            self.key_edits[action].set_key(self.key_edits[action].key)
+            return
+        self.key_msg.hide()
+        self.key_edits[action].set_key(k)
 
     def _custom(self, combo):
         if combo.currentData() != CUSTOM:
@@ -341,6 +448,10 @@ class SettingsDialog(QDialog):
 
     def save(self):
         self.s.setValue("rec/source", self.source.currentData())
+        from core import shortcuts as sc
+        sc.set_keys({a: ed.key for a, ed in self.key_edits.items()})
+        self.s.setValue("rec/auto_quiet", "true" if self.auto_quiet.isChecked() else "false")
+        self.s.setValue("rec/skip_ads", "true" if self.skip_ads.isChecked() else "false")
         self.s.setValue("rec/meter", "horizontal" if self.meter_h.isChecked() else "left" if self.meter_l.isChecked() else "vertical")
         if self.app.currentData():
             self.s.setValue("rec/app", self.app.currentData())
@@ -350,6 +461,7 @@ class SettingsDialog(QDialog):
         if self.work.text().strip():
             self.s.setValue("cd/work", self.work.text().strip())
         self.s.setValue("cd/confirm", "true" if self.confirm.isChecked() else "false")
+        self.s.setValue("cd/check", "true" if self.burn_check.isChecked() else "false")
         self.s.setValue("upd/days", self.upd.currentData())
         self.s.setValue("ui/hide_banner", "true" if self.hide_banner.isChecked() else "false")
         self.s.setValue("flow/chain", "true" if self.chain.isChecked() else "false")
@@ -362,9 +474,85 @@ class SettingsDialog(QDialog):
         self.s.setValue("widget/compact", "true" if self.w_compact.isChecked() else "false")
         self.s.setValue("widget/transparency", self.w_op.value())
         self.s.setValue("widget/top", "true" if self.w_top.isChecked() else "false")
+        self.s.setValue("ui/header_sort", "false" if self.header_sort.isChecked() else "true")
+        self.s.setValue("ui/no_help", "true" if self.no_help.isChecked() else "false")
         self.s.setValue("ui/remember_files", "true" if self.remember.isChecked() else "false")
         for ev, c in self.snd.items():
             self.s.setValue(f"notify/{ev}", c.currentData() if c.currentData() != CUSTOM else "")
+        self.s.sync()
+        import sys as _sys
+        _sys.modules[type(self.main).__module__].refresh_key_tips(self.main)   # klávesy a řazení v textech hned
         self.accept()
         self.main.apply_settings(theme="dark" if self.dark.isChecked() else "gray" if self.gray.isChecked() else "light",
                                  lang=self.lang.currentData(), accent_name=self.accent.currentData())
+
+
+class WrapLabel(QLabel):
+    """Zalomený popisek, jehož výška přesně odpovídá textu při skutečné šířce
+    (QLabel u textu s tučným písmem počítal o řádek víc a pod textem zůstávala mezera)."""
+
+    def hasHeightForWidth(self):
+        return True
+
+    def heightForWidth(self, w):
+        from PySide6.QtGui import QTextDocument
+        doc = QTextDocument(); doc.setDefaultFont(self.font()); doc.setDocumentMargin(0)
+        doc.setHtml(self.text()); doc.setTextWidth(w)
+        return int(doc.size().height() + 0.99)
+
+    def sizeHint(self):
+        sh = super().sizeHint()
+        sh.setHeight(self.heightForWidth(self.width() if self.width() > 50 else sh.width()))
+        return sh
+
+    def minimumSizeHint(self):
+        return self.sizeHint().__class__(super().minimumSizeHint().width(), self.heightForWidth(max(self.width(), 554)))
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        h = self.heightForWidth(self.width())
+        if self.minimumHeight() != h:
+            self.setMinimumHeight(h); self.setMaximumHeight(h)
+
+
+class KeyEdit(QPushButton):
+    """Pole pro klávesu: klikněte a stiskněte novou klávesu (i s Shift / Ctrl / Alt)."""
+    changed = Signal(str)
+
+    def __init__(self, key):
+        super().__init__()
+        self.setMinimumWidth(170); self.setCheckable(True)
+        self.setToolTip(tr("Klikněte a stiskněte novou klávesu."))
+        self.toggled.connect(self._toggled)
+        self.set_key(key)
+
+    def set_key(self, key):
+        from core import shortcuts as sc
+        self.key = key
+        self.setChecked(False)
+        self.setText(sc.pretty(key))
+
+    def _toggled(self, on):
+        if on:
+            self.setText(tr("Stiskněte klávesu…"))
+            self.grabKeyboard()
+        else:
+            from core import shortcuts as sc
+            self.releaseKeyboard()
+            self.setText(sc.pretty(self.key))
+
+    def event(self, e):
+        from PySide6.QtCore import QEvent
+        if self.isChecked() and e.type() == QEvent.KeyPress:      # i Tab a Esc jsou platné klávesy
+            from core import shortcuts as sc
+            k = sc.from_event(e)
+            if k:
+                self.releaseKeyboard()
+                self.changed.emit(k)
+            return True
+        return super().event(e)
+
+    def focusOutEvent(self, e):
+        if self.isChecked():
+            self.set_key(self.key)             # kliknutí jinam = beze změny
+        super().focusOutEvent(e)

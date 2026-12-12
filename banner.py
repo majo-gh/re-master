@@ -57,6 +57,7 @@ class Banner(QWidget):
         self.busy = {m: False for m in self.MODES}
         self.text = {"rec": tr("Připraveno k záznamu"), "rm": tr("Připraveno k remasteru"),
                      "tag": tr("Připraveno k úpravě tagů"), "cd": tr("Vložte prázdné médium CD-R.")}
+        self.ready = dict(self.text)       # výchozí texty pro návrat po smazání protokolu
         self.state = {m: "normal" for m in self.MODES}   # normal / done / error
         self.frac = {m: None for m in self.MODES}
         self.cap = None          # obsazení vloženého média: dict(parts=[podíly skladeb], label=text, over=bool)
@@ -97,6 +98,11 @@ class Banner(QWidget):
         """Zaplnění vloženého disku skladbami (jen v klidu; při vypalování se ukazuje průběh)."""
         self.cap = cap
         self.update()
+
+    def reset_status(self, mode):
+        """Výchozí text záhlaví (např. po smazání protokolu); během probíhající práce se nemění."""
+        if not self.busy.get(mode):
+            self.set_status(mode, self.ready[mode])
 
     def set_status(self, mode, text, frac=None, state="normal"):
         self.text[mode] = text
@@ -477,7 +483,7 @@ class Header(QWidget):
         self.btn = QToolButton()
         self.btn.setObjectName("settingsBtn")
         self.btn.setToolButtonStyle(Qt.ToolButtonIconOnly)      # jen ikona nabídky (☰), název v popisku
-        self.btn.setToolTip(tr("Nabídka"))
+        self.btn.setToolTip(tr("Menu"))
         from PySide6.QtCore import QSize
         self.btn.setIconSize(QSize(18, 18))
         self.btn.setPopupMode(QToolButton.InstantPopup)
@@ -500,7 +506,16 @@ class Header(QWidget):
         a = QAction(tr("Podpořit autora…"), menu); a.triggered.connect(open_support); menu.addAction(a)
         a = QAction(tr("O aplikaci"), menu); a.triggered.connect(on_about); menu.addAction(a)
         self.btn.setMenu(menu)
+        # svítící ikona vypnutí: po skončení záznamu se vypne počítač (kliknutím se volba zruší)
+        self.power = QToolButton(); self.power.setObjectName("powerBtn")
+        self.power.setToolButtonStyle(Qt.ToolButtonIconOnly); self.power.setIconSize(QSize(18, 18))
+        self.power.setToolTip(tr("Po skončení záznamu bude počítač automaticky vypnut."))
+        self.power.setCursor(Qt.PointingHandCursor); self.power.hide()
+        lay.addWidget(self.power); lay.addSpacing(6)
         lay.addWidget(self.btn)
+
+    def set_shutdown(self, on):
+        self.power.setVisible(bool(on))
 
     def set_icons_only(self, on):
         """Tlačítko nabídky má vždy jen ikonu – volba Jen ikony se týká záložek."""
@@ -509,6 +524,7 @@ class Header(QWidget):
         self.logo.set_theme(theme, accent)
         self.steps.set_theme(theme)
         self.btn.setIcon(tab_icon("menu", accent_colors(theme, accent or getattr(self, "_accent", "green"))[0]))
+        self.power.setIcon(tab_icon("power", "#E8833A"))
         if accent:
             self._accent = accent
 
@@ -557,6 +573,20 @@ def tab_icon(kind, color, busy=False, size=18):
         path = QPainterPath(QPointF(3, 3.5)); path.lineTo(11.5, 9); path.lineTo(3, 14.5); path.closeSubpath()
         p.drawPath(path)
         p.drawLine(QPointF(14.5, 3.5), QPointF(14.5, 14.5))
+    elif kind in ("volume", "mute"):             # reproduktor (+ vlny, nebo křížek při ztlumení)
+        path = QPainterPath(QPointF(2.5, 7)); path.lineTo(5.5, 7); path.lineTo(9.5, 3.5); path.lineTo(9.5, 14.5)
+        path.lineTo(5.5, 11); path.lineTo(2.5, 11); path.closeSubpath()
+        p.drawPath(path)
+        if kind == "volume":
+            p.drawArc(QRectF(8, 6, 6, 6), -60 * 16, 120 * 16)
+            p.drawArc(QRectF(7.5, 3.5, 9.5, 11), -60 * 16, 120 * 16)
+        else:
+            p.drawLine(QPointF(12, 6.5), QPointF(16.5, 11.5)); p.drawLine(QPointF(16.5, 6.5), QPointF(12, 11.5))
+    elif kind == "repeat":                       # dvě šipky do kruhu – opakovat
+        p.drawArc(QRectF(2.5, 3.5, 13, 11), 30 * 16, 150 * 16)
+        p.drawArc(QRectF(2.5, 3.5, 13, 11), 210 * 16, 150 * 16)
+        p.drawLine(QPointF(15.2, 6), QPointF(15.2, 3)); p.drawLine(QPointF(15.2, 6), QPointF(12.2, 6.2))
+        p.drawLine(QPointF(2.8, 12), QPointF(2.8, 15)); p.drawLine(QPointF(2.8, 12), QPointF(5.8, 11.8))
     elif kind == "pause":                        # dva plné sloupky – pozastavení
         p.setBrush(col); p.drawRoundedRect(QRectF(4.5, 4, 3.4, 10), 1, 1); p.drawRoundedRect(QRectF(10.1, 4, 3.4, 10), 1, 1)
     elif kind == "record":                       # plné kolečko – nahrávání
@@ -580,6 +610,9 @@ def tab_icon(kind, color, busy=False, size=18):
         path.lineTo(4, 15.5); path.closeSubpath(); p.drawPath(path)
         p.drawLine(QPointF(11, 2.5), QPointF(11, 6)); p.drawLine(QPointF(11, 6), QPointF(14.5, 6))
         p.drawEllipse(QPointF(9.2, 10.7), 3, 3); p.setBrush(col); p.drawEllipse(QPointF(9.2, 10.7), 0.8, 0.8)
+    elif kind == "power":                        # vypínač: přerušený kruh se svislou čárkou
+        p.drawArc(QRectF(3, 3.5, 12, 12), 125 * 16, 290 * 16)
+        p.drawLine(QPointF(9, 2), QPointF(9, 8.5))
     elif kind == "menu":                         # tři vodorovné čárky – nabídka
         for y in (4.5, 9, 13.5):
             p.drawLine(QPointF(3, y), QPointF(15, y))

@@ -38,9 +38,14 @@ def _spotify_titles():
     return titles
 
 
+AD = "ad"      # hraje reklama (Spotify Free)
+
+
 def parse_title(t):
-    """Vrátí (interpret, název) nebo None, pokud nehraje hudba."""
-    if not t or t.startswith("Spotify") or t in ("Advertisement", "Reklama") or " - " not in t:
+    """Vrátí (interpret, název), AD (reklama) nebo None, pokud nehraje hudba."""
+    if t in ("Advertisement", "Reklama"):
+        return AD
+    if not t or t.startswith("Spotify") or " - " not in t:
         return None
     artist, title = t.split(" - ", 1)
     artist, title = artist.strip(), title.strip()
@@ -54,8 +59,13 @@ def current_track():
     titles = _spotify_titles()
     if not titles:
         return False
+    ad = False
     for t in titles:
         r = parse_title(t)
-        if r:
+        if r == AD:
+            ad = True
+        elif r:
             return r
+    if ad:
+        return AD
     return None
