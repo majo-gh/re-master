@@ -1,19 +1,49 @@
 """Sedmipásmový ekvalizér pro remastering (filtry podle RBJ Audio EQ Cookbook)."""
 import numpy as np
 
-BANDS = (60, 150, 400, 1000, 2400, 6000, 15000)     # Hz; krajní pásma jsou šelfy, ostatní zvony
+# sady pásem podle Nastavení (3, 5 nebo 7): kmitočty v Hz a šířka zvonů (Q); krajní pásma jsou šelfy
+SETS = {
+    3: ((100, 1000, 10000), 0.7),
+    5: ((60, 250, 1000, 4000, 12000), 0.9),
+    7: ((60, 150, 400, 1000, 2400, 6000, 15000), 1.0),
+}
+BANDS = SETS[7][0]
 Q = 1.0
 MAX_DB = 12.0
 
-# předvolby: název (k překladu) -> zisky pásem v dB
-PRESETS = (
-    ("Rovně", (0, 0, 0, 0, 0, 0, 0)),
-    ("Více basů", (4, 2.5, 0, 0, 0, 0, 0)),
-    ("Jasnější", (0, 0, 0, 0, 1, 3, 4)),
-    ("Zvýraznit zpěv", (-2, -1, 0, 2, 3, 1, 0)),
-    ("Méně ostré", (0, 0, 0, 0, -2, -3, -2)),
-    ("Vinyl / kazeta", (2, 1, -1, 0, 1, 2, 3)),
+# předvolby: název (k překladu) -> zisky pásem v dB pro 3 / 5 / 7 pásem
+_PRESETS = (
+    ("Rovně", (0, 0, 0), (0, 0, 0, 0, 0), (0, 0, 0, 0, 0, 0, 0)),
+    ("Více basů", (4, 0, 0), (4, 1.5, 0, 0, 0), (4, 2.5, 0, 0, 0, 0, 0)),
+    ("Jasnější", (0, 0, 4), (0, 0, 0, 2, 4), (0, 0, 0, 0, 1, 3, 4)),
+    ("Zvýraznit zpěv", (-1, 3, 0), (-2, 0, 2, 2, 0), (-2, -1, 0, 2, 3, 1, 0)),
+    ("Méně ostré", (0, 0, -3), (0, 0, 0, -3, -2), (0, 0, 0, 0, -2, -3, -2)),
+    ("Vinyl / kazeta", (2, 0, 3), (2, -1, 0, 1.5, 3), (2, 1, -1, 0, 1, 2, 3)),
 )
+
+
+def presets(n=7):
+    """[(název, zisky)] pro daný počet pásem."""
+    i = {3: 1, 5: 2, 7: 3}[n]
+    return [(p[0], p[i]) for p in _PRESETS]
+
+
+PRESETS = presets(7)
+
+
+def bands(n):
+    return SETS.get(n, SETS[7])[0]
+
+
+def _sos(gains, sr):
+    freqs, q = SETS.get(len(gains), SETS[7])
+    out = []
+    for i, (f, g) in enumerate(zip(freqs, gains)):
+        if abs(g) < 0.05 or f >= sr / 2:
+            continue
+        kind = "low" if i == 0 else "high" if i == len(freqs) - 1 else "peak"
+        out.append(_biquad(kind, f, float(g), sr, q))
+    return out
 
 
 def _biquad(kind, f0, gain_db, sr, q=Q):
@@ -45,12 +75,7 @@ def apply(x, sr, gains):
     if is_flat(gains):
         return x
     from scipy.signal import sosfilt
-    sos = []
-    for i, (f, g) in enumerate(zip(BANDS, gains)):
-        if abs(g) < 0.05 or f >= sr / 2:
-            continue
-        kind = "low" if i == 0 else "high" if i == len(BANDS) - 1 else "peak"
-        sos.append(_biquad(kind, f, float(g), sr))
+    sos = _sos(gains, sr)
     if not sos:
         return x
     return sosfilt(np.array(sos), x, axis=0).astype(np.float32)
@@ -60,9 +85,8 @@ def response_db(gains, sr=44100, freqs=None):
     """Výsledná křivka (dB) pro zobrazení v programu."""
     from scipy.signal import sosfreqz
     freqs = np.geomspace(20, 20000, 200) if freqs is None else freqs
-    if is_flat(gains):
+    sos = _sos(gains, sr) if not is_flat(gains) else []
+    if not sos:
         return freqs, np.zeros_like(freqs)
-    sos = [_biquad("low" if i == 0 else "high" if i == len(BANDS) - 1 else "peak", f, float(g), sr)
-           for i, (f, g) in enumerate(zip(BANDS, gains)) if abs(g) >= 0.05]
     _, h = sosfreqz(np.array(sos), worN=freqs, fs=sr)
     return freqs, 20 * np.log10(np.maximum(np.abs(h), 1e-9))

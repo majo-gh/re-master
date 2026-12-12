@@ -1414,15 +1414,16 @@ class EqCurve(QWidget):
 
 
 class EqBox(QWidget):
-    """Sedmipásmový ekvalizér na záložce Remastering: zaškrtávací políčko, posuvníky pásem ±12 dB,
-    předvolby a Vynulovat. Nastavení se pamatuje."""
+    """Ekvalizér na záložce Remastering (3, 5 nebo 7 pásem podle Nastavení): zaškrtávací políčko,
+    posuvníky pásem ±12 dB, předvolby, Vynulovat a výsledná křivka. Nastavení se pamatuje."""
     STEP = 2                 # posuvník v půlkách dB
 
     def __init__(self, settings):
         super().__init__()
-        from PySide6.QtWidgets import QSlider, QGroupBox
+        from PySide6.QtWidgets import QGroupBox
         from core import eq as _eq
         self.s, self._eq = settings, _eq
+        self._busy = False
         outer = QVBoxLayout(self); outer.setContentsMargins(0, 0, 0, 0)
         self.box = QGroupBox()
         outer.addWidget(self.box)
@@ -1443,15 +1444,43 @@ class EqBox(QWidget):
         left.addStretch(1)
         lay.addLayout(left)
         lay.addSpacing(14)
-        saved = [float(v) for v in str(self.s.value("rm/eq", "0,0,0,0,0,0,0")).split(",") if v.strip()][:7]
-        saved += [0.0] * (7 - len(saved))
+        self.bands_lay = QHBoxLayout(); self.bands_lay.setSpacing(6)
+        lay.addLayout(self.bands_lay)
+        lay.addSpacing(14)
+        self.curve = EqCurve()
+        lay.addWidget(self.curve, 1)
+        self.sliders, self.vals, self._cols = [], [], []
+        self.preset.activated.connect(self._preset)
+        self.reset.clicked.connect(lambda: self._set([0] * len(self.sliders)))
+        self.on.toggled.connect(self._on)
+        self.set_bands(int(self.s.value("rm/eq_bands", 7)))
+
+    @staticmethod
+    def _freq_text(f):
+        if f < 1000:
+            return f"{f} Hz"
+        return (f"{f // 1000} kHz" if f % 1000 == 0 else f"{f / 1000:g} kHz".replace(".", ","))
+
+    def set_bands(self, n):
+        """Počet pásem (3, 5 nebo 7) – posuvníky se postaví znovu; každý počet si pamatuje vlastní nastavení."""
+        from PySide6.QtWidgets import QSlider
+        n = n if n in self._eq.SETS else 7
+        self.n = n
+        while self.bands_lay.count():
+            it = self.bands_lay.takeAt(0)
+            if it.widget():
+                it.widget().deleteLater()
         self.sliders, self.vals = [], []
-        for f, g in zip(_eq.BANDS, saved):
-            col = QVBoxLayout(); col.setSpacing(2)
+        key = "rm/eq" if n == 7 else f"rm/eq{n}"          # 7 pásem – stejný klíč jako dřív
+        saved = [float(v) for v in str(self.s.value(key, ",".join(["0"] * n))).split(",") if v.strip()][:n]
+        saved += [0.0] * (n - len(saved))
+        self._key = key
+        for f, g in zip(self._eq.bands(n), saved):
+            colw = QWidget(); col = QVBoxLayout(colw); col.setContentsMargins(0, 0, 0, 0); col.setSpacing(2)
             v = QLabel(); v.setAlignment(Qt.AlignCenter); v.setMinimumWidth(52)
             sl = QSlider(Qt.Vertical)
-            m = int(_eq.MAX_DB * self.STEP)
-            sl.setRange(-m, m); sl.setPageStep(self.STEP); sl.setTickInterval(int(6 * self.STEP))
+            m = int(self._eq.MAX_DB * self.STEP)
+            sl.setRange(-m, m); sl.setPageStep(self.STEP)
             sl.setFixedHeight(72)
             # bez vybarvení od spodu – pásmo jde nahoru i dolů od 0 dB; kolečko v barvě motivu
             sl.setStyleSheet("QSlider::groove:vertical { width: 4px; background: palette(mid); border-radius: 2px; }"
@@ -1464,19 +1493,12 @@ class EqBox(QWidget):
             sl.setFocusPolicy(Qt.StrongFocus)          # po kliknutí jde posouvat šipkami nahoru a dolů
             sl.keyPressEvent = lambda e, sl=sl: (sl.setValue(0) if e.key() == Qt.Key_Home
                                                  else QSlider.keyPressEvent(sl, e))   # Home = zpět na 0 dB
-            name = QLabel(f"{f // 1000:g} kHz" if f >= 1000 and f % 1000 == 0 else f"{f / 1000:g} kHz".replace(".", ",") if f >= 1000 else f"{f} Hz")
+            name = QLabel(self._freq_text(f))
             name.setAlignment(Qt.AlignCenter); name.setStyleSheet("color: palette(placeholder-text);")
             col.addWidget(v); col.addWidget(sl, 0, Qt.AlignHCenter); col.addWidget(name)
-            lay.addLayout(col)
+            self.bands_lay.addWidget(colw)
             self.sliders.append(sl); self.vals.append(v)
             sl.valueChanged.connect(self._changed)
-        lay.addSpacing(14)
-        self.curve = EqCurve()
-        lay.addWidget(self.curve, 1)
-        self.preset.activated.connect(self._preset)
-        self.reset.clicked.connect(lambda: self._set(_eq.PRESETS[0][1]))
-        self.on.toggled.connect(self._on)
-        self._busy = False
         self._changed(); self._on(self.on.isChecked())
 
     def gains(self):
@@ -1492,8 +1514,9 @@ class EqBox(QWidget):
         self._changed()
 
     def _preset(self, i):
-        if i < len(self._eq.PRESETS):
-            self._set(self._eq.PRESETS[i][1])
+        pr = self._eq.presets(self.n)
+        if i < len(pr):
+            self._set(pr[i][1])
 
     def _on(self, on):
         self.s.setValue("rm/eq_on", "true" if on else "false")
@@ -1507,12 +1530,11 @@ class EqBox(QWidget):
         g = [sl.value() / self.STEP for sl in self.sliders]
         for v, x in zip(self.vals, g):
             v.setText(("+" if x > 0 else "−" if x < 0 else "") + f"{abs(x):.1f}".replace(".", ",") + " dB")
-        idx = next((i for i, (_n, p) in enumerate(self._eq.PRESETS) if all(abs(a - b) < 0.01 for a, b in zip(p, g))),
-                   len(self._eq.PRESETS))
+        pr = self._eq.presets(self.n)
+        idx = next((i for i, (_n, p) in enumerate(pr) if all(abs(a - b) < 0.01 for a, b in zip(p, g))), len(pr))
         self.preset.setCurrentIndex(idx)
-        if hasattr(self, "curve"):
-            self.curve.set_gains(g, self.on.isChecked())
-        self.s.setValue("rm/eq", ",".join(f"{x:g}" for x in g))
+        self.curve.set_gains(g, self.on.isChecked())
+        self.s.setValue(self._key, ",".join(f"{x:g}" for x in g))
 
 
 class RemasterTab(QWidget):
@@ -5423,6 +5445,8 @@ class Main(QMainWindow):
         self.apply_tab_layout()
         self.banner_box.setVisible(self.settings.value("ui/hide_banner", "false") != "true")
         self.rm.eq.setVisible(self.settings.value("ui/show_eq", "true") == "true")   # skrytý ekvalizér se nepoužije
+        if int(self.settings.value("rm/eq_bands", 7)) != self.rm.eq.n:
+            self.rm.eq.set_bands(int(self.settings.value("rm/eq_bands", 7)))
         if theme != self.theme or (accent_name and accent_name != self.accent_name):
             self.set_theme(theme, accent_name)
         self.cd._burner_changed()
