@@ -277,9 +277,35 @@ class _NoTips(QObject):
 
     def eventFilter(self, obj, e):
         from PySide6.QtCore import QEvent
+        if e.type() == QEvent.ToolTip and self._cut_text_tip(obj, e):
+            return True
         if self.on and e.type() == QEvent.ToolTip and obj.objectName() != "helpBtn":
             return True
         return False
+
+    @staticmethod
+    def _cut_text_tip(obj, e):
+        """Seznamy: najetí myší na uříznutý text (nevejde se do sloupce, třeba cesta k souboru)
+        ukáže místo nápovědy celý text. Ukazuje se i při vypnuté kontextové nápovědě."""
+        from PySide6.QtWidgets import QAbstractItemView, QToolTip
+        view = obj.parent() if obj is not None else None
+        if not isinstance(view, QAbstractItemView) or obj is not view.viewport():
+            return False
+        idx = view.indexAt(e.pos())
+        text = idx.data(Qt.DisplayRole) if idx.isValid() else None
+        if not text or not isinstance(text, str):
+            return False
+        rect = view.visualRect(idx)
+        need = view.fontMetrics().horizontalAdvance(text) + 14          # text + okraje buňky
+        if idx.data(Qt.DecorationRole) is not None:
+            need += view.iconSize().width() + 6 if view.iconSize().width() > 0 else 22
+        if need <= rect.width():
+            return False
+        full = idx.data(Qt.UserRole)          # u názvů souborů je v datech celá cesta
+        if not (isinstance(full, str) and full.endswith(text)):
+            full = text
+        QToolTip.showText(e.globalPos(), full, obj, rect)
+        return True
 
 
 def with_help(widget, key):
