@@ -189,7 +189,7 @@ class SettingsDialog(QDialog):
         note.setWordWrap(True); note.setStyleSheet("color: #888780;")
         f.addRow(note)
         # volby ukládání nahraných skladeb – společná sekce
-        sp = QWidget(); sp.setFixedHeight(6); f.addRow(sp)       # mezera nad oblastí Úpravy skladeb
+        sp = QWidget(); sp.setFixedHeight(16); f.addRow(sp)      # mezera nad oblastí Úpravy skladeb
         box = QGroupBox(tr("Úpravy skladeb")); bl = QVBoxLayout(box); bl.setSpacing(6)
         bl.addLayout(ui.with_help(self.auto_quiet, "auto_quiet"))
         bl.addLayout(ui.with_help(self.skip_ads, "skip_ads"))
