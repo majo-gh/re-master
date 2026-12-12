@@ -4415,6 +4415,7 @@ class MediaWatcher(threading.Thread):
         super().__init__(daemon=True)
         self.cd, self.bus = cd_tab, bus
         self.active = False
+        self.shown = None           # naposledy ukázaný stav mechaniky
         self.stop_evt = threading.Event()
 
     def run(self):
@@ -4434,10 +4435,26 @@ class MediaWatcher(threading.Thread):
             if key == last:
                 continue
             last = key
-            st = media_status(letter, data=data) if letter else dict(state="unknown", media="", seconds=0)
-            st["letter"] = letter
-            st["data"] = data
-            self.bus.media.emit(st)
+            if not letter:
+                self.bus.media.emit(dict(state="unknown", media="", seconds=0, letter=letter, data=data))
+                continue
+            # dotaz běží zvlášť: po zavření mechaniky ho Windows často podrží, dokud se disk nenačte.
+            # Když se do chvilky neozve, ukáže se hned „Načítám médium…“ místo staré „Mechanika je otevřená“.
+            box = []
+            q = threading.Thread(target=lambda: box.append(media_status(letter, data=data)), daemon=True)
+            q.start(); q.join(1.2)
+            if q.is_alive():
+                if self.shown in ("open", "none", "loading"):
+                    self._emit(dict(state="loading", media="", seconds=0), letter, data)
+                while q.is_alive() and not self.stop_evt.is_set():
+                    q.join(0.5)
+            if box:
+                self._emit(box[0], letter, data)
+
+    def _emit(self, st, letter, data):
+        st = dict(st); st["letter"] = letter; st["data"] = data
+        self.shown = st["state"]
+        self.bus.media.emit(st)
 
 
 # =================================================================== vzhled
