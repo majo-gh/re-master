@@ -603,7 +603,15 @@ T.update({   # doplněno pro verzi 2.00
 
 
 T.update({   # smyčka začátku / konce v přehrávači (2.01)
-    'Se zapnutým *Opakovat* zůstane tlačítko *Prvních 6 s* nebo *Posledních 6 s* rozsvícené a úsek se přehrává dokola, dokud tlačítko znovu nestisknete nebo nevypnete *Opakovat*.': 'So zapnutým *Opakovať* zostane tlačidlo *Prvých 6 s* alebo *Posledných 6 s* rozsvietené a úsek sa prehráva dookola, kým tlačidlo znova nestlačíte alebo nevypnete *Opakovať*.',
+    'Začátek nebo konec skladby se přehrává dokola, když zapnete *Opakovat* a stisknete *Prvních 6 s* nebo *Posledních 6 s*. Na pořadí nezáleží, *Opakovat* můžete zapnout i až během přehrávání úseku. Tlačítko úseku pak svítí, dokud ho znovu nestisknete nebo nevypnete *Opakovat*.': 'Začiatok alebo koniec skladby sa prehráva dookola, keď zapnete *Opakovať* a stlačíte *Prvých 6 s* alebo *Posledných 6 s*. Na poradí nezáleží, *Opakovať* môžete zapnúť aj až počas prehrávania úseku. Tlačidlo úseku potom svieti, kým ho znova nestlačíte alebo nevypnete *Opakovať*.',
+    'Pozice:': 'Pozícia:',
+    'Úroveň záznamu': 'Úroveň záznamu',
+    'Přehrávač má tlumené pozadí průběhu a opakování úseku jde zapnout v libovolném pořadí.': 'Prehrávač má tlmené pozadie priebehu a opakovanie úseku sa dá zapnúť v ľubovoľnom poradí.',
+    'Nastavení má novou podzáložku Úroveň záznamu.': 'Nastavenia majú novú podzáložku Úroveň záznamu.',
+    'Najetím myší na uříznutý text v seznamu uvidíte celý text.': 'Nabehnutím myšou na odrezaný text v zozname uvidíte celý text.',
+    'Aktivní pole v označeném řádku je lépe vidět, ikony se přebarví se vzhledem.': 'Aktívne pole v označenom riadku je lepšie vidieť, ikony sa prefarbia so vzhľadom.',
+    'Po zavření mechaniky se hned ukáže, že se disk načítá.': 'Po zatvorení mechaniky sa hneď ukáže, že sa disk načítava.',
+    'Instalátor nabízí aktualizaci nebo odinstalování přímo v průvodci.': 'Inštalátor ponúka aktualizáciu alebo odinštalovanie priamo v sprievodcovi.',
 })
 
 
@@ -648,7 +656,7 @@ HELP = {
     "disc": "*Audio CD* prehrá každý CD prehrávač – zmestí sa naň asi 80 minút hudby. *MP3 disk* je dátové CD alebo DVD so súbormi MP3 – na CD sa zmestí asi 4,5 hodiny hudby, na DVD vyše 30 hodín (pri 320 kb/s). MP3 CD prehrá väčšina autorádií a prehrávačov, MP3 DVD len DVD prehrávače a počítače.",
     "widget": "Pri minimalizácii bude okno programu schované do oznamovacej oblasti a na ploche sa objaví malá miniaplikácia. Ukazuje, čo program práve robí: nahrávanú skladbu, priebeh remasteringu alebo napaľovania. Kruh okolo loga ukazuje stav operácií a bodka pri práci pulzuje. Miniaplikáciu presuniete myšou kamkoľvek, nabudúce sa objaví na rovnakom mieste. Po nabehnutí myšou sa ukáže krížik, ktorý miniaplikáciu zavrie a obnoví okno programu. Miniaplikáciu zobrazíte kedykoľvek aj z *Ponuky*.",
     "widget_top": "Miniaplikácia sa zobrazí nad ostatnými oknami. Keď voľbu vypnete, ostatné okná ju môžu prekryť.",
-    "no_help": "Po nabehnutí myšou na tlačidlá, voľby a záhlavia stĺpcov sa prestanú ukazovať vysvetľujúce popisky. Otázniky s nápovedou pri tlačidlách zostanú.",
+    "no_help": "Po nabehnutí myšou na tlačidlá, voľby a záhlavia stĺpcov sa prestanú ukazovať vysvetľujúce popisky. Otázniky s nápovedou pri tlačidlách zostanú.\n\nCelý text, ktorý sa v zozname nezmestí do stĺpca (napríklad dlhá cesta k súboru), sa po nabehnutí myšou ukáže vždy.",
     "cover_search": "Obaly sa vyhľadávajú podľa názvu albumu a interpreta. Hľadá sa vo voľnej hudobnej databáze *MusicBrainz*, obrázky poskytuje *Cover Art Archive*. Na stiahnutie kliknite 2x na obal v zozname alebo ho uložte tlačidlom *Použiť obal*. Obal sa stiahne v najvyššej dostupnej kvalite. Ku skladbám sa uloží až tlačidlom *Uložiť tagy*, rovnako ako obrázok zo súboru. Pri neúspešnom hľadaní skúste kratší názov albumu alebo interpreta.\n\nDialóg na pridanie sa objaví aj po dvojkliku na prázdny obrázok albumu.",
     "burn_check": "Pred napálením budú súbory v zozname skontrolované a zobrazí sa upozornenie, či je možné médium napáliť alebo nie.",
     "confirm": "Pred každým napálením sa zobrazí súhrn – počet a dĺžka skladieb, mechanika a rýchlosť – a napaľovanie začne až po potvrdení. Chráni pred omylom spusteným zápisom na nové médium. Odporúčame ponechať zapnuté.",
@@ -669,5 +677,5 @@ HELP = {
     "simulate": "Napaľovanie v testovacom režime. Na disk sa nič nezapíše. Slúži na overenie, že štandardné napálenie prebehne bez chýb.",
     "loudness": "*Spoločná hlasitosť* zrovná všetky skladby na rovnakú vnímanú hlasitosť, ktorá sa meria v jednotkách LUFS. Čím nižšie číslo, tým tichší výsledok: −14 LUFS zodpovedá hlasitosti streamovacích služieb a šetrí dynamiku aj analógovú techniku, bežné komerčné CD mávajú −9 až −10 LUFS. *Max. špička* určuje, ako blízko maxima (0 dBFS) smie byť najhlasitejšie miesto skladby, odporúčaná hodnota −0,5 dBFS chráni pred prebudením. Ak si nie ste istí, ponechajte predvolené hodnoty −14 LUFS a −0,5 dBFS. V zozname skladieb vidíte pri každej skladbe jej súčasnú hlasitosť (stĺpec *LUFS*) a najvyššiu špičku (stĺpec *Špička*); špička 0,0 je zvýraznená, pretože skladba môže byť prebudená.",
     "verify": "Po napálení aplikácia prečíta z disku zoznam stôp a CD-TEXT a porovná ich s tým, čo malo byť zapísané.",
-    "meter_pos": "*Pozícia úrovne záznamu* určuje, kde sa na záložke *Záznam* zobrazuje ukazovateľ úrovne.\n\nAk je v nastavení *Kariet* zvolené zobrazovanie *Vľavo*, pozícia sa ignoruje. Ukazovateľ úrovne záznamu sa v takom prípade zobrazuje pevne vľavo pod záložkami.",
+    "meter_pos": "*Pozícia* určuje, kde sa na záložke *Záznam* zobrazuje ukazovateľ úrovne: *Vodorovná*, *Zvislá vľavo* alebo *Zvislá vpravo*.\n\nAk je na podzáložke *Karty* zvolené zobrazenie *Vľavo*, pozícia sa ignoruje. Ukazovateľ úrovne záznamu sa v takom prípade zobrazuje pevne vľavo pod záložkami.",
 }
