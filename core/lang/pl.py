@@ -624,6 +624,15 @@ T.update({   # odkaz na web (Nastavení → Aktualizace)
     'Kompletní seznam změn': 'Pełna lista zmian',
 })
 
+T.update({
+    'Ukazatel úrovně záznamu je složený z hranatých ledek.': 'Wskaźnik poziomu nagrywania składa się z kwadratowych diod.',
+    'Přehrávač se zapnutým opakováním přehrává dokola prvních nebo posledních 6 sekund.': 'Przy włączonym powtarzaniu odtwarzacz zapętla pierwsze lub ostatnie 6 sekund.',
+    'Přetažený obal alba se uloží s tagy, dvojklikem na prázdný obal ho přidáte.': 'Przeciągnięta okładka albumu zapisuje się z tagami, dwuklik na pustą okładkę ją dodaje.',
+    'Nastavení má pevnou velikost a přehlednější podzáložky.': 'Ustawienia mają stały rozmiar i czytelniejsze podzakładki.',
+    'Nastavení ukazuje novinky poslední verze.': 'Ustawienia pokazują nowości ostatniej wersji.',
+    'Instalátor upozorní na nainstalovanou verzi a nabídne aktualizaci nebo odinstalování.': 'Instalator wykrywa zainstalowaną wersję i proponuje aktualizację lub odinstalowanie.',
+})
+
 HELP = {
     "icons_only": "Karty okna głównego będą miały tylko ikony bez nazw. Nazwa pokaże się po najechaniu myszą. Karty w *Ustawieniach* zachowują nazwy.",
     "format": "*FLAC 16 bit (CD)* – format bezstratny w jakości audio CD (16 bit, 44,1 kHz). Zachowuje wszystko, co Spotify odtwarza w jakości *Bardzo wysoka* (Ogg Vorbis 320 kb/s) i *Bezstratna 16 bit*. Najlepszy i zalecany wybór do remasteringu i nagrywania płyt CD.\n\n*FLAC 24 bit* – bezstratny, 24 bit, 44,1 kHz. Ma sens tylko ze *Spotify Premium* w jakości *Bezstratna*, która oferuje FLAC do 24 bit / 44,1 kHz. Pliki są mniej więcej o połowę większe, a na audio CD i tak zapisuje się 16 bit.\n\n*MP3 320 kb/s* – format stratny, 44,1 kHz, dla odtwarzaczy i telefonów. Niezalecany do dalszego remasteringu, bo dźwięk byłby kompresowany dwukrotnie.",

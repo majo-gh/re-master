@@ -536,6 +536,15 @@ EN.update({   # odkaz na web (Nastavení → Aktualizace)
     'Kompletní seznam změn': 'Complete list of changes',
 })
 
+EN.update({
+    'Ukazatel úrovně záznamu je složený z hranatých ledek.': 'The recording level meter is made of square LEDs.',
+    'Přehrávač se zapnutým opakováním přehrává dokola prvních nebo posledních 6 sekund.': 'With repeat on, the player loops the first or last 6 seconds.',
+    'Přetažený obal alba se uloží s tagy, dvojklikem na prázdný obal ho přidáte.': 'A dragged album cover is saved with the tags; double-click an empty cover to add one.',
+    'Nastavení má pevnou velikost a přehlednější podzáložky.': 'Settings have a fixed size and clearer sub-tabs.',
+    'Nastavení ukazuje novinky poslední verze.': "Settings show what's new in the latest version.",
+    'Instalátor upozorní na nainstalovanou verzi a nabídne aktualizaci nebo odinstalování.': 'The installer detects an installed version and offers to update or uninstall it.',
+})
+
 HELP = {
     "cs": {
         "icons_only": "Záložky hlavního okna budou mít pouze ikony bez názvu. Název se zobrazí po najetí myší. Záložky v *Nastavení* zůstávají s názvy.",
