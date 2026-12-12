@@ -517,6 +517,7 @@ EN.update({   # doplněno pro verzi 2.00
 EN.update({   # smyčka začátku / konce v přehrávači (2.01)
     'Začátek nebo konec skladby se přehrává dokola, když zapnete *Opakovat* a stisknete *Prvních 6 s* nebo *Posledních 6 s*. Na pořadí nezáleží, *Opakovat* můžete zapnout i až během přehrávání úseku. Tlačítko úseku pak svítí, dokud ho znovu nestisknete nebo nevypnete *Opakovat*.': 'The start or end of the track plays over and over when you turn on *Repeat* and press *First 6 s* or *Last 6 s*. The order does not matter, you can also turn on *Repeat* while the section is playing. The section button then stays lit until you press it again or turn *Repeat* off.',
     'Pozice:': 'Position:',
+    'Nahrává se…': 'Recording…',
     'Úroveň záznamu': 'Recording level',
     'Přehrávač má tlumené pozadí průběhu a opakování úseku jde zapnout v libovolném pořadí.': 'The player has a softer waveform background and the section loop can be turned on in any order.',
     'Nastavení má novou podzáložku Úroveň záznamu.': 'Settings have a new Recording level sub-tab.',

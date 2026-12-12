@@ -605,6 +605,7 @@ T.update({   # doplněno pro verzi 2.00
 T.update({   # smyčka začátku / konce v přehrávači (2.01)
     'Začátek nebo konec skladby se přehrává dokola, když zapnete *Opakovat* a stisknete *Prvních 6 s* nebo *Posledních 6 s*. Na pořadí nezáleží, *Opakovat* můžete zapnout i až během přehrávání úseku. Tlačítko úseku pak svítí, dokud ho znovu nestisknete nebo nevypnete *Opakovat*.': 'Začiatok alebo koniec skladby sa prehráva dookola, keď zapnete *Opakovať* a stlačíte *Prvých 6 s* alebo *Posledných 6 s*. Na poradí nezáleží, *Opakovať* môžete zapnúť aj až počas prehrávania úseku. Tlačidlo úseku potom svieti, kým ho znova nestlačíte alebo nevypnete *Opakovať*.',
     'Pozice:': 'Pozícia:',
+    'Nahrává se…': 'Nahráva sa…',
     'Úroveň záznamu': 'Úroveň záznamu',
     'Přehrávač má tlumené pozadí průběhu a opakování úseku jde zapnout v libovolném pořadí.': 'Prehrávač má tlmené pozadie priebehu a opakovanie úseku sa dá zapnúť v ľubovoľnom poradí.',
     'Nastavení má novou podzáložku Úroveň záznamu.': 'Nastavenia majú novú podzáložku Úroveň záznamu.',

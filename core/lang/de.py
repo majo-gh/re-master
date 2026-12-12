@@ -605,6 +605,7 @@ T.update({   # doplněno pro verzi 2.00
 T.update({   # smyčka začátku / konce v přehrávači (2.01)
     'Začátek nebo konec skladby se přehrává dokola, když zapnete *Opakovat* a stisknete *Prvních 6 s* nebo *Posledních 6 s*. Na pořadí nezáleží, *Opakovat* můžete zapnout i až během přehrávání úseku. Tlačítko úseku pak svítí, dokud ho znovu nestisknete nebo nevypnete *Opakovat*.': 'Anfang oder Ende des Titels wird in Schleife abgespielt, wenn Sie *Wiederholen* einschalten und *Erste 6 s* oder *Letzte 6 s* drücken. Die Reihenfolge spielt keine Rolle, Sie können *Wiederholen* auch erst während der Wiedergabe des Abschnitts einschalten. Die Schaltfläche des Abschnitts bleibt dann hervorgehoben, bis Sie sie erneut drücken oder *Wiederholen* ausschalten.',
     'Pozice:': 'Position:',
+    'Nahrává se…': 'Wird aufgenommen…',
     'Úroveň záznamu': 'Aufnahmepegel',
     'Přehrávač má tlumené pozadí průběhu a opakování úseku jde zapnout v libovolném pořadí.': 'Der Player hat einen gedämpften Hintergrund der Wellenform, und die Abschnittsschleife lässt sich in beliebiger Reihenfolge einschalten.',
     'Nastavení má novou podzáložku Úroveň záznamu.': 'Die Einstellungen haben eine neue Unterregisterkarte Aufnahmepegel.',

@@ -4,7 +4,7 @@ import sys
 import threading
 import traceback
 
-from PySide6.QtCore import QObject, QPoint, Qt, Signal, QSettings, QSize, QRect, QTimer, QUrl
+from PySide6.QtCore import QObject, QPoint, Qt, Signal, QSettings, QSize, QRect, QTimer, QUrl, QPointF
 from PySide6.QtGui import QColor, QFont, QPainter, QFontMetrics, QIcon, QPalette, QDesktopServices
 from PySide6.QtWidgets import (
     QFrame,
@@ -33,6 +33,7 @@ class Bus(QObject):
     busy = Signal(str, bool)
     status = Signal(str, str, object, str)  # (záložka, text, průběh 0..1 nebo None, stav normal/done/error)
     saved = Signal(str)                     # nově nahraná skladba
+    recording = Signal(str)                 # právě nahrávaná skladba ("" = žádná)
     alert = Signal(str, str)                # (nadpis, text) – dialog pro uživatele
     media = Signal(object)                  # stav disku v mechanice
     notify = Signal(str)                    # zvukové oznámení (rec/rm/cd/error)
@@ -1162,6 +1163,8 @@ class RecordTab(QWidget):
         self.side_w = side_w                         # šířku sjednotí Main pro všechny záložky
         h.addWidget(side_w)
         bus.saved.connect(self._add_saved)
+        self.rec_row = RecordingRow(self.files)          # řádek právě nahrávané skladby s pulzující tečkou
+        bus.recording.connect(self.rec_row.set_title)
         self.log = LogBox("rec")
         # ukazatel úrovně svisle vlevo nebo vpravo podél seznamu i protokolu, tloušťkou jako dřív vodorovný
         left = QVBoxLayout(); left.addLayout(h, 3); left.addWidget(self.log, 1)
@@ -1299,6 +1302,7 @@ class RecordTab(QWidget):
                             source=self.source(), app=self.s.value("rec/app", "Spotify.exe"),
                             on_level=self.bus.level.emit, on_levels=self.bus.levels.emit,
                             on_now_playing=self._now_playing,
+                            on_recording=self.bus.recording.emit,
                             on_saved=self._saved,
                             on_progress=self._progress,
                             auto_quiet=self.s.value("rec/auto_quiet", "false") == "true",
@@ -1349,12 +1353,14 @@ class RecordTab(QWidget):
         """complete=True: zastaveno samo po tichu – poslední skladba dohrála celá."""
         self.bstop.setEnabled(False)
         rec, self.rec = self.rec, None
+        self.bus.recording.emit("")          # rozpracovaná skladba se ukládá – řádek „Nahrává se…“ zmizí
         if rec:
             self._stopped = rec       # číslo další skladby se převezme až po uložení poslední (viz finished)
             self.bus.status.emit("rec", tr("Ukládám poslední skladbu…"), None, "normal")
             run_bg(lambda: rec.stop(complete=complete), self.bus, "rec", busy=False)
 
     def finished(self):
+        self.bus.recording.emit("")
         rec, self._stopped = getattr(self, "_stopped", None), None
         if rec is not None and rec.number:
             self.start_no.setValue(rec.number)
@@ -2403,6 +2409,92 @@ def enable_header_sort(table, kinds, on_sorted=None):
     table._sort_reset = reset
     table._sort_apply = apply
     apply()
+
+
+class RecordingRow(QWidget):
+    """Řádek právě nahrávané skladby pod seznamem na záložce Záznam: pulzující červená tečka, název,
+    prázdná délka a „Nahrává se…“. Není to položka seznamu – nedá se vybrat ani předat dál; po uložení
+    se skladba objeví v seznamu jako obvykle a řádek patří další skladbě."""
+    RED = "#E24B4A"
+
+    def __init__(self, table):
+        super().__init__(table)
+        self.t, self.title, self.phase = table, "", 0.0
+        self.setAttribute(Qt.WA_TransparentForMouseEvents)
+        from PySide6.QtCore import QTimer
+        self.timer = QTimer(self); self.timer.setInterval(60); self.timer.timeout.connect(self._tick)
+        for sig in (table.model().rowsInserted, table.model().rowsRemoved, table.model().layoutChanged,
+                    table.verticalScrollBar().valueChanged, table.horizontalHeader().sectionResized):
+            sig.connect(lambda *_: self._place())
+        table.installEventFilter(self)
+        self.hide()
+
+    def eventFilter(self, obj, e):
+        from PySide6.QtCore import QEvent
+        if e.type() in (QEvent.Resize, QEvent.Show):
+            self._place()
+        return False
+
+    def set_title(self, title):
+        self.title = title or ""
+        if self.title:
+            self.timer.start()
+        else:
+            self.timer.stop()
+        self._place()
+
+    def _tick(self):
+        self.phase = (self.phase + 0.06) % 1.0
+        self.update()
+
+    def _rh(self):
+        return self.t.verticalHeader().defaultSectionSize()
+
+    def _place(self):
+        t = self.t
+        if not self.title:
+            t.setViewportMargins(0, 0, 0, 0); self.hide(); return
+        rh = self._rh()
+        t.setViewportMargins(0, 0, 0, rh)          # místo pro řádek – seznam se nad ním dá posouvat
+        vp = t.viewport().geometry()
+        n = t.rowCount()
+        y = vp.top() + (t.rowViewportPosition(n - 1) + t.rowHeight(n - 1) if n else 0)
+        y = min(y, vp.bottom() + 1)
+        self.setGeometry(t.frameWidth(), y, t.width() - 2 * t.frameWidth(), rh)
+        self.show(); self.raise_(); self.update()
+
+    def paintEvent(self, _):
+        import math
+        from PySide6.QtGui import QPen
+        t = self.t; p = QPainter(self); pal = t.palette()
+        vh = t.verticalHeader().width() if t.verticalHeader().isVisible() else 0
+        x0 = t.viewport().geometry().left() - t.frameWidth()
+        H = self.height()
+        p.fillRect(self.rect(), pal.color(QPalette.Base))
+        p.fillRect(self.rect(), QColor(226, 75, 74, 28))                 # jemný červený nádech
+        if vh:
+            p.fillRect(0, 0, x0, H, pal.color(QPalette.Button))
+            p.setPen(pal.color(QPalette.ButtonText))
+            p.drawText(0, 0, x0, H, Qt.AlignCenter, str(t.rowCount() + 1))
+        p.setPen(QPen(pal.color(QPalette.Mid), 1)); p.drawLine(x0, H - 1, self.width(), H - 1)
+        hh = t.horizontalHeader()
+        def col(c):
+            return x0 + hh.sectionViewportPosition(c), hh.sectionSize(c)
+        # tečka: plynule pulzuje (průhlednost i velikost)
+        k = 0.5 + 0.5 * math.sin(self.phase * 2 * math.pi)
+        p.setRenderHint(QPainter.Antialiasing)
+        cx, cw = col(0)
+        r = 3.2 + 1.3 * k
+        c = QColor(self.RED); c.setAlphaF(0.45 + 0.55 * k)
+        p.setPen(Qt.NoPen); p.setBrush(c); p.drawEllipse(QPointF(cx + 4 + 6, H / 2), r, r)
+        p.setPen(pal.color(QPalette.Text))
+        fm = p.fontMetrics()
+        p.drawText(QRect(cx + 22, 0, cw - 26, H), Qt.AlignVCenter | Qt.AlignLeft,
+                   fm.elidedText(self.title, Qt.ElideRight, cw - 26))
+        fx, fw = col(4)
+        f = p.font(); f.setItalic(True); p.setFont(f); p.setPen(QColor(self.RED))
+        p.drawText(QRect(fx + 4, 0, fw - 8, H), Qt.AlignVCenter | Qt.AlignLeft, tr("Nahrává se…"))
+        p.end()
 
 
 class FileTable(QTableWidget):
