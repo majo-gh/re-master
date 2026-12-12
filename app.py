@@ -790,7 +790,7 @@ class PlayerDialog(QWidget):
         self.blast.setToolTip(tr("Přehraje konec skladby – kontrola ticha na konci") + f" ({sc.pretty(sc.key('last'))})")
         self.bmute.setToolTip(tr("Ztlumit / zrušit ztlumení") + f" ({sc.pretty(sc.key('mute'))})")
         self.vol.setToolTip(tr("Hlasitost poslechu") + f" ({sc.pretty(sc.key('vol_up'))} / {sc.pretty(sc.key('vol_down'))})")
-        self.brepeat.setToolTip(tr("Po skončení přehrát skladbu znovu od začátku") + f" ({sc.pretty(sc.key('repeat'))})")
+        self.brepeat.setToolTip(tr("Po skončení přehraje skladbu znovu od začátku") + f" ({sc.pretty(sc.key('repeat'))})")
 
     def closeEvent(self, e):
         self.player.stop()
@@ -1207,7 +1207,7 @@ class RemasterTab(QWidget):
         self.cancel = threading.Event()
         lay = QVBoxLayout(self)
         h = QHBoxLayout()
-        self.files = FileTable(tr("Zelená fajfka u názvu znamená, že je skladba hotová – remastering proběhl a výsledek je uložený ve výstupní složce. Kam se uložila, uvidíte po najetí myší na skladbu."))
+        self.files = FileTable(tr("Zelená fajfka u názvu znamená, že je skladba hotová – remastering proběhl a upravený soubor je uložený ve výstupní složce. Místo uložení uvidíte po najetí myší na skladbu."))
         list_keys(self.files, lambda: self.remove(), lambda: self.add_files(), self)
         ListUndo(self.files, self, lambda r: self.files.item(r).text(),
                  lambda kind, paths: self.gone.difference_update(path_key(p) for p in paths))
@@ -1245,7 +1245,7 @@ class RemasterTab(QWidget):
         r = QHBoxLayout(); r.addWidget(self.ref)
         b = QPushButton("…"); b.setFixedWidth(32); b.clicked.connect(self.pick_ref); r.addWidget(b)
         bsel = QPushButton(tr("Použít vybranou")); bsel.clicked.connect(self.ref_from_list)
-        bsel.setToolTip(tr("Použít jako referenci skladbu vybranou v seznamu"))
+        bsel.setToolTip(tr("Použije jako referenci skladbu vybranou v seznamu."))
         r.addWidget(bsel)
         match_width(bsel, side_w)                             # stejně široké jako sloupec tlačítek nad ním
         form.addRow(tr("Referenční skladba:"), r)
@@ -1412,7 +1412,7 @@ class RemasterTab(QWidget):
                 it.setIcon(icon); it.setToolTip(txt)
                 self.bus.log.emit("rm", f"{name}: {txt}")
             else:
-                it.setIcon(ok_icon()); it.setToolTip(tr("Začátek i konec bez zbytečného ticha"))
+                it.setIcon(ok_icon()); it.setToolTip(tr("Začátek i konec bez zbytečného ticha."))
         n = len(self.silence)
         self.bar.setRange(0, max(1, n)); self.bar.setValue(max(1, n))
         txt = (tr("Kontrola ticha: {bad} z {n} skladeb má delší ticho – při remasteringu ho odstraní volba Automaticky oříznout ticho.", bad=bad, n=n)
@@ -1542,7 +1542,7 @@ class RemasterTab(QWidget):
             dst = next((d for s_, d in getattr(self, "produced", []) if s_ == it.text() and os.path.isfile(d)), None)
             if dst:
                 it.setIcon(done_icon())
-                it.setToolTip(tr("Hotovo – remasterováno do {path}", path=dst))
+                it.setToolTip(tr("Hotovo – remasterováno do {path}.", path=dst))
         if out:
             self.bus.remastered.emit(out)
             self.bus.log.emit("rm", tr("Původní a remasterovanou verzi porovnáte v přehrávači – tlačítko Přehrát, pak přepínač Původní / Remasterovaná."))
@@ -1861,7 +1861,7 @@ class _SearchBar(QFrame):
         h.addWidget(grip)
         self.ed = QLineEdit(); self.ed.setClearButtonEnabled(True); self.ed.setMinimumWidth(220)
         self.info = QLabel(""); self.info.setStyleSheet("color: #888780;")
-        close = QToolButton(); close.setText("✕"); close.setAutoRaise(True); close.setToolTip(tr("Zavřít hledání (Esc)"))
+        close = QToolButton(); close.setText("✕"); close.setAutoRaise(True); close.setToolTip(tr("Zavře hledání (Esc)"))
         close.clicked.connect(self.close_bar)
         h.addWidget(self.ed, 1); h.addWidget(self.info); h.addWidget(help_button("search")); h.addWidget(close)
         self.ed.setProperty("searchBox", True)
@@ -2394,7 +2394,7 @@ def list_total(table, path_of):
     lab = QLabel()
     lab.setObjectName("listTotal")
     lab.setStyleSheet("QLabel#listTotal { color: palette(placeholder-text); }")
-    lab.setToolTip(bubble(tr("Počet skladeb v seznamu a jejich celková délka. Když označíte víc skladeb, "
+    lab.setToolTip(bubble(tr("Počet skladeb v seznamu a jejich celková délka. Pokud označíte víc skladeb, "
                              "ukáže se i jejich počet a délka.")))
     pending = []
 
@@ -2888,7 +2888,7 @@ class TagTab(QWidget):
         h = QHBoxLayout()
         self.table = MovableTable(0, len(self.COLS))
         self.table.setHorizontalHeaderLabels([tr(c) for c in self.COLS])
-        self.table.horizontalHeaderItem(self.C_TITLE).setToolTip(bubble(tr("Zelená fajfka u názvu znamená, že jsou tagy skladby uložené. Oranžová tužka znamená, že změněné tagy ještě čekají na tlačítko *Uložit tagy*.")))
+        self.table.horizontalHeaderItem(self.C_TITLE).setToolTip(bubble(tr("Zelená fajfka u názvu znamená, že jsou tagy skladby uložené. Oranžová tužka znamená, že změněné tagy ještě čekají na uložení tlačítkem *Uložit tagy*.")))
         compact_rows(self.table)   # kompaktní řádky
         order_tip(self.table)
         hh = self.table.horizontalHeader()
@@ -3238,8 +3238,8 @@ class TagTab(QWidget):
             on = self.is_pending(r)
             done = not on and self._path(r) in self.saved
             it.setIcon(pending_icon() if on else done_icon() if done else QIcon())
-            it.setToolTip(tr("Změněné tagy čekají na uložení") if on
-                          else tr("Hotovo – tagy jsou uložené") if done else "")
+            it.setToolTip(tr("Změněné tagy čekají na uložení.") if on
+                          else tr("Hotovo – tagy jsou uložené.") if done else "")
         finally:
             self._pending_busy = False
 

@@ -143,7 +143,7 @@ class SettingsDialog(QDialog):
         self.skip_ads.setChecked(self.s.value("rec/skip_ads", "false") == "true")
         # výběr aplikace (jen pro zdroj „Jen vybraná aplikace“)
         self.app = QComboBox(); self.app.setMinimumWidth(320)
-        refresh = QPushButton("⟳"); refresh.setFixedWidth(32); refresh.setToolTip(tr("Obnovit seznam aplikací"))
+        refresh = QPushButton("⟳"); refresh.setFixedWidth(32); refresh.setToolTip(tr("Obnoví seznam aplikací pro záznam."))
         refresh.clicked.connect(self.load_apps)
         arow = QHBoxLayout(); arow.addWidget(self.app, 1); arow.addWidget(refresh)
         self.app_lbl = QLabel(tr("Aplikace:"))
@@ -162,7 +162,7 @@ class SettingsDialog(QDialog):
         from PySide6.QtWidgets import QToolButton, QToolTip
         from PySide6.QtGui import QCursor
         guide = ui.bubble_html(tr(
-            "Doporučujeme placený tarif Spotify Premium – je bez reklam a jen v něm lze nastavit nejvyšší kvalitu zvuku. Ve Spotify vypněte <b>Prolínání skladeb</b>, <b>Automix</b> a <b>Normalizaci hlasitosti</b>, kvalitu nastavte na <b>Velmi vysoká</b>. Hlasitost Spotify nastavte na 100 %. Klikněte na <b>Začít nahrávat</b>, pak ve Spotify spusťte album od první skladby. S vybraným zdrojem <b>Jen aplikace Spotify</b> se nenahrají žádné jiné zvuky z jiných aplikací a operačního systému. Se zdrojem <b>Veškeré zvuky z počítače</b> během záznamu nepouštějte jiné zvuky, jinak budou součástí záznamu."), 380)
+            "Doporučujeme placený tarif <b>Spotify Premium</b> – je bez reklam a jen v něm lze nastavit nejvyšší kvalitu zvuku. Ve Spotify vypněte <b>Prolínání skladeb</b>, <b>Automix</b> a <b>Normalizaci hlasitosti</b>, kvalitu nastavte na <b>Velmi vysoká</b>. Hlasitost Spotify nastavte na 100 %. Klikněte na <b>Začít nahrávat</b>, pak ve Spotify spusťte album od první skladby. S vybraným zdrojem <b>Jen aplikace Spotify</b> se nenahrají žádné zvuky z jiných aplikací a operačního systému. Se zdrojem <b>Veškeré zvuky z počítače</b> se nahrává vše, co slyšíte."), 380)
         sh = QToolButton(); sh.setText("?"); sh.setObjectName("helpBtn"); sh.setFixedSize(20, 20)
         sh.setCursor(Qt.WhatsThisCursor); sh.setToolTip(guide)
         sh.clicked.connect(lambda: QToolTip.showText(QCursor.pos(), guide, sh))
@@ -205,7 +205,7 @@ class SettingsDialog(QDialog):
         from PySide6.QtWidgets import QToolButton
         self.drive = QComboBox()
         rb = QToolButton(); rb.setText("⟳"); rb.setObjectName("refreshBtn"); rb.setFixedSize(28, 26)
-        rb.setToolTip(ui.bubble(tr("Znovu načíst mechaniky (např. po připojení externí vypalovačky).")))
+        rb.setToolTip(ui.bubble(tr("Znovu načte mechaniky (např. po připojení externí vypalovačky).")))
         rb.clicked.connect(self.load_drives)
         drow = QHBoxLayout(); drow.addWidget(self.drive, 1); drow.addWidget(rb)
         f.addRow(tr("Mechanika:"), drow)
@@ -287,7 +287,7 @@ class SettingsDialog(QDialog):
                     continue
                 ed = KeyEdit(sc.key(a)); ed.changed.connect(lambda k, a=a: self._key_set(a, k))
                 rst = QPushButton("↺"); rst.setFixedWidth(34)
-                rst.setToolTip(tr("Vrátit výchozí klávesu: {k}", k=sc.pretty(default)))
+                rst.setToolTip(tr("Vrátí výchozí klávesovou zkratku: {k}", k=sc.pretty(default)))
                 rst.clicked.connect(lambda _=False, a=a: self._key_set(a, sc.DEFAULTS[a]))
                 row = QHBoxLayout(); row.addWidget(ed); row.addWidget(rst); row.addStretch(1)
                 f.addRow(QLabel(tr(desc) + ":"), row)

@@ -483,7 +483,7 @@ class Header(QWidget):
         self.btn = QToolButton()
         self.btn.setObjectName("settingsBtn")
         self.btn.setToolButtonStyle(Qt.ToolButtonIconOnly)      # jen ikona nabídky (☰), název v popisku
-        self.btn.setToolTip(tr("Nabídka"))
+        self.btn.setToolTip(tr("Menu"))
         from PySide6.QtCore import QSize
         self.btn.setIconSize(QSize(18, 18))
         self.btn.setPopupMode(QToolButton.InstantPopup)
@@ -509,7 +509,7 @@ class Header(QWidget):
         # svítící ikona vypnutí: po skončení záznamu se vypne počítač (kliknutím se volba zruší)
         self.power = QToolButton(); self.power.setObjectName("powerBtn")
         self.power.setToolButtonStyle(Qt.ToolButtonIconOnly); self.power.setIconSize(QSize(18, 18))
-        self.power.setToolTip(tr("Po skončení záznamu se počítač vypne"))
+        self.power.setToolTip(tr("Po skončení záznamu bude počítač automaticky vypnut."))
         self.power.setCursor(Qt.PointingHandCursor); self.power.hide()
         lay.addWidget(self.power); lay.addSpacing(6)
         lay.addWidget(self.btn)
