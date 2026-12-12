@@ -150,8 +150,7 @@ begin
     Ver := '?';
   case TaskDialogMsgBox(CustomMessage('InstalledTitle'),
          FmtMessage(CustomMessage('InstalledText'), [Ver, '{#AppVersion}']),
-         mbConfirmation, MB_YESNOCANCEL,
-         [CustomMessage('BtnUpdate'), CustomMessage('BtnUninstall')], 0) of
+         mbConfirmation, MB_YESNOCANCEL, [CustomMessage('BtnUpdate'), CustomMessage('BtnUninstall')], 0) of
     IDYES:
       Result := True;                       { aktualizovat – instalace pokračuje }
     IDNO:
