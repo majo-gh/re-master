@@ -1460,8 +1460,11 @@ class EqBox(QWidget):
                              "QSlider::handle:vertical { background: palette(highlight); height: 14px; margin: 0 -5px; border-radius: 7px; }"
                              "QSlider::handle:vertical:disabled { background: palette(mid); }")
             sl.setValue(int(round(g * self.STEP)))
-            sl.setToolTip(bubble(tr("Dvojklikem vrátíte pásmo na 0 dB.")))
+            sl.setToolTip(bubble(tr("Dvojklikem nebo klávesou Home vrátíte pásmo na 0 dB. Po kliknutí na kolečko ho posunete i šipkami nahoru a dolů.")))
             sl.mouseDoubleClickEvent = lambda e, sl=sl: sl.setValue(0)
+            sl.setFocusPolicy(Qt.StrongFocus)          # po kliknutí jde posouvat šipkami nahoru a dolů
+            sl.keyPressEvent = lambda e, sl=sl: (sl.setValue(0) if e.key() == Qt.Key_Home
+                                                 else QSlider.keyPressEvent(sl, e))   # Home = zpět na 0 dB
             name = QLabel(f"{f // 1000:g} kHz" if f >= 1000 and f % 1000 == 0 else f"{f / 1000:g} kHz".replace(".", ",") if f >= 1000 else f"{f} Hz")
             name.setAlignment(Qt.AlignCenter); name.setStyleSheet("color: palette(placeholder-text);")
             col.addWidget(v); col.addWidget(sl, 0, Qt.AlignHCenter); col.addWidget(name)
