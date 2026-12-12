@@ -4350,13 +4350,14 @@ def apply_theme(app, theme, accent_name="green"):
                       f"border-top-left-radius: 6px; border-bottom-left-radius: 6px; margin-bottom: 2px; margin-left: 2px; }}"
                       f"QTabBar::tab:left:selected {{ background: {win}; margin-left: 0; margin-right: -1px; font-weight: bold; }}"
                       f"QTabBar::tab:!selected:hover {{ color: {text}; border-color: {hl}; }}"
-                      # podzáložky v Nastavení: zaoblená „tlačítka“ (pilulky), vybraná vyplněná barvou motivu
-                      f"QTabWidget[sub=\"true\"]::pane {{ border: 1px solid {mid}; border-radius: 6px; top: 6px; }}"
+                      # podzáložky v Nastavení: zaoblená „tlačítka“ v barvě motivu (jako tlačítko Menu při stisku)
+                      f"QTabWidget[sub=\"true\"]::pane {{ background: {win}; border: 1px solid {mid}; border-radius: 6px; top: 6px; }}"
+                      f"QTabWidget[sub=\"true\"] > QStackedWidget, QTabWidget[sub=\"true\"] > QStackedWidget > QWidget {{ background: transparent; }}"
                       f"QTabWidget[sub=\"true\"] > QTabBar::tab:top {{ padding: 3px 16px; background: {btn}; border: 1px solid {mid}; "
                       f"border-radius: 12px; margin: 0 6px 0 0; }}"
-                      f"QTabWidget[sub=\"true\"] > QTabBar::tab:top:selected {{ background: {hl}; color: white; border-color: {hl}; "
+                      f"QTabWidget[sub=\"true\"] > QTabBar::tab:top:selected {{ background: {mix(win, hl, 0.22)}; color: {text}; border: 1px solid {hl}; "
                       f"margin: 0 6px 0 0; padding: 3px 16px; font-weight: bold; }}"
-                      f"QTabWidget[sub=\"true\"] > QTabBar::tab:top:!selected:hover {{ background: {mix(win, hl, 0.15)}; }}"
+                      f"QTabWidget[sub=\"true\"] > QTabBar::tab:top:!selected:hover {{ background: {mix(win, hl, 0.10)}; }}"
                       f"QProgressBar {{ border: 1px solid {mid}; border-radius: 4px; text-align: center; height: 16px; }}"
                       f"QProgressBar::chunk {{ background: {hl}; border-radius: 3px; }}")
 
