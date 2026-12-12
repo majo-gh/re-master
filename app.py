@@ -1237,6 +1237,7 @@ class RemasterTab(QWidget):
         side.addSpacing(10)
         self.bplay = QPushButton(); self.bplay.clicked.connect(self.toggle_play)
         side.addWidget(self.bplay)
+        side.addSpacing(10)                          # odsazení jako u Uložit seznam… na Vypalování
         self.bcheck = QPushButton(tr("Zkontrolovat ticho")); self.bcheck.clicked.connect(self.check_silence)
         side.addLayout(side_help(self.bcheck, "silence"))
         side.addStretch(1)
