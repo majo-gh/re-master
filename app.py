@@ -5009,8 +5009,8 @@ class Main(QMainWindow):
             e.ignore()
             self.settings.setValue("ui/geometry", self.saveGeometry())
             self.hide()
-            if not getattr(self, "_tray_told", False):
-                self._tray_told = True
+            if self.settings.value("ui/tray_told", "false") != "true":   # upozornění jen poprvé, ne při každém zavření
+                self.settings.setValue("ui/tray_told", "true")
                 self.tray.showMessage("Re-Master", tr("Program běží dál v oznamovací oblasti. Ukončíte ho pravým tlačítkem na ikoně."),
                                       QIcon_from(self.tray_pixmap(False)), 4000)
             return
