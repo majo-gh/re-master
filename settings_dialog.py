@@ -222,7 +222,7 @@ class SettingsDialog(QDialog):
         self.burn_check.setChecked(self.s.value("cd/check", "true") == "true")
         f.addRow("", ui.with_help(self.burn_check, "burn_check"))
         self.burner = QComboBox()
-        self.burner.addItem(tr("Vestavěná aplikace (CDRDAO)"), "cdrdao")
+        self.burner.addItem(tr("Vestavěný modul (CDRDAO)"), "cdrdao")
         self.burner.addItem(tr("Externí aplikace ImgBurn") + ("" if find_imgburn() else tr(" (není nainstalována)")), "imgburn")
         if not find_cdrdao():
             self.burner.model().item(0).setEnabled(False)
@@ -236,12 +236,12 @@ class SettingsDialog(QDialog):
         gap = QWidget(); gap.setFixedHeight(14); f.addRow(gap)     # odsazení od mechaniky a pracovní složky
         f.addRow(tr("Vypalovat pomocí:"), self.burner)
         desc = QLabel(
-            "<b>" + tr("Vestavěná aplikace (CDRDAO)") + "</b> – " +
+            "<b>" + tr("Vestavěný modul (CDRDAO)") + "</b> – " +
             tr("je součástí Re-Master. Vypaluje v režimu Disc-At-Once, zapisuje CD-TEXT, umí libovolné mezery mezi skladbami, "
                "test zápisu i kontrolu po vypálení. Průběh vidíte přímo v aplikaci.") + "<br><br>" +
             "<b>" + tr("Externí aplikace ImgBurn") + "</b> – " +
             tr("samostatný program zdarma, který je potřeba nainstalovat. Vypaluje ve vlastním okně podle připraveného obrazu CD. "
-               "Hodí se jako záloha, pokud by vestavěná aplikace s vaší mechanikou nefungovala.") +
+               "Hodí se jako záloha, pokud by vestavěný modul s vaší mechanikou nefungoval.") +
             f' <a style="color:{ui.accent()};" href="https://www.imgburn.com/index.php?act=download">' + tr("Stáhnout ImgBurn") + "</a>")
         desc.setTextFormat(Qt.RichText); desc.setOpenExternalLinks(True)
         desc.setWordWrap(True); desc.setStyleSheet("color: #888780;")

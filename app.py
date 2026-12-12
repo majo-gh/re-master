@@ -3561,7 +3561,7 @@ class CdTab(QWidget):
     def _drive_text(self):
         """Vybraná mechanika a čím se vypaluje (změna v Nastavení)."""
         name = self.drive.currentText() if self.drive.count() else tr("(mechanika nenalezena)")
-        how = (tr("vypaluje vestavěná aplikace CDRDAO") if self.burner() == "cdrdao" else tr("vypaluje ImgBurn"))
+        how = (tr("vypaluje vestavěný modul CDRDAO") if self.burner() == "cdrdao" else tr("vypaluje ImgBurn"))
         if self.is_mp3():
             how = tr("vypaluje Windows (IMAPI2)")
         self.drive_lbl.setText(f"{name}   <span style='color:#888780;'>· {how}</span>")
@@ -3738,6 +3738,10 @@ class CdTab(QWidget):
             return
         if state == "upsidedown":
             self.bus.status.emit("cd", tr("Disk v mechanice {d} je vložen obráceně.", d=d), None, "error")
+            self.bus.capacity.emit(None)
+            return
+        if state == "open":
+            self.bus.status.emit("cd", tr("Mechanika {d} je otevřená – vložte prázdné médium a zavřete ji.", d=d), None, "normal")
             self.bus.capacity.emit(None)
             return
         if self.is_mp3():
