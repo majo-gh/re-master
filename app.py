@@ -606,8 +606,6 @@ class PlayerDialog(QWidget):
         self.blast = QPushButton(tr("Posledních 6 s")); self.blast.clicked.connect(self.play_last)
         # se zapnutým Opakovat zůstane tlačítko začátku / konce svítit a úsek se přehrává dokola
         self.loop = None
-        for b in (self.bfirst, self.blast):
-            b.setCheckable(True)
         brow = QHBoxLayout(); brow.addWidget(self.bfirst, 1); brow.addWidget(self.bplay, 2); brow.addWidget(self.blast, 1)
         self.keys_help = help_button("player_keys"); brow.addWidget(self.keys_help)
         lay.addLayout(brow)
@@ -659,10 +657,14 @@ class PlayerDialog(QWidget):
         self.brepeat.setIcon(_ti("repeat", "white" if self.brepeat.isChecked() else icon_color()))
         self.brm.setStyleSheet(seg + "QPushButton { border-top-right-radius: 4px; border-bottom-right-radius: 4px; }")
         from banner import tab_icon
-        on = (f"QPushButton:checked {{ background: {acc}; border: 1px solid {acc}; border-radius: 4px; color: white; font-weight: bold; }}")
-        self.bfirst.setStyleSheet(on); self.blast.setStyleSheet(on)
-        self.bfirst.setIcon(tab_icon("playstart", "white" if self.bfirst.isChecked() else icon_color()))
-        self.blast.setIcon(tab_icon("playend", "white" if self.blast.isChecked() else icon_color()))
+        # rozsvícené tlačítko smyčky: stejný tvar jako ostatní tlačítka, jen podklad v barvě motivu
+        for b, w, ic in ((self.bfirst, "first", "playstart"), (self.blast, "last", "playend")):
+            lit = self.loop == w
+            bp = QPalette(pal)
+            if lit:
+                bp.setColor(QPalette.Button, QColor(acc)); bp.setColor(QPalette.ButtonText, QColor("white"))
+            b.setPalette(bp)
+            b.setIcon(tab_icon(ic, "white" if lit else icon_color()))
 
     def load(self, path, seek=None, play=True):
         self.player.stop(); self.stop_at = None
@@ -741,8 +743,6 @@ class PlayerDialog(QWidget):
     def _set_loop(self, which):
         """Smyčka začátku / konce (jen se zapnutým Opakovat): rozsvícené tlačítko = úsek se přehrává dokola."""
         self.loop = which
-        for b, w in ((self.bfirst, "first"), (self.blast, "last")):
-            b.blockSignals(True); b.setChecked(which == w); b.blockSignals(False)
         self._style()
 
     def _clip(self, which):
