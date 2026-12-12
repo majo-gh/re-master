@@ -2436,6 +2436,9 @@ class RecordingRow(QWidget):
         return False
 
     def set_title(self, title):
+        import time
+        if (title or "") != self.title:
+            self.since = time.monotonic()           # délka nahrávané skladby běží od začátku skladby
         self.title = title or ""
         if self.title:
             self.timer.start()
@@ -2483,17 +2486,21 @@ class RecordingRow(QWidget):
         # tečka: plynule pulzuje (průhlednost i velikost)
         k = 0.5 + 0.5 * math.sin(self.phase * 2 * math.pi)
         p.setRenderHint(QPainter.Antialiasing)
+        import time
         cx, cw = col(0)
-        r = 3.2 + 1.3 * k
-        c = QColor(self.RED); c.setAlphaF(0.45 + 0.55 * k)
-        p.setPen(Qt.NoPen); p.setBrush(c); p.drawEllipse(QPointF(cx + 4 + 6, H / 2), r, r)
         p.setPen(pal.color(QPalette.Text))
         fm = p.fontMetrics()
-        p.drawText(QRect(cx + 22, 0, cw - 26, H), Qt.AlignVCenter | Qt.AlignLeft,
-                   fm.elidedText(self.title, Qt.ElideRight, cw - 26))
+        p.drawText(QRect(cx + 5, 0, cw - 10, H), Qt.AlignVCenter | Qt.AlignLeft,
+                   fm.elidedText(self.title, Qt.ElideRight, cw - 14))
+        dx, dw = col(1)                              # délka roste, jak se skladba nahrává
+        sec = int(time.monotonic() - getattr(self, "since", time.monotonic()))
+        p.drawText(QRect(dx + 4, 0, dw - 9, H), Qt.AlignVCenter | Qt.AlignRight, f"{sec // 60}:{sec % 60:02d}")
         fx, fw = col(4)
+        r = 3.2 + 1.3 * k
+        c = QColor(self.RED); c.setAlphaF(0.45 + 0.55 * k)
+        p.setPen(Qt.NoPen); p.setBrush(c); p.drawEllipse(QPointF(fx + 4 + 6, H / 2), r, r)
         f = p.font(); f.setItalic(True); p.setFont(f); p.setPen(QColor(self.RED))
-        p.drawText(QRect(fx + 4, 0, fw - 8, H), Qt.AlignVCenter | Qt.AlignLeft, tr("Nahrává se…"))
+        p.drawText(QRect(fx + 22, 0, fw - 26, H), Qt.AlignVCenter | Qt.AlignLeft, tr("Nahrává se…"))
         p.end()
 
 
