@@ -703,6 +703,40 @@ T.update({
     'Pro záznam použijte klávesu s Ctrl nebo Alt (nebo F1–F12), aby nepřekážela při psaní v jiných aplikacích.': 'Do nagrywania użyj klawisza z Ctrl lub Alt (albo F1–F12), aby nie przeszkadzał przy pisaniu w innych aplikacjach.',
 })
 
+T.update({   # doplněno pro verzi 2.05
+    '*Hlasitost*, *Opakovat* a umístění okna si přehrávač pamatuje i po zavření.': '*Głośność*, *Powtarzaj* i położenie okna odtwarzacz pamięta także po zamknięciu.',
+    'CD-TEXT je vypnutý – disk bude vypálen bez CD-TEXTu.': 'CD-TEXT jest wyłączony – płyta zostanie nagrana bez CD-TEXT.',
+    'Celkový čas: {t}': 'Łączny czas: {t}',
+    'Další skladba je od jiného interpreta ({artist}) – záznam se zastavuje.': 'Następny utwór jest innego wykonawcy ({artist}) – nagrywanie zostaje zatrzymane.',
+    'Indikovat přebuzení': 'Sygnalizuj przesterowanie',
+    'Kontroluji vypálené CD – {p} %': 'Sprawdzam nagraną płytę CD – {p} %',
+    'Opakované přehrávání:': 'Powtarzane odtwarzanie:',
+    'Posledních {n} s': 'Ostatnie {n} s',
+    'Prvních {n} s': 'Pierwsze {n} s',
+    'Přebuzené skladby budou automaticky ztišené. Ztišení je povolené v nastavení záznamu.': 'Przesterowane utwory zostaną automatycznie ściszone. Ściszanie jest włączone w ustawieniach nagrywania.',
+    'Při zavření zobrazit miniaplikaci': 'Przy zamykaniu pokaż miniaplikację',
+    'Zapsat CD-TEXT': 'Zapisz CD-TEXT',
+    'Zastavit záznam jiného interpreta': 'Zatrzymaj nagrywanie innego wykonawcy',
+    'Znovu načte mechaniky a stav vloženého média (např. po připojení externí vypalovačky).': 'Ponownie wczytuje napędy i stan włożonego nośnika (np. po podłączeniu zewnętrznej nagrywarki).',
+    'Čtverečkovaný – velký': 'Kwadraty – duże',
+    'Čtverečkovaný – malý': 'Kwadraty – małe',
+    'Obdélníkový': 'Prostokąty',
+    'Tečkovaný': 'Kropki',
+    'Čárkovaný': 'Kreski',
+    'Plný': 'Pełny',
+    'Vzhled:': 'Wygląd:',
+    'Přehrávač': 'Odtwarzacz',
+})
+
+T.update({   # novinky 2.05
+    'Ukazatel úrovně záznamu má šest vzhledů a umí barevně ukázat přebuzení.': 'Wskaźnik poziomu nagrywania ma sześć wyglądów i może pokazać przesterowanie kolorem.',
+    'Záhlaví Záznamu ukazuje celkový čas a seznam vždy ukáže právě nahrávanou skladbu.': 'Nagłówek Nagrywania pokazuje łączny czas, a lista zawsze pokazuje aktualnie nagrywany utwór.',
+    'Záznam se umí zastavit, když začne hrát skladba jiného interpreta.': 'Nagrywanie może się zatrzymać, gdy zacznie grać utwór innego wykonawcy.',
+    'Seznamy skladeb a protokoly zůstanou zachované i po vypnutí počítače.': 'Listy utworów i dzienniki zostają zachowane także po wyłączeniu komputera.',
+    'Přehrávač si pamatuje umístění okna a délku úseku začátku a konce si nastavíte (1–10 s).': 'Odtwarzacz pamięta położenie okna, a długość fragmentu początku i końca można ustawić (1–10 s).',
+    'Vypalování: volba Zapsat CD-TEXT pro starší přehrávače a kontrola po vypálení vidět v záhlaví.': 'Nagrywanie płyt: opcja Zapisz CD-TEXT dla starszych odtwarzaczy, a sprawdzanie po nagraniu widać w nagłówku.',
+})
+
 HELP = {
     "icons_only": "Karty okna głównego będą miały tylko ikony bez nazw. Nazwa pokaże się po najechaniu myszą. Karty w *Ustawieniach* zachowują nazwy.",
     "format": "*FLAC 16 bit (CD)* – format bezstratny w jakości audio CD (16 bit, 44,1 kHz). Zachowuje wszystko, co Spotify odtwarza w jakości *Bardzo wysoka* (Ogg Vorbis 320 kb/s) i *Bezstratna 16 bit*. Najlepszy i zalecany wybór do remasteringu i nagrywania płyt CD.\n\n*FLAC 24 bit* – bezstratny, 24 bit, 44,1 kHz. Ma sens tylko ze *Spotify Premium* w jakości *Bezstratna*, która oferuje FLAC do 24 bit / 44,1 kHz. Pliki są mniej więcej o połowę większe, a na audio CD i tak zapisuje się 16 bit.\n\n*MP3 320 kb/s* – format stratny, 44,1 kHz, dla odtwarzaczy i telefonów. Niezalecany do dalszego remasteringu, bo dźwięk byłby kompresowany dwukrotnie.",
@@ -740,4 +774,10 @@ HELP = {
     "loudness": "*Wspólna głośność* wyrównuje wszystkie utwory do tej samej odczuwalnej głośności, mierzonej w jednostkach LUFS. Im niższa liczba, tym cichszy wynik: −14 LUFS odpowiada głośności serwisów streamingowych i oszczędza dynamikę oraz sprzęt analogowy, typowe komercyjne płyty CD mają −9 do −10 LUFS. *Maks. szczyt* określa, jak blisko maksimum (0 dBFS) może być najgłośniejsze miejsce utworu, zalecana wartość −0,5 dBFS chroni przed przesterowaniem. Jeśli nie masz pewności, pozostaw domyślne wartości −14 LUFS i −0,5 dBFS. Na liście utworów widać przy każdym utworze jego obecną głośność (kolumna *LUFS*) i najwyższy szczyt (kolumna *Szczyt*); szczyt 0,0 jest wyróżniony, bo utwór może być przesterowany.",
     "verify": "Po nagraniu aplikacja odczyta z płyty listę ścieżek i CD-TEXT i porówna je z tym, co miało zostać zapisane.",
     "meter_pos": "*Pozycja* określa, gdzie na karcie *Nagrywanie* jest wyświetlany wskaźnik poziomu: *Poziomo*, *Pionowo z lewej* lub *Pionowo z prawej*.\n\nJeśli na podkarcie *Karty* wybrano wyświetlanie *Po lewej*, położenie jest ignorowane. Wskaźnik poziomu nagrywania jest wtedy zawsze wyświetlany po lewej pod kartami.",
+    'meter_style': '*Wygląd* określa, jak wygląda wskaźnik poziomu nagrywania, i obowiązuje dla wszystkich pozycji wskaźnika.',
+    'meter_clip': 'Przy najwyższych poziomach (od −6 dBFS) wskaźnik płynnie zmienia kolor na czerwony. Gdy poziom przekroczy 0 dBFS (przesterowanie), koniec wskaźnika świeci na czerwono przez 2 sekundy. Bez tej opcji koniec wskaźnika jest tylko jaśniejszy w kolorze motywu.',
+    'widget_close': 'Pokazuje miniaplikację, jeśli przy zamykaniu włączona jest minimalizacja do obszaru powiadomień.',
+    'player_clip': 'Długość fragmentu, który odtwarzacz odtwarza przyciskami *Pierwsze … s* i *Ostatnie … s* (klawisze Home i End), od 1 do 10 sekund. Z włączonym *Powtarzaj* fragment odtwarzany jest w kółko. Ustawiona długość od razu pojawi się na przyciskach odtwarzacza.',
+    'other_artist': 'Nagrywanie zatrzyma się, gdy zacznie grać utwór innego wykonawcy niż pierwszy nagrany utwór – na przykład gdy po zakończeniu albumu Spotify włączy polecane utwory. Ostatni utwór albumu zostanie zapisany w całości, rozpoczęty utwór innego wykonawcy nie zostanie zapisany. Działa we wszystkich aplikacjach, które podają tytuł i wykonawcę.',
+    'cdtext': 'Wyłącz, jeśli będziesz odtwarzać Audio CD w starszych odtwarzaczach, które nie obsługują CD-TEXT. W przeciwnym razie odtwarzacz może mieć problem z wczytaniem płyty, ponieważ CD-TEXT jest częścią danych wstępnych z liczbą ścieżek i czasem trwania. Dla starszych odtwarzaczy zalecamy też niższą prędkość nagrywania.',
 }

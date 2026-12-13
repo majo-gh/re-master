@@ -703,6 +703,40 @@ T.update({
     'Pro záznam použijte klávesu s Ctrl nebo Alt (nebo F1–F12), aby nepřekážela při psaní v jiných aplikacích.': 'Pre záznam použite kláves s Ctrl alebo Alt (alebo F1–F12), aby neprekážal pri písaní v iných aplikáciách.',
 })
 
+T.update({   # doplněno pro verzi 2.05
+    '*Hlasitost*, *Opakovat* a umístění okna si přehrávač pamatuje i po zavření.': '*Hlasitosť*, *Opakovať* a umiestnenie okna si prehrávač pamätá aj po zatvorení.',
+    'CD-TEXT je vypnutý – disk bude vypálen bez CD-TEXTu.': 'CD-TEXT je vypnutý – disk bude napálený bez CD-TEXTu.',
+    'Celkový čas: {t}': 'Celkový čas: {t}',
+    'Další skladba je od jiného interpreta ({artist}) – záznam se zastavuje.': 'Ďalšia skladba je od iného interpreta ({artist}) – záznam sa zastavuje.',
+    'Indikovat přebuzení': 'Indikovať prebudenie',
+    'Kontroluji vypálené CD – {p} %': 'Kontrolujem napálené CD – {p} %',
+    'Opakované přehrávání:': 'Opakované prehrávanie:',
+    'Posledních {n} s': 'Posledných {n} s',
+    'Prvních {n} s': 'Prvých {n} s',
+    'Přebuzené skladby budou automaticky ztišené. Ztišení je povolené v nastavení záznamu.': 'Prebudené skladby budú automaticky stíšené. Stíšenie je povolené v nastaveniach záznamu.',
+    'Při zavření zobrazit miniaplikaci': 'Pri zatvorení zobraziť miniaplikáciu',
+    'Zapsat CD-TEXT': 'Zapísať CD-TEXT',
+    'Zastavit záznam jiného interpreta': 'Zastaviť záznam iného interpreta',
+    'Znovu načte mechaniky a stav vloženého média (např. po připojení externí vypalovačky).': 'Znovu načíta mechaniky a stav vloženého média (napr. po pripojení externej napaľovačky).',
+    'Čtverečkovaný – velký': 'Štvorčekový – veľký',
+    'Čtverečkovaný – malý': 'Štvorčekový – malý',
+    'Obdélníkový': 'Obdĺžnikový',
+    'Tečkovaný': 'Bodkovaný',
+    'Čárkovaný': 'Čiarkovaný',
+    'Plný': 'Plný',
+    'Vzhled:': 'Vzhľad:',
+    'Přehrávač': 'Prehrávač',
+})
+
+T.update({   # novinky 2.05
+    'Ukazatel úrovně záznamu má šest vzhledů a umí barevně ukázat přebuzení.': 'Ukazovateľ úrovne záznamu má šesť vzhľadov a vie farebne ukázať prebudenie.',
+    'Záhlaví Záznamu ukazuje celkový čas a seznam vždy ukáže právě nahrávanou skladbu.': 'Záhlavie Záznamu ukazuje celkový čas a zoznam vždy ukáže práve nahrávanú skladbu.',
+    'Záznam se umí zastavit, když začne hrát skladba jiného interpreta.': 'Záznam sa vie zastaviť, keď začne hrať skladba iného interpreta.',
+    'Seznamy skladeb a protokoly zůstanou zachované i po vypnutí počítače.': 'Zoznamy skladieb a protokoly zostanú zachované aj po vypnutí počítača.',
+    'Přehrávač si pamatuje umístění okna a délku úseku začátku a konce si nastavíte (1–10 s).': 'Prehrávač si pamätá umiestnenie okna a dĺžku úseku začiatku a konca si nastavíte (1–10 s).',
+    'Vypalování: volba Zapsat CD-TEXT pro starší přehrávače a kontrola po vypálení vidět v záhlaví.': 'Napaľovanie: voľba Zapísať CD-TEXT pre staršie prehrávače a kontrola po napálení viditeľná v záhlaví.',
+})
+
 HELP = {
     "icons_only": "Záložky hlavného okna budú mať iba ikony bez názvu. Názov sa zobrazí po nabehnutí myšou. Záložky v *Nastaveniach* zostávajú s názvami.",
     "format": "*FLAC 16 bit (CD)* – bezstratový formát v kvalite audio CD (16 bit, 44,1 kHz). Zachytí všetko, čo Spotify prehrá v kvalite *Veľmi vysoká* (Ogg Vorbis 320 kb/s) aj *Bezstratová 16 bit*. Najlepšia a odporúčaná voľba pre remastering a napálenie CD.\n\n*FLAC 24 bit* – bezstratový, 24 bit, 44,1 kHz. Má zmysel len so *Spotify Premium* v kvalite *Bezstratová*, ktorá ponúka FLAC až 24 bit / 44,1 kHz. Súbory sú asi o polovicu väčšie, na audio CD sa aj tak zapíše ako 16 bit.\n\n*MP3 320 kb/s* – stratový formát, 44,1 kHz, pre prehrávače a telefóny. Na ďalší remastering nie je odporúčaný, pretože zvuk by bol komprimovaný dvakrát.",
@@ -740,4 +774,10 @@ HELP = {
     "loudness": "*Spoločná hlasitosť* zrovná všetky skladby na rovnakú vnímanú hlasitosť, ktorá sa meria v jednotkách LUFS. Čím nižšie číslo, tým tichší výsledok: −14 LUFS zodpovedá hlasitosti streamovacích služieb a šetrí dynamiku aj analógovú techniku, bežné komerčné CD mávajú −9 až −10 LUFS. *Max. špička* určuje, ako blízko maxima (0 dBFS) smie byť najhlasitejšie miesto skladby, odporúčaná hodnota −0,5 dBFS chráni pred prebudením. Ak si nie ste istí, ponechajte predvolené hodnoty −14 LUFS a −0,5 dBFS. V zozname skladieb vidíte pri každej skladbe jej súčasnú hlasitosť (stĺpec *LUFS*) a najvyššiu špičku (stĺpec *Špička*); špička 0,0 je zvýraznená, pretože skladba môže byť prebudená.",
     "verify": "Po napálení aplikácia prečíta z disku zoznam stôp a CD-TEXT a porovná ich s tým, čo malo byť zapísané.",
     "meter_pos": "*Pozícia* určuje, kde sa na záložke *Záznam* zobrazuje ukazovateľ úrovne: *Vodorovná*, *Zvislá vľavo* alebo *Zvislá vpravo*.\n\nAk je na podzáložke *Karty* zvolené zobrazenie *Vľavo*, pozícia sa ignoruje. Ukazovateľ úrovne záznamu sa v takom prípade zobrazuje pevne vľavo pod záložkami.",
+    'meter_style': '*Vzhľad* určuje, ako vyzerá ukazovateľ úrovne záznamu, a platí pre všetky pozície ukazovateľa.',
+    'meter_clip': 'Ukazovateľ sa pri najvyšších úrovniach (od −6 dBFS) plynulo sfarbí do červena. Keď úroveň prekročí 0 dBFS (prebudenie), koniec ukazovateľa na 2 sekundy svieti načerveno. Bez tejto voľby je koniec ukazovateľa len svetlejší vo farbe vzhľadu.',
+    'widget_close': 'Zobrazí miniaplikáciu, ak je pri zatvorení povolená minimalizácia do oznamovacej oblasti.',
+    'player_clip': 'Dĺžka úseku, ktorý prehrávač prehrá tlačidlami *Prvých … s* a *Posledných … s* (klávesy Home a End), od 1 do 10 sekúnd. So zapnutým *Opakovať* sa úsek prehráva dookola. Nastavená doba sa hneď zobrazí na tlačidlách prehrávača.',
+    'other_artist': 'Záznam sa zastaví, keď začne hrať skladba od iného interpreta, než bola prvá nahraná skladba – napríklad keď po dohraní albumu spustí Spotify odporúčané skladby. Posledná skladba albumu sa uloží celá, rozohraná skladba iného interpreta sa neuloží. Funguje pri všetkých aplikáciách, ktoré oznamujú názov skladby a interpreta.',
+    'cdtext': 'Vypnite, ak budete Audio CD prehrávať v starších CD prehrávačoch, ktoré CD-TEXT nepodporujú. V opačnom prípade môže mať prehrávač problémy s načítaním média, keďže CD-TEXT je súčasťou úvodných dát s počtom stôp a dobou trvania. Pre staršie CD prehrávače odporúčame aj nižšiu rýchlosť napaľovania.',
 }

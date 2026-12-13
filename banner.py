@@ -327,12 +327,15 @@ class Banner(QWidget):
             f = max(0.0, min(1.0, prog * trk - i))
             self._rr(p, x, cy - 5, sw, 10, 3, c["track"])
             if f > 0 and (busy or done):
-                self._rr(p, x, cy - 5, sw * f, 10, 3, c["coral"])
                 if verify:
-                    # kontrola po vypálení: přečtené stopy se postupně přebarví zeleně
+                    # kontrola po vypálení: vypálené stopy bledší oranžovou, přečtené standardní oranžovou
+                    pale = QColor(c["coral"]); pale.setAlphaF(0.4)
+                    self._rr(p, x, cy - 5, sw * f, 10, 3, pale)
                     fv = max(0.0, min(1.0, (frac or 0.0) * trk - i))
                     if fv > 0:
-                        self._rr(p, x, cy - 5, sw * fv, 10, 3, QColor(LASER_GREEN))
+                        self._rr(p, x, cy - 5, sw * fv, 10, 3, c["coral"])
+                else:
+                    self._rr(p, x, cy - 5, sw * f, 10, 3, c["coral"])
             elif check is not None:
                 fc = max(0.0, min(1.0, check * trk - i))
                 if fc > 0:

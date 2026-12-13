@@ -144,7 +144,7 @@ class SettingsDialog(QDialog):
         # --- samostatná oblast: přehrávač
         pg = QWidget(); pf = QFormLayout(pg); pf.setContentsMargins(12, 12, 12, 12)
         from PySide6.QtWidgets import QSpinBox
-        self.clip_s = QSpinBox(); self.clip_s.setRange(1, 9); self.clip_s.setSuffix(" s"); self.clip_s.setFixedWidth(90)
+        self.clip_s = QSpinBox(); self.clip_s.setRange(1, 10); self.clip_s.setSuffix(" s"); self.clip_s.setFixedWidth(90)
         self.clip_s.setValue(int(self.s.value("player/clip_s", 6)))
         crow = QHBoxLayout(); crow.addWidget(self.clip_s); crow.addWidget(ui.help_button("player_clip")); crow.addStretch(1)
         pf.addRow(tr("Opakované přehrávání:"), crow)

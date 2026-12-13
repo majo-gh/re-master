@@ -614,6 +614,40 @@ EN.update({
     'Pro záznam použijte klávesu s Ctrl nebo Alt (nebo F1–F12), aby nepřekážela při psaní v jiných aplikacích.': 'For recording, use a key with Ctrl or Alt (or F1–F12) so it does not get in the way when typing in other apps.',
 })
 
+EN.update({   # doplněno pro verzi 2.05
+    '*Hlasitost*, *Opakovat* a umístění okna si přehrávač pamatuje i po zavření.': 'The player remembers *Volume*, *Repeat* and its window position even after closing.',
+    'CD-TEXT je vypnutý – disk bude vypálen bez CD-TEXTu.': 'CD-TEXT is turned off – the disc will be burned without CD-TEXT.',
+    'Celkový čas: {t}': 'Total time: {t}',
+    'Další skladba je od jiného interpreta ({artist}) – záznam se zastavuje.': 'The next track is by a different artist ({artist}) – recording is stopping.',
+    'Indikovat přebuzení': 'Indicate clipping',
+    'Kontroluji vypálené CD – {p} %': 'Checking the burned CD – {p} %',
+    'Opakované přehrávání:': 'Repeated playback:',
+    'Posledních {n} s': 'Last {n} s',
+    'Prvních {n} s': 'First {n} s',
+    'Přebuzené skladby budou automaticky ztišené. Ztišení je povolené v nastavení záznamu.': 'Clipping tracks will be turned down automatically. Turning down is enabled in the recording settings.',
+    'Při zavření zobrazit miniaplikaci': 'Show the widget when closing',
+    'Zapsat CD-TEXT': 'Write CD-TEXT',
+    'Zastavit záznam jiného interpreta': 'Stop recording on a different artist',
+    'Znovu načte mechaniky a stav vloženého média (např. po připojení externí vypalovačky).': 'Reloads the drives and the state of the inserted disc (e.g. after connecting an external burner).',
+    'Čtverečkovaný – velký': 'Squares – large',
+    'Čtverečkovaný – malý': 'Squares – small',
+    'Obdélníkový': 'Rectangles',
+    'Tečkovaný': 'Dots',
+    'Čárkovaný': 'Dashes',
+    'Plný': 'Solid',
+    'Vzhled:': 'Style:',
+    'Přehrávač': 'Player',
+})
+
+EN.update({   # novinky 2.05
+    'Ukazatel úrovně záznamu má šest vzhledů a umí barevně ukázat přebuzení.': 'The recording level meter has six styles and can show clipping in colour.',
+    'Záhlaví Záznamu ukazuje celkový čas a seznam vždy ukáže právě nahrávanou skladbu.': 'The Recording header shows the total time and the list always shows the track being recorded.',
+    'Záznam se umí zastavit, když začne hrát skladba jiného interpreta.': 'Recording can stop when a track by a different artist starts.',
+    'Seznamy skladeb a protokoly zůstanou zachované i po vypnutí počítače.': 'Track lists and logs are kept even after the computer shuts down.',
+    'Přehrávač si pamatuje umístění okna a délku úseku začátku a konce si nastavíte (1–10 s).': 'The player remembers its window position and you can set the length of the start and end section (1–10 s).',
+    'Vypalování: volba Zapsat CD-TEXT pro starší přehrávače a kontrola po vypálení vidět v záhlaví.': 'Burning: a Write CD-TEXT option for older players and the check after burning is shown in the header.',
+})
+
 HELP = {
     "cs": {
         "icons_only": "Záložky hlavního okna budou mít pouze ikony bez názvu. Název se zobrazí po najetí myší. Záložky v *Nastavení* zůstávají s názvy.",
@@ -651,10 +685,10 @@ HELP = {
         "simulate": "Vypalování v testovacím režimu. Na disk nebude nic zapsáno. Slouží pro ověření, že standardní vypálení projde bez chyb.",
         "loudness": "*Společná hlasitost* srovná všechny skladby na stejnou vnímanou hlasitost, která se měří v jednotkách LUFS. Čím nižší číslo, tím tišší výsledek: −14 LUFS odpovídá hlasitosti streamovacích služeb a šetří dynamiku i analogovou techniku, běžná komerční CD mívají −9 až −10 LUFS. *Max. špička* určuje, jak blízko maximu (0 dBFS) smí být nejhlasitější místo skladby, doporučená hodnota −0,5 dBFS chrání před přebuzením. Pokud si nejste jistí, ponechte výchozí hodnoty −14 LUFS a −0,5 dBFS. V seznamu skladeb vidíte u každé skladby její současnou hlasitost (sloupec *LUFS*) a nejvyšší špičku (sloupec *Špička*); špička 0,0 je zvýrazněna, protože skladba může být přebuzená.",
         "verify": "Po vypálení aplikace přečte z disku seznam stop a CD-TEXT a porovná je s tím, co mělo být zapsáno.",
-        "meter_style": "*Vzhled* určuje, jak vypadá ukazatel úrovně záznamu: *Čtverečkovaný – velký*, *Čtverečkovaný – malý*, *Obdélníkový* (tenké obdélníky jako obdélníkové ledky), *Tečkovaný* (malá kolečka jako kulaté ledky), *Čárkovaný* (tenké čárky) nebo *Plný* (souvislý pruh). Vzhled platí pro všechny pozice ukazatele.",
+        "meter_style": "*Vzhled* určuje, jak vypadá ukazatel úrovně záznamu, a platí pro všechny pozice ukazatele.",
         "meter_clip": "Ukazatel se u nejvyšších úrovní (od −6 dBFS) plynule zbarví do červené. Když úroveň překročí 0 dBFS (přebuzení), konec ukazatele na 2 sekundy svítí červeně. Bez této volby je konec ukazatele jen světlejší v barvě vzhledu.",
         "widget_close": "Zobrazí miniaplikaci, pokud je při zavření povolena minimalizace do oznamovací oblasti.",
-        "player_clip": "Délka úseku, který přehrávač přehraje tlačítky *Prvních … s* a *Posledních … s* (klávesy Home a End), od 1 do 9 sekund. Se zapnutým *Opakovat* se úsek přehrává dokola. Nastavená doba se hned zobrazí na tlačítkách přehrávače.",
+        "player_clip": "Délka úseku, který přehrávač přehraje tlačítky *Prvních … s* a *Posledních … s* (klávesy Home a End), od 1 do 10 sekund. Se zapnutým *Opakovat* se úsek přehrává dokola. Nastavená doba se hned zobrazí na tlačítkách přehrávače.",
         "other_artist": "Záznam se zastaví, když začne hrát skladba od jiného interpreta, než byla první nahraná skladba – třeba když po dohrání alba spustí Spotify doporučené skladby. Poslední skladba alba se uloží celá, rozehraná skladba jiného interpreta se neuloží. Funguje u všech aplikací, které sdělují název skladby a interpreta.",
         "cdtext": "Vypněte, pokud budete Audio CD přehrávat ve starších CD přehrávačích, které CD-TEXT nepodporují. V opačném případě může mít přehrávač problémy s načtením média, jelikož CD-TEXT je součástí úvodních dat s počtem stop a dobou trvání. Pro starší CD přehrávače také doporučujeme nižší rychlost vypalování.",
         "meter_pos": "*Pozice* určuje, kde se na záložce *Záznam* zobrazuje ukazatel úrovně: *Vodorovná*, *Svislá vlevo* nebo *Svislá vpravo*.\n\nPokud je na podzáložce *Záložky* zvoleno zobrazení *Vlevo*, pozice se ignoruje. Ukazatel úrovně záznamu se v takovém případě zobrazuje pevně vlevo pod záložkami.",
@@ -699,10 +733,10 @@ HELP = {
                     "sets how close to the maximum (0 dBFS) the loudest point of a track may get; the recommended −0.5 dBFS "
                     "prevents clipping. If you're not sure, keep the defaults of −14 LUFS and −0.5 dBFS. The track list shows each track's current loudness (*LUFS* column) and highest peak (*Peak* column); a peak of 0.0 is highlighted because the track may be clipping.",
         "verify": "After burning, the application reads the track list and CD-TEXT back from the disc and compares them with what should have been written.",
-        "meter_style": "*Style* sets how the recording level meter looks: *Squares – large*, *Squares – small*, *Rectangles* (thin bars like rectangular LEDs), *Dots* (small circles like round LEDs), *Dashes* (thin lines) or *Solid* (a continuous bar). The style applies to every meter position.",
+        "meter_style": "*Style* sets how the recording level meter looks and applies to every meter position.",
         "meter_clip": "At the highest levels (from −6 dBFS) the meter smoothly turns red. When the level goes over 0 dBFS (clipping), the end of the meter lights up red for 2 seconds. Without this option the end of the meter is just lighter in the theme colour.",
         "widget_close": "Shows the widget when closing the window, if minimizing to the notification area on close is turned on.",
-        "player_clip": "Length of the section the player plays with the *First … s* and *Last … s* buttons (Home and End keys), from 1 to 9 seconds. With *Repeat* on, the section plays over and over. The set length appears on the player buttons right away.",
+        "player_clip": "Length of the section the player plays with the *First … s* and *Last … s* buttons (Home and End keys), from 1 to 10 seconds. With *Repeat* on, the section plays over and over. The set length appears on the player buttons right away.",
         "other_artist": "Recording stops when a track by a different artist than the first recorded track starts playing – for example when Spotify starts recommended tracks after the album ends. The album's last track is saved complete, the started track by the other artist is not saved. Works with all apps that report the track title and artist.",
         "cdtext": "Turn off if you will play the Audio CD in older CD players that do not support CD-TEXT. Otherwise the player may have trouble loading the disc, because CD-TEXT is part of the lead-in data with the number of tracks and their length. For older CD players we also recommend a lower burning speed.",
         "meter_pos": "*Position* sets where the level meter is shown on the *Recording* tab: *Horizontal*, *Vertical left* or *Vertical right*.\n\nIf *Left* is chosen on the *Tabs* sub-tab, the position is ignored. In that case the recording level meter is always shown on the left below the tabs.",
@@ -720,6 +754,7 @@ def no_orphans(text):
     """Jednopísmenné předložky a spojky (v, k, s, z, o, u, a, i) nezůstanou na konci řádku a číslo
     se nerozdělí od jednotky (0 dBFS, 20 s) – pevná mezera."""
     import re
+    text = text.replace("CD-TEXT", "CD\u2011TEXT")          # nedělitelný spojovník – CD-TEXT se nerozdělí na dva řádky
     if LANG not in ("cs", "sk", "pl"):
         return re.sub(r"(\d) (dBFS|LUFS|dB|s|ms|Hz|kHz|kb/s|%)(?=[\s.,;:)]|$)", "\\1\u00a0\\2", text)
     text = re.sub(r"(?<![\w])([vkszouaiwVKSZOUAIW]) ", "\\1\u00a0", text)

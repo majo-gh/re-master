@@ -17,7 +17,7 @@ from PySide6.QtWidgets import (
 from core.audio_utils import fmt_time
 from core.i18n import tr, set_lang, help_text, WARN, no_orphans
 
-VERSION = "2.04"
+VERSION = "2.05"
 
 AUDIO_EXT = (".flac", ".wav", ".mp3", ".ogg", ".m4a", ".aiff", ".aif")
 
@@ -873,13 +873,13 @@ class PlayerDialog(QWidget):
 
     @property
     def CLIP(self):
-        """Délka úseku začátku / konce v ms (Nastavení → Vzhled a chování → Přehrávač, 1–9 s)."""
+        """Délka úseku začátku / konce v ms (Nastavení → Vzhled a chování → Přehrávač, 1–10 s)."""
         return self.clip_s() * 1000
 
     @staticmethod
     def clip_s():
         try:
-            return max(1, min(9, int(QSettings("Hudebnik", "Hudebnik").value("player/clip_s", 6))))
+            return max(1, min(10, int(QSettings("Hudebnik", "Hudebnik").value("player/clip_s", 6))))
         except (TypeError, ValueError):
             return 6
 
@@ -990,7 +990,10 @@ class PlayerDialog(QWidget):
         # stejné šířky tlačítek v každém stavu: rozsvícené tlačítko smyčky má jiný vnitřní okraj,
         # proto se šířky neřídí obsahem tlačítek, ale jen poměrem 1 : 2 : 1 (s pevnou nejmenší šířkou)
         from PySide6.QtWidgets import QSizePolicy
-        side = max(self.bfirst.sizeHint().width(), self.blast.sizeHint().width())
+        # šířka i pro nejdelší možný popisek (10 s), aby se tlačítka po změně v Nastavení nerozšiřovala
+        fm0 = self.bfirst.fontMetrics()
+        pad = self.blast.sizeHint().width() - fm0.horizontalAdvance(self.blast.text())
+        side = max(fm0.horizontalAdvance(tr("Prvních {n} s", n=10)), fm0.horizontalAdvance(tr("Posledních {n} s", n=10))) + pad
         extra = self.bplay.sizeHint().width() - self.bplay.fontMetrics().horizontalAdvance(self.bplay.text())
         play = max(self.bplay.fontMetrics().horizontalAdvance(t) for t in (tr("Přehrát"), tr("Pozastavit"))) + extra
         for b, w in ((self.bfirst, side), (self.blast, side), (self.bplay, play)):
@@ -1212,7 +1215,7 @@ class PlayerDialog(QWidget):
         self.keys_help.setToolTip(bubble(no_orphans(clip_text("*" + tr("Klávesové zkratky přehrávače") + "*\n" + sc.help_lines(sc.PLAYER)
                                          + "\n\n" + tr("Začátek nebo konec skladby se přehrává dokola, když zapnete *Opakovat* a stisknete *Prvních 6 s* nebo *Posledních 6 s*. Na pořadí nezáleží, *Opakovat* můžete zapnout i až během přehrávání úseku. Tlačítko úseku pak svítí, dokud ho znovu nestisknete nebo nevypnete *Opakovat*.")
                                          + "\n\n" + tr("*Hlasitost*, *Opakovat* a umístění okna si přehrávač pamatuje i po zavření.")
-                                         + "\n" + tr("Klávesy si můžete změnit v Nastavení → Klávesové zkratky.")))))
+                                         + " " + tr("Klávesy si můžete změnit v Nastavení → Klávesové zkratky.")))))
         self.bplay.setToolTip(tr("Přehrát / pozastavit") + f" ({sc.pretty(sc.key('play'))})")
         self.bfirst.setToolTip(tr("Přehraje začátek skladby – kontrola ticha na začátku") + f" ({sc.pretty(sc.key('first'))})")
         self.blast.setToolTip(tr("Přehraje konec skladby – kontrola ticha na konci") + f" ({sc.pretty(sc.key('last'))})")
@@ -4913,6 +4916,7 @@ class CdTab(QWidget):
         cdr = self.burner() == "cdrdao"
         self.simulate.setEnabled(cdr and not busy); self.verify.setEnabled(cdr and not busy)
         self.cdtext.setEnabled(not busy)
+        self.ascii.setEnabled(not busy and self.cdtext.isChecked())      # ani Bez diakritiky během vypalování
         if busy:
             self.bar.setRange(0, 1000); self.bar.setValue(0)
         if busy and getattr(self, "_burning_disc", False):

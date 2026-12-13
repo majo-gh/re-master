@@ -703,6 +703,40 @@ T.update({
     'Pro záznam použijte klávesu s Ctrl nebo Alt (nebo F1–F12), aby nepřekážela při psaní v jiných aplikacích.': 'Verwenden Sie für die Aufnahme eine Taste mit Strg oder Alt (oder F1–F12), damit sie beim Schreiben in anderen Apps nicht stört.',
 })
 
+T.update({   # doplněno pro verzi 2.05
+    '*Hlasitost*, *Opakovat* a umístění okna si přehrávač pamatuje i po zavření.': '*Lautstärke*, *Wiederholen* und die Fensterposition merkt sich der Player auch nach dem Schließen.',
+    'CD-TEXT je vypnutý – disk bude vypálen bez CD-TEXTu.': 'CD-TEXT ist ausgeschaltet – die Disc wird ohne CD-TEXT gebrannt.',
+    'Celkový čas: {t}': 'Gesamtzeit: {t}',
+    'Další skladba je od jiného interpreta ({artist}) – záznam se zastavuje.': 'Der nächste Titel ist von einem anderen Interpreten ({artist}) – die Aufnahme wird gestoppt.',
+    'Indikovat přebuzení': 'Übersteuerung anzeigen',
+    'Kontroluji vypálené CD – {p} %': 'Gebrannte CD wird geprüft – {p} %',
+    'Opakované přehrávání:': 'Wiederholte Wiedergabe:',
+    'Posledních {n} s': 'Letzte {n} s',
+    'Prvních {n} s': 'Erste {n} s',
+    'Přebuzené skladby budou automaticky ztišené. Ztišení je povolené v nastavení záznamu.': 'Übersteuerte Titel werden automatisch leiser gemacht. Das ist in den Aufnahmeeinstellungen aktiviert.',
+    'Při zavření zobrazit miniaplikaci': 'Beim Schließen das Mini-Widget anzeigen',
+    'Zapsat CD-TEXT': 'CD-TEXT schreiben',
+    'Zastavit záznam jiného interpreta': 'Bei anderem Interpreten Aufnahme stoppen',
+    'Znovu načte mechaniky a stav vloženého média (např. po připojení externí vypalovačky).': 'Lädt die Laufwerke und den Zustand des eingelegten Mediums neu (z. B. nach Anschluss eines externen Brenners).',
+    'Čtverečkovaný – velký': 'Quadrate – groß',
+    'Čtverečkovaný – malý': 'Quadrate – klein',
+    'Obdélníkový': 'Rechtecke',
+    'Tečkovaný': 'Punkte',
+    'Čárkovaný': 'Striche',
+    'Plný': 'Voll',
+    'Vzhled:': 'Aussehen:',
+    'Přehrávač': 'Player',
+})
+
+T.update({   # novinky 2.05
+    'Ukazatel úrovně záznamu má šest vzhledů a umí barevně ukázat přebuzení.': 'Die Aufnahmepegelanzeige hat sechs Varianten und kann Übersteuerung farbig anzeigen.',
+    'Záhlaví Záznamu ukazuje celkový čas a seznam vždy ukáže právě nahrávanou skladbu.': 'Der Kopf der Aufnahme zeigt die Gesamtzeit, die Liste zeigt immer den gerade aufgenommenen Titel.',
+    'Záznam se umí zastavit, když začne hrát skladba jiného interpreta.': 'Die Aufnahme kann stoppen, wenn ein Titel eines anderen Interpreten beginnt.',
+    'Seznamy skladeb a protokoly zůstanou zachované i po vypnutí počítače.': 'Titellisten und Protokolle bleiben auch nach dem Herunterfahren des Computers erhalten.',
+    'Přehrávač si pamatuje umístění okna a délku úseku začátku a konce si nastavíte (1–10 s).': 'Der Player merkt sich die Fensterposition, die Länge von Anfangs- und Endabschnitt ist einstellbar (1–10 s).',
+    'Vypalování: volba Zapsat CD-TEXT pro starší přehrávače a kontrola po vypálení vidět v záhlaví.': 'Brennen: Option CD-TEXT schreiben für ältere Player, die Prüfung nach dem Brennen ist im Kopf zu sehen.',
+})
+
 HELP = {
     "icons_only": "Die Registerkarten des Hauptfensters zeigen nur Symbole ohne Namen. Der Name erscheint, wenn Sie mit der Maus darauf zeigen. Die Registerkarten in den *Einstellungen* behalten ihre Namen.",
     "format": "*FLAC 16 bit (CD)* – verlustfreies Format in Audio-CD-Qualität (16 bit, 44,1 kHz). Erfasst alles, was Spotify in der Qualität *Sehr hoch* (Ogg Vorbis 320 kb/s) und *Verlustfrei 16 bit* abspielt. Die beste und empfohlene Wahl für Remastering und das Brennen von CDs.\n\n*FLAC 24 bit* – verlustfrei, 24 bit, 44,1 kHz. Sinnvoll nur mit *Spotify Premium* in der Qualität *Verlustfrei*, die FLAC bis 24 bit / 44,1 kHz bietet. Die Dateien sind etwa um die Hälfte größer, auf eine Audio-CD wird ohnehin mit 16 bit geschrieben.\n\n*MP3 320 kb/s* – verlustbehaftetes Format, 44,1 kHz, für Player und Telefone. Für weiteres Remastering nicht empfohlen, weil der Klang zweimal komprimiert würde.",
@@ -740,4 +774,10 @@ HELP = {
     "loudness": "*Gemeinsame Lautheit* gleicht alle Titel auf dieselbe wahrgenommene Lautheit an, die in LUFS gemessen wird. Je niedriger die Zahl, desto leiser das Ergebnis: −14 LUFS entspricht der Lautstärke der Streamingdienste und schont Dynamik und analoge Technik, übliche kommerzielle CDs haben −9 bis −10 LUFS. *Max. Spitze* bestimmt, wie nah am Maximum (0 dBFS) die lauteste Stelle eines Titels sein darf, der empfohlene Wert −0,5 dBFS schützt vor Übersteuerung. Wenn Sie unsicher sind, behalten Sie die Standardwerte −14 LUFS und −0,5 dBFS. In der Titelliste sehen Sie bei jedem Titel seine aktuelle Lautheit (Spalte *LUFS*) und die höchste Spitze (Spalte *Spitze*); eine Spitze von 0,0 ist hervorgehoben, weil der Titel übersteuert sein kann.",
     "verify": "Nach dem Brennen liest die App die Titelliste und den CD-TEXT von der Disc und vergleicht sie mit dem, was geschrieben werden sollte.",
     "meter_pos": "*Position* legt fest, wo die Pegelanzeige auf der Registerkarte *Aufnahme* erscheint: *Waagerecht*, *Senkrecht links* oder *Senkrecht rechts*.\n\nIst auf der Unterregisterkarte *Registerkarten* die Anzeige *Links* gewählt, wird die Position ignoriert. Die Pegelanzeige erscheint dann fest links unter den Registerkarten.",
+    'meter_style': '*Aussehen* legt fest, wie die Aufnahmepegelanzeige aussieht, und gilt für alle Positionen der Anzeige.',
+    'meter_clip': 'Bei den höchsten Pegeln (ab −6 dBFS) färbt sich die Anzeige fließend rot. Wenn der Pegel 0 dBFS überschreitet (Übersteuerung), leuchtet das Ende der Anzeige 2 Sekunden lang rot. Ohne diese Option ist das Ende der Anzeige nur heller in der Designfarbe.',
+    'widget_close': 'Zeigt das Mini-Widget an, wenn beim Schließen das Minimieren in den Infobereich aktiviert ist.',
+    'player_clip': 'Länge des Abschnitts, den der Player mit den Schaltflächen *Erste … s* und *Letzte … s* (Tasten Pos1 und Ende) abspielt, von 1 bis 10 Sekunden. Mit eingeschaltetem *Wiederholen* läuft der Abschnitt in Schleife. Die eingestellte Länge erscheint sofort auf den Schaltflächen des Players.',
+    'other_artist': 'Die Aufnahme stoppt, wenn ein Titel eines anderen Interpreten als beim ersten aufgenommenen Titel beginnt – zum Beispiel wenn Spotify nach dem Album empfohlene Titel startet. Der letzte Titel des Albums wird vollständig gespeichert, der begonnene Titel des anderen Interpreten nicht. Funktioniert mit allen Apps, die Titel und Interpret melden.',
+    'cdtext': 'Schalten Sie das aus, wenn Sie die Audio-CD in älteren CD-Playern abspielen, die CD-TEXT nicht unterstützen. Andernfalls kann der Player Probleme beim Einlesen haben, da CD-TEXT Teil der Einleitungsdaten mit Titelanzahl und Spieldauer ist. Für ältere CD-Player empfehlen wir außerdem eine niedrigere Brenngeschwindigkeit.',
 }

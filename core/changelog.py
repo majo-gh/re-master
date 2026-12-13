@@ -5,6 +5,14 @@ protože si je uživatel může změnit.
 """
 
 CHANGES = {
+    "2.05": [
+        "Ukazatel úrovně záznamu má šest vzhledů a umí barevně ukázat přebuzení.",
+        "Záhlaví Záznamu ukazuje celkový čas a seznam vždy ukáže právě nahrávanou skladbu.",
+        "Záznam se umí zastavit, když začne hrát skladba jiného interpreta.",
+        "Seznamy skladeb a protokoly zůstanou zachované i po vypnutí počítače.",
+        "Přehrávač si pamatuje umístění okna a délku úseku začátku a konce si nastavíte (1–10 s).",
+        "Vypalování: volba Zapsat CD-TEXT pro starší přehrávače a kontrola po vypálení vidět v záhlaví.",
+    ],
     "2.04": [
         "Kontrola před vypálením ukazuje průběh v záhlaví a umí poslat skladby rovnou do Remasteringu.",
         "Záznam jde spustit a zastavit klávesovou zkratkou i mimo okno aplikace.",
