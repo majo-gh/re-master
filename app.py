@@ -4992,6 +4992,7 @@ class Main(QMainWindow):
         self.bus.update.connect(self.on_update)
         from PySide6.QtCore import QTimer
         QTimer.singleShot(3000, self.check_updates)
+        self.register_hotkeys()
         self.watcher = MediaWatcher(self.cd, self.bus)
         self.watcher.start()
         self.restore_files()
@@ -5136,6 +5137,28 @@ class Main(QMainWindow):
     def show_settings(self):
         from settings_dialog import SettingsDialog
         SettingsDialog(self).exec()
+        self.register_hotkeys()
+
+    def register_hotkeys(self):
+        """Globální zkratky záznamu (Nastavení → Klávesové zkratky → Záznam) – fungují i mimo okno aplikace."""
+        from core import shortcuts as sc
+        from core.hotkeys import GlobalHotkeys
+        if not hasattr(self, "hotkeys"):
+            self.hotkeys = GlobalHotkeys(self)
+            self.hotkeys.pressed.connect(self._hotkey)
+        keys = {a: sc.key(a) for a, g, _, _ in sc.ACTIONS if g == sc.REC}
+        if keys == getattr(self, "_hotkeys_set", None):
+            return
+        self._hotkeys_set = keys
+        for a, k in self.hotkeys.set(keys):
+            self.bus.log.emit("rec", tr("Klávesovou zkratku {k} ({a}) nejde použít – nejspíš ji už používá jiná aplikace. "
+                                        "Nastavte jinou v Nastavení → Klávesové zkratky.", k=sc.pretty(k), a=sc.label(a)))
+
+    def _hotkey(self, action):
+        if action == "rec_start" and self.rec.bstart.isEnabled():
+            self.rec.start()
+        elif action == "rec_stop" and self.rec.bstop.isEnabled():
+            self.rec.stop()
 
     def show_about(self):
         about_dialog(self, self.theme)

@@ -407,6 +407,13 @@ class SettingsDialog(QDialog):
         grp = next(g for a, g, _, _ in sc.ACTIONS if a == action)
         other = next((a for a, g, _, _ in sc.ACTIONS
                       if g == grp and a != action and k and self.key_edits[a].key == k), None)
+        if grp == sc.REC and k and not (("Ctrl+" in k or "Alt+" in k or "Meta+" in k)
+                                        or k.split("+")[-1] in {f"F{i}" for i in range(1, 25)}):
+            # globální zkratka záznamu: samotné písmeno by překáželo při psaní v jiných aplikacích
+            self.key_msg.setText(tr("Pro záznam použijte klávesu s Ctrl nebo Alt (nebo F1–F12), aby nepřekážela při psaní v jiných aplikacích."))
+            self.key_msg.show()
+            self.key_edits[action].set_key(self.key_edits[action].key)
+            return
         if other:
             self.key_msg.setText(tr("Klávesu {k} už používá: {a}. Nastavte jinou klávesu.",
                                     k=sc.pretty(k), a=sc.label(other)))
