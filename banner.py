@@ -281,7 +281,7 @@ class Banner(QWidget):
             p.setBrush(c["err"] if cap.get("over") else c["teal"]); p.drawEllipse(QPointF(cx, cy), ru, ru)
         if prog > 0:
             # šedý disk se od středu zaplňuje barvou podle průběhu vypalování
-            p.setBrush(c["coral"]); p.drawEllipse(QPointF(cx, cy), rb, rb)
+            p.setBrush(c["teal"]); p.drawEllipse(QPointF(cx, cy), rb, rb)
         p.save(); p.translate(cx, cy); p.rotate(math.degrees(t * 8) if busy or loading else 25)
         p.setPen(QPen(c["sheen"], 3)); p.setBrush(Qt.NoBrush)
         for rad, a0, a1 in ((R - 6, -0.4, 0.4), (R - 12, 2.7, 3.4)):
@@ -292,7 +292,7 @@ class Banner(QWidget):
         # krátký laser: paprsek + hlavička, v krajní poloze nezasahuje do ukazatele
         # při kontrole po vypálení laser čte disk od středu k okraji podle průběhu
         lx = cx + (r0 + 3 + (R - r0 - 3) * (frac or 0.0) if verify else max(rb, r0 + 3))
-        lc = c["coral"] if busy else c["dim"]
+        lc = c["teal"] if busy else c["dim"]
         p.setPen(QPen(lc, 2 if busy else 1)); p.drawLine(QPointF(lx, cy), QPointF(lx + 9, cy - 8))
         p.setPen(Qt.NoPen); p.setBrush(lc)
         p.drawRoundedRect(QRectF(lx + 7, cy - 13, 10, 6), 1.5, 1.5)
@@ -328,14 +328,14 @@ class Banner(QWidget):
             self._rr(p, x, cy - 5, sw, 10, 3, c["track"])
             if f > 0 and (busy or done):
                 if verify:
-                    # kontrola po vypálení: vypálené stopy bledší oranžovou, přečtené standardní oranžovou
-                    pale = QColor(c["coral"]); pale.setAlphaF(0.4)
+                    # kontrola po vypálení: vypálené stopy bledší barvou motivu, přečtené plnou barvou motivu
+                    pale = QColor(c["teal"]); pale.setAlphaF(0.4)
                     self._rr(p, x, cy - 5, sw * f, 10, 3, pale)
                     fv = max(0.0, min(1.0, (frac or 0.0) * trk - i))
                     if fv > 0:
-                        self._rr(p, x, cy - 5, sw * fv, 10, 3, c["coral"])
+                        self._rr(p, x, cy - 5, sw * fv, 10, 3, c["teal"])
                 else:
-                    self._rr(p, x, cy - 5, sw * f, 10, 3, c["coral"])
+                    self._rr(p, x, cy - 5, sw * f, 10, 3, c["teal"])
             elif check is not None:
                 fc = max(0.0, min(1.0, check * trk - i))
                 if fc > 0:
