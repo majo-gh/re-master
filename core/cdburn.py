@@ -267,6 +267,9 @@ def _run_cdrdao(cmd, work_dir, log, progress=None, position=None):
     """position(sekundy): průběh čtení disku – řádky s časem „03:23:01“ se do protokolu nepíšou."""
     import re
     pos_rx = re.compile(r"^(\d{1,3}):(\d{2}):(\d{2})$")
+    # čas v řádcích průběhu je od začátku aktuální stopy – připočítává se začátek stopy z „Analyzing track …: start mm:ss:ff“
+    start_rx = re.compile(r"Analyzing track \d+.*?start (\d{1,3}):(\d{2}):(\d{2})")
+    track_start, best = 0.0, 0.0
     flags = 0x08000000 if sys.platform == "win32" else 0  # CREATE_NO_WINDOW
     p = subprocess.Popen(cmd, cwd=work_dir, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                          creationflags=flags)
@@ -286,8 +289,13 @@ def _run_cdrdao(cmd, work_dir, log, progress=None, position=None):
             if pm:                       # průběh čtení (mm:ss:ff) – jen do záhlaví, ne do protokolu
                 if position:
                     mm, ss, ff = map(int, pm.groups())
-                    position(mm * 60 + ss + ff / 75)
+                    best = max(best, track_start + mm * 60 + ss + ff / 75)   # průběh celého disku nikdy necouvá
+                    position(best)
                 continue
+            sm = start_rx.search(line)
+            if sm:
+                mm, ss, ff = map(int, sm.groups())
+                track_start = mm * 60 + ss + ff / 75
             m = rx.search(line)
             if m:
                 if progress:
