@@ -445,7 +445,7 @@ EN.update({   # klávesové zkratky (1.17)
     "Hlasitost:": "Volume:", "Opakovat": "Repeat", "Zesílit": "Volume up", "Zeslabit": "Volume down",
     "Ztlumit / zrušit ztlumení": "Mute / unmute", "Opakovat skladbu": "Repeat track", "Hlasitost poslechu": "Playback volume",
     "Po skončení přehraje skladbu znovu od začátku": "Play the track again from the start when it ends",
-    "*Hlasitost* a *Opakovat* si přehrávač pamatuje i po zavření.": "The player remembers *Volume* and *Repeat* even after closing.",
+    "*Hlasitost*, *Opakovat* a umístění okna si přehrávač pamatuje i po zavření.": "The player remembers *Volume*, *Repeat* and its window position even after closing.",
     "Vrátit zpět": "Undo", "Vrátit zpět odebrání skladeb nebo změnu pořadí": "Undo removing tracks or changing the order",
     "Odebráno ze seznamu – skladby: {n}. Vrátit zpět můžete klávesou {k}.": "Removed from the list – tracks: {n}. You can undo it with {k}.",
     "Vráceno zpět původní pořadí skladeb.": "The previous track order has been restored.",
@@ -624,7 +624,7 @@ HELP = {
         "silence": "Najde ve vybraných skladbách (bez výběru ve všech) ticho na začátku (déle než 0,3 s) nebo na konci (déle než 1 s). Takové skladby označí vykřičníkem. Podrobnosti uvidíte po najetí myší a v protokolu. Skladbu si můžete přehrát dvojklikem.",
         "search": "*Hledat v seznamu*\nZadejte část názvu, interpreta, alba nebo názvu souboru – v seznamu zůstanou jen skladby, které text obsahují. Na velikosti písmen ani na diakritice nezáleží. Pokud zadáte víc slov oddělených mezerou, najdou se jen skladby, které obsahují všechna slova.\n\nOstatní skladby se jen dočasně skryjí: zpracují se dál všechny a odebrat nebo smazat se dají jen ty, které vidíte.\n\nHledání otevřete klávesou {find} nebo pravým tlačítkem v seznamu. Šipka dolů nebo Enter přejde na první nalezenou skladbu, Esc nebo ✕ hledání zavře a zobrazí opět všechny skladby. Za úchyt ⠿ vlevo okénko přetáhnete kamkoli na obrazovku, třeba vedle seznamu, aby nezakrývalo skladby.",
         "header_sort": "Standardně můžete kliknutím na název sloupce (např. Název, Délka, LUFS) seřadit seznam skladeb podle tohoto sloupce, dalším kliknutím obráceně.\n\nKdyž volbu zaškrtnete, řazení bude vypnuté. To se hodí, když si pořadí skladeb skládáte ručně a nechcete ho omylem přeházet.",
-        "remember": "Seznamy skladeb na záložkách *Remastering*, *Tagy* a *Vypalování* zůstanou zachované i po zavření aplikace. Po novém spuštění v nich najdete stejné soubory včetně pořadí a mezer na CD. Soubory, které mezitím smažete nebo přesunete, v seznamech nebudou. Doporučujeme ponechat zapnuté.",
+        "remember": "Seznamy skladeb na záložkách *Záznam*, *Remastering*, *Tagy* a *Vypalování* i poslední zprávy v protokolech zůstanou zachované i po zavření aplikace nebo vypnutí počítače. Po novém spuštění v nich najdete stejné soubory včetně pořadí a mezer na CD. Soubory, které mezitím smažete nebo přesunete, v seznamech nebudou. Doporučujeme ponechat zapnuté.",
         "tray": "Zavřením okna aplikaci neukončíte, ale schováte do oznamovací oblasti vpravo dole vedle hodin. Záznam, remastering i vypalování poběží dál. Oranžová tečka na ikoně ukazuje probíhající činnost, po najetí myší uvidíte podrobnosti. Kliknutím na ikonu aplikaci znovu otevřete, pravým tlačítkem ukončíte.",
         "bulk": "Vyplněné tagy a vybraný obal bude uložený ke skladbám. Prázdná pole nic nemění. *Velikost písmen* se změní u názvu, interpreta, alba a žánru. Když vyberete jednu skladbu, pole a obal ukážou její tagy. Každou skladbu můžete upravit také přímo v seznamu dvojklikem. Dvojklikem na sloupec *Soubor* si skladbu přehrajete. Změny do souborů zapíšete tlačítkem *Uložit tagy*.",
         "disc": "*Audio CD* přehraje každý CD přehrávač – vejde se na něj asi 80 minut hudby. *MP3 disk* je datové CD nebo DVD se soubory MP3 – na CD se vejde asi 4,5 hodiny hudby, na DVD přes 30 hodin (při 320 kb/s). MP3 CD přehraje většina autorádií a přehrávačů, MP3 DVD jen DVD přehrávače a počítače.",
@@ -651,6 +651,12 @@ HELP = {
         "simulate": "Vypalování v testovacím režimu. Na disk nebude nic zapsáno. Slouží pro ověření, že standardní vypálení projde bez chyb.",
         "loudness": "*Společná hlasitost* srovná všechny skladby na stejnou vnímanou hlasitost, která se měří v jednotkách LUFS. Čím nižší číslo, tím tišší výsledek: −14 LUFS odpovídá hlasitosti streamovacích služeb a šetří dynamiku i analogovou techniku, běžná komerční CD mívají −9 až −10 LUFS. *Max. špička* určuje, jak blízko maximu (0 dBFS) smí být nejhlasitější místo skladby, doporučená hodnota −0,5 dBFS chrání před přebuzením. Pokud si nejste jistí, ponechte výchozí hodnoty −14 LUFS a −0,5 dBFS. V seznamu skladeb vidíte u každé skladby její současnou hlasitost (sloupec *LUFS*) a nejvyšší špičku (sloupec *Špička*); špička 0,0 je zvýrazněna, protože skladba může být přebuzená.",
         "verify": "Po vypálení aplikace přečte z disku seznam stop a CD-TEXT a porovná je s tím, co mělo být zapsáno.",
+        "meter_style": "*Vzhled* určuje, jak vypadá ukazatel úrovně záznamu: *Čtverečkovaný – velký*, *Čtverečkovaný – malý*, *Obdélníkový* (tenké obdélníky jako obdélníkové ledky), *Tečkovaný* (malá kolečka jako kulaté ledky), *Čárkovaný* (tenké čárky) nebo *Plný* (souvislý pruh). Vzhled platí pro všechny pozice ukazatele.",
+        "meter_clip": "Ukazatel se u nejvyšších úrovní (od −6 dBFS) plynule zbarví do červené. Když úroveň překročí 0 dBFS (přebuzení), konec ukazatele na 2 sekundy svítí červeně. Bez této volby je konec ukazatele jen světlejší v barvě vzhledu.",
+        "widget_close": "Zobrazí miniaplikaci, pokud je při zavření povolena minimalizace do oznamovací oblasti.",
+        "player_clip": "Délka úseku, který přehrávač přehraje tlačítky *Prvních … s* a *Posledních … s* (klávesy Home a End), od 1 do 9 sekund. Se zapnutým *Opakovat* se úsek přehrává dokola. Nastavená doba se hned zobrazí na tlačítkách přehrávače.",
+        "other_artist": "Záznam se zastaví, když začne hrát skladba od jiného interpreta, než byla první nahraná skladba – třeba když po dohrání alba spustí Spotify doporučené skladby. Poslední skladba alba se uloží celá, rozehraná skladba jiného interpreta se neuloží. Funguje u všech aplikací, které sdělují název skladby a interpreta.",
+        "cdtext": "Vypněte, pokud budete Audio CD přehrávat ve starších CD přehrávačích, které CD-TEXT nepodporují. V opačném případě může mít přehrávač problémy s načtením média, jelikož CD-TEXT je součástí úvodních dat s počtem stop a dobou trvání. Pro starší CD přehrávače také doporučujeme nižší rychlost vypalování.",
         "meter_pos": "*Pozice* určuje, kde se na záložce *Záznam* zobrazuje ukazatel úrovně: *Vodorovná*, *Svislá vlevo* nebo *Svislá vpravo*.\n\nPokud je na podzáložce *Záložky* zvoleno zobrazení *Vlevo*, pozice se ignoruje. Ukazatel úrovně záznamu se v takovém případě zobrazuje pevně vlevo pod záložkami.",
     },
     "en": {
@@ -662,7 +668,7 @@ HELP = {
         "silence": "Goes through the selected tracks (all of them if none are selected) and finds needless silence at the start (over 0.3 s) or at the end (over 1 s). Such tracks are marked with an exclamation mark; hover over them or see the log for details. You can also play a track by double-clicking it.",
         "search": "*Search the list*\nType part of a title, artist, album or file name – only tracks containing the text stay visible. Case and accents do not matter, if you type several words separated by spaces, only tracks containing all of them are found.\n\nThe other tracks are only hidden for now: all of them are still processed, and only the ones you see can be removed or deleted.\n\nOpen the search with {find} or the right-click menu in the list. Down arrow or Enter moves to the first match, Esc or ✕ closes the search and shows all tracks again. Drag the ⠿ handle on the left to move the box anywhere on the screen, e.g. next to the list so it does not cover tracks.",
         "header_sort": "By default you can click a column name (e.g. Name, Length, LUFS) to sort the track list by that column, click again to reverse.\n\nWhen this is ticked, sorting is turned off. Useful when you arrange the track order by hand and do not want to mix it up by accident.",
-        "remember": "The track lists on the *Remastering*, *Tags* and *Burning* tabs are kept after you close the app. When you start it again, you'll find the same files there, including their order and CD gaps. Files you've deleted or moved in the meantime are skipped. We recommend keeping this on.",
+        "remember": "The track lists on the *Recording*, *Remastering*, *Tags* and *Burning* tabs and the latest log messages are kept after you close the app or shut down the computer. When you start it again, you'll find the same files there, including their order and CD gaps. Files you've deleted or moved in the meantime are skipped. We recommend keeping this on.",
         "tray": "Closing the window doesn't quit the app, it hides it in the notification area at the bottom right next to the clock. Recording, remastering and burning keep running. An orange dot on the icon shows ongoing activity; hover over it for details. Click the icon to reopen the app, right-click it to quit.",
         "bulk": "The filled-in tags and the chosen cover will be saved to the tracks. Empty fields change nothing. *Letter case* changes the title, artist, album and genre. When you select a single track, the fields and cover show its tags. You can also edit any track right in the list by double-clicking. Double-click the *File* column to play the track. You write the changes to the files with *Save tags*.",
         "disc": "An *Audio CD* plays in any CD player and holds about 80 minutes of music. An *MP3 disc* is a data CD or DVD with MP3 files – a CD holds about 4.5 hours of music, a DVD over 30 hours (at 320 kb/s). Most car stereos and players play MP3 CDs; MP3 DVDs play only in DVD players and computers.",
@@ -693,6 +699,12 @@ HELP = {
                     "sets how close to the maximum (0 dBFS) the loudest point of a track may get; the recommended −0.5 dBFS "
                     "prevents clipping. If you're not sure, keep the defaults of −14 LUFS and −0.5 dBFS. The track list shows each track's current loudness (*LUFS* column) and highest peak (*Peak* column); a peak of 0.0 is highlighted because the track may be clipping.",
         "verify": "After burning, the application reads the track list and CD-TEXT back from the disc and compares them with what should have been written.",
+        "meter_style": "*Style* sets how the recording level meter looks: *Squares – large*, *Squares – small*, *Rectangles* (thin bars like rectangular LEDs), *Dots* (small circles like round LEDs), *Dashes* (thin lines) or *Solid* (a continuous bar). The style applies to every meter position.",
+        "meter_clip": "At the highest levels (from −6 dBFS) the meter smoothly turns red. When the level goes over 0 dBFS (clipping), the end of the meter lights up red for 2 seconds. Without this option the end of the meter is just lighter in the theme colour.",
+        "widget_close": "Shows the widget when closing the window, if minimizing to the notification area on close is turned on.",
+        "player_clip": "Length of the section the player plays with the *First … s* and *Last … s* buttons (Home and End keys), from 1 to 9 seconds. With *Repeat* on, the section plays over and over. The set length appears on the player buttons right away.",
+        "other_artist": "Recording stops when a track by a different artist than the first recorded track starts playing – for example when Spotify starts recommended tracks after the album ends. The album's last track is saved complete, the started track by the other artist is not saved. Works with all apps that report the track title and artist.",
+        "cdtext": "Turn off if you will play the Audio CD in older CD players that do not support CD-TEXT. Otherwise the player may have trouble loading the disc, because CD-TEXT is part of the lead-in data with the number of tracks and their length. For older CD players we also recommend a lower burning speed.",
         "meter_pos": "*Position* sets where the level meter is shown on the *Recording* tab: *Horizontal*, *Vertical left* or *Vertical right*.\n\nIf *Left* is chosen on the *Tabs* sub-tab, the position is ignored. In that case the recording level meter is always shown on the left below the tabs.",
     },
 }
@@ -700,5 +712,15 @@ HELP = {
 
 def help_text(key):
     if LANG in ("cs", "en"):
-        return HELP[LANG][key]
-    return _table(LANG).HELP.get(key) or HELP["cs" if LANG == "sk" else "en"][key]
+        return no_orphans(HELP[LANG][key])
+    return no_orphans(_table(LANG).HELP.get(key) or HELP["cs" if LANG == "sk" else "en"][key])
+
+
+def no_orphans(text):
+    """Jednopísmenné předložky a spojky (v, k, s, z, o, u, a, i) nezůstanou na konci řádku a číslo
+    se nerozdělí od jednotky (0 dBFS, 20 s) – pevná mezera."""
+    import re
+    if LANG not in ("cs", "sk", "pl"):
+        return re.sub(r"(\d) (dBFS|LUFS|dB|s|ms|Hz|kHz|kb/s|%)(?=[\s.,;:)]|$)", "\\1\u00a0\\2", text)
+    text = re.sub(r"(?<![\w])([vkszouaiwVKSZOUAIW]) ", "\\1\u00a0", text)
+    return re.sub(r"(\d) (dBFS|LUFS|dB|s|ms|Hz|kHz|kb/s|%|sekund\w*|minut\w*)(?=[\s.,;:)]|$)", "\\1\u00a0\\2", text)

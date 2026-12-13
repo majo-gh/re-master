@@ -106,11 +106,26 @@ class SettingsDialog(QDialog):
         # --- samostatná oblast: úroveň záznamu
         lg = QWidget(); lf = QFormLayout(lg); lf.setContentsMargins(12, 12, 12, 12)
         lf.addRow(tr("Pozice:"), mrow)
+        # vzhled ukazatele (náhled v nabídce) a indikace přebuzení
+        self.meter_style = QComboBox(); self.meter_style.setIconSize(QSize(96, 16))
+        for key, name in ui.METER_STYLES:
+            self.meter_style.addItem(ui.meter_preview(key), "  " + tr(name), key)
+        self.meter_style.setCurrentIndex(max(0, self.meter_style.findData(self.s.value("rec/meter_style", "big"))))
+        srow2 = QHBoxLayout(); srow2.addWidget(self.meter_style); srow2.addWidget(ui.help_button("meter_style")); srow2.addStretch(1)
+        lf.addRow(tr("Vzhled:"), srow2)
+        self.meter_clip = QCheckBox(tr("Indikovat přebuzení"))
+        self.meter_clip.setChecked(self.s.value("rec/meter_clip", "false") == "true")
+        lf.addRow("", ui.with_help(self.meter_clip, "meter_clip"))
         # --- samostatná oblast: miniaplikace na ploše
         mg = QWidget(); mf = QFormLayout(mg); mf.setContentsMargins(12, 12, 12, 12)
         self.w_min = QCheckBox(tr("Při minimalizaci zobrazit miniaplikaci"))
         self.w_min.setChecked(self.s.value("widget/on_min", "false") == "true")
         mf.addRow("", ui.with_help(self.w_min, "widget"))
+        self.w_close = QCheckBox(tr("Při zavření zobrazit miniaplikaci"))
+        self.w_close.setChecked(self.s.value("widget/on_close", "false") == "true")
+        mf.addRow("", ui.with_help(self.w_close, "widget_close"))
+        self.w_close.setEnabled(self.tray.isChecked())      # jen se zapnutou minimalizací do oznamovací oblasti
+        self.tray.toggled.connect(self.w_close.setEnabled)
         self.w_full = QRadioButton(tr("S popisem")); self.w_compact = QRadioButton(tr("Kompaktní"))
         (self.w_compact if self.s.value("widget/compact", "false") == "true" else self.w_full).setChecked(True)
         wrow = QHBoxLayout(); wrow.addWidget(self.w_full); wrow.addWidget(self.w_compact); wrow.addStretch(1)
@@ -126,8 +141,15 @@ class SettingsDialog(QDialog):
         self.w_top = QCheckBox(tr("Zobrazit navrchu"))
         self.w_top.setChecked(self.s.value("widget/top", "true") == "true")
         mf.addRow("", ui.with_help(self.w_top, "widget_top"))
-        # Záložky, Úroveň záznamu a Miniaplikace na vlastních podzáložkách – dialog je nižší
-        self.ui_tabs = sub_tabs((tg, tr("Záložky")), (lg, tr("Úroveň záznamu")), (mg, tr("Miniaplikace")))
+        # --- samostatná oblast: přehrávač
+        pg = QWidget(); pf = QFormLayout(pg); pf.setContentsMargins(12, 12, 12, 12)
+        from PySide6.QtWidgets import QSpinBox
+        self.clip_s = QSpinBox(); self.clip_s.setRange(1, 9); self.clip_s.setSuffix(" s"); self.clip_s.setFixedWidth(90)
+        self.clip_s.setValue(int(self.s.value("player/clip_s", 6)))
+        crow = QHBoxLayout(); crow.addWidget(self.clip_s); crow.addWidget(ui.help_button("player_clip")); crow.addStretch(1)
+        pf.addRow(tr("Opakované přehrávání:"), crow)
+        # Záložky, Úroveň záznamu, Miniaplikace a Přehrávač na vlastních podzáložkách – dialog je nižší
+        self.ui_tabs = sub_tabs((tg, tr("Záložky")), (lg, tr("Úroveň záznamu")), (mg, tr("Miniaplikace")), (pg, tr("Přehrávač")))
         sp = QWidget(); sp.setFixedHeight(10); f.addRow(sp)       # malá mezera nad podzáložkami
         f.addRow(self.ui_tabs)
         self._page(g, title)
@@ -300,7 +322,7 @@ class SettingsDialog(QDialog):
                 rst.setToolTip(tr("Vrátí výchozí klávesovou zkratku: {k}", k=sc.pretty(default)))
                 rst.clicked.connect(lambda _=False, a=a: self._key_set(a, sc.DEFAULTS[a]))
                 row = QHBoxLayout(); row.addWidget(ed); row.addWidget(rst); row.addStretch(1)
-                f.addRow(QLabel(tr(desc) + ":"), row)
+                f.addRow(QLabel(ui.clip_text(tr(desc)) + ":"), row)
                 self.key_edits[a] = ed
             self.key_tabs.addTab(box, tr(name))
         v.addWidget(self.key_tabs)
@@ -491,6 +513,10 @@ class SettingsDialog(QDialog):
         self.s.setValue("widget/compact", "true" if self.w_compact.isChecked() else "false")
         self.s.setValue("widget/transparency", self.w_op.value())
         self.s.setValue("widget/top", "true" if self.w_top.isChecked() else "false")
+        self.s.setValue("widget/on_close", "true" if self.w_close.isChecked() else "false")
+        self.s.setValue("rec/meter_style", self.meter_style.currentData())
+        self.s.setValue("rec/meter_clip", "true" if self.meter_clip.isChecked() else "false")
+        self.s.setValue("player/clip_s", self.clip_s.value())
         self.s.setValue("ui/header_sort", "false" if self.header_sort.isChecked() else "true")
         self.s.setValue("ui/no_help", "true" if self.no_help.isChecked() else "false")
         self.s.setValue("ui/remember_files", "true" if self.remember.isChecked() else "false")

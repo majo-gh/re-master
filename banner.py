@@ -43,6 +43,8 @@ def ui_accent(theme, accent):
 
 
 TEXT_H = 22  # řádek se stavovým textem nad animací
+LASER_RED = "#E24B4A"      # laser při vypalování (stejná červená jako tečka nahrávání)
+LASER_GREEN = "#2EA44F"    # laser při kontrole vypáleného média (stejná zelená jako fajfka hotových skladeb)
 
 
 class Banner(QWidget):
@@ -258,7 +260,10 @@ class Banner(QWidget):
         cy = TEXT_H + (self.height() - TEXT_H) / 2
         cx, R, r0 = 44, 26, 7
         frac = self.frac["cd"]
-        if busy:
+        verify = busy and self.state["cd"] == "verify"        # kontrola po vypálení: disk je celý vypálený
+        if verify:
+            self.burn_p = 1.0
+        elif busy:
             self.burn_p = frac if frac is not None else (self.burn_p + 0.0036) % 1
         done = (not busy) and self.state["cd"] == "done"
         prog = self.burn_p if busy else (1.0 if done else 0.0)
@@ -285,13 +290,16 @@ class Banner(QWidget):
         p.setPen(Qt.NoPen); p.setBrush(c["bg"]); p.drawEllipse(QPointF(cx, cy), r0, r0)
         p.setPen(QPen(c["dim"], 1)); p.setBrush(Qt.NoBrush); p.drawEllipse(QPointF(cx, cy), R, R)
         # krátký laser: paprsek + hlavička, v krajní poloze nezasahuje do ukazatele
-        lx = cx + max(rb, r0 + 3)
+        # při kontrole po vypálení laser čte disk od středu k okraji podle průběhu
+        lx = cx + (r0 + 3 + (R - r0 - 3) * (frac or 0.0) if verify else max(rb, r0 + 3))
         lc = c["coral"] if busy else c["dim"]
         p.setPen(QPen(lc, 2 if busy else 1)); p.drawLine(QPointF(lx, cy), QPointF(lx + 9, cy - 8))
         p.setPen(Qt.NoPen); p.setBrush(lc)
-        rad = (3 + math.sin(t * 20)) if busy else 2
-        p.drawEllipse(QPointF(lx, cy), rad, rad)
         p.drawRoundedRect(QRectF(lx + 7, cy - 13, 10, 6), 1.5, 1.5)
+        # pulzující kolečko laseru: při vypalování vždy červené, při kontrole média zelené
+        rad = (3 + math.sin(t * 20)) if busy else 2
+        p.setBrush(QColor(LASER_GREEN if verify else LASER_RED) if busy else lc)
+        p.drawEllipse(QPointF(lx, cy), rad, rad)
         bx, trk = 110, 10
         bw = W - bx - 16
         if cap:
@@ -320,6 +328,11 @@ class Banner(QWidget):
             self._rr(p, x, cy - 5, sw, 10, 3, c["track"])
             if f > 0 and (busy or done):
                 self._rr(p, x, cy - 5, sw * f, 10, 3, c["coral"])
+                if verify:
+                    # kontrola po vypálení: přečtené stopy se postupně přebarví zeleně
+                    fv = max(0.0, min(1.0, (frac or 0.0) * trk - i))
+                    if fv > 0:
+                        self._rr(p, x, cy - 5, sw * fv, 10, 3, QColor(LASER_GREEN))
             elif check is not None:
                 fc = max(0.0, min(1.0, check * trk - i))
                 if fc > 0:
