@@ -1208,7 +1208,8 @@ class RecordTab(QWidget):
         # prázdný seznam: jak začít; po zahájení záznamu text zmizí a přibývají nahrané skladby
         self.files._empty_hint = _EmptyHint(
             self.files, False, "Zahajte záznam tlačítkem výše.\nPoté spusťte přehrávání v aplikaci, ze které chcete "
-            "nahrávat zvuk. Nahrávka začne až s prvním tónem, ticho nahráno nebude.",
+            "nahrávat zvuk. Nahrávka začne až s prvním tónem, ticho nahráno nebude.\n\nPokud nahráváte jen z aplikace Spotify, "
+            "je potřeba nejprve Spotify otevřít, zde zahájit záznam a pak spustit přehrávání ve Spotify.",
             lambda: getattr(self, "rec", None) is not None or not self.bstart.isEnabled())
         bus.recording.connect(self.rec_row.set_title)
         self.log = LogBox("rec")
@@ -1338,6 +1339,9 @@ class RecordTab(QWidget):
 
     def start(self):
         from core.recorder import Recorder
+        from core import sounds
+        # zvuk zahájení záznamu dohraje ještě před spuštěním nahrávání – do záznamu se nedostane
+        sounds.play(sounds.resolve(self.s.value("notify/rec_start", sounds.DEFAULTS["rec_start"])), wait=True)
         self.s.setValue("rec/out", self.out.text())
         say = lambda t: self.bus.log.emit("rec", t)
         self.rec = Recorder(self.out.text(), self.album.text(), self.year.text(), self.genre.text(),

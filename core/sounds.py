@@ -2,8 +2,8 @@
 import os
 import sys
 
-EVENTS = ("rec", "rm", "cd", "error")
-DEFAULTS = {"rec": "hotovo.wav", "rm": "akord.wav", "cd": "zvonek.wav", "error": "chyba.wav"}
+EVENTS = ("rec_start", "rec", "rm", "cd", "error")
+DEFAULTS = {"rec_start": "jemny.wav", "rec": "hotovo.wav", "rm": "akord.wav", "cd": "zvonek.wav", "error": "chyba.wav"}
 BUILTIN = {"hotovo.wav": "Hotovo", "akord.wav": "Akord", "zvonek.wav": "Zvonek",
            "jemny.wav": "Jemný tón", "chyba.wav": "Chyba"}
 
@@ -30,13 +30,14 @@ def resolve(value):
     return p if os.path.exists(p) else ""
 
 
-def play(path):
+def play(path, wait=False):
+    """wait=True: vrátí se až po dohrání (zvuk zahájení záznamu se tak nenahraje)."""
     if not path:
         return
     try:
         if sys.platform == "win32":
             import winsound
-            winsound.PlaySound(path, winsound.SND_FILENAME | winsound.SND_ASYNC | winsound.SND_NODEFAULT)
+            winsound.PlaySound(path, winsound.SND_FILENAME | winsound.SND_NODEFAULT | (0 if wait else winsound.SND_ASYNC))
         else:
             from PySide6.QtMultimedia import QSoundEffect
             from PySide6.QtCore import QUrl
