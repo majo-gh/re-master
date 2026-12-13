@@ -1479,11 +1479,19 @@ class RecordTab(QWidget):
             msg = str(e)
             if not msg.startswith(tr("Záznam nelze spustit")):          # neznámá chyba – s úvodní větou
                 msg = tr("Záznam nelze spustit:\n{e}", e=e)
-            def rich(t):                                     # tučné názvy voleb → formátovaný text
-                return t.replace("\n", "<br>") if "<b>" in t else t
-            box = QMessageBox(QMessageBox.Critical, tr("Záznam"), rich(msg.split("\n\n")[0]), QMessageBox.Ok, self)
-            if "\n\n" in msg:
-                box.setInformativeText(rich(msg.split("\n\n", 1)[1]))     # doplňující text pod hlavním
+            def rich(t):                                     # tučné názvy voleb → formátovaný text, odstavce s mezerou
+                if "<b>" not in t:
+                    return t
+                pars = [q.replace("\n", "<br>") for q in t.split("\n\n")]
+                return "".join(f"<p style='margin:0 0 {0 if i == len(pars) - 1 else 8}px 0'>{q}</p>"
+                               for i, q in enumerate(pars))
+            head, _, rest = msg.partition("\n\n")
+            if "\n" in head and "<b>" in msg:              # „Záznam nelze spustit.“ zvlášť, vysvětlení odsazené pod ním
+                head, _, first = head.partition("\n")
+                rest = first + ("\n\n" + rest if rest else "")
+            box = QMessageBox(QMessageBox.Critical, tr("Záznam"), rich(head), QMessageBox.Ok, self)
+            if rest:
+                box.setInformativeText(rich(rest))           # doplňující text pod hlavním
             box.exec()
             return
         self.bstart.setEnabled(False); self.bstop.setEnabled(True)
