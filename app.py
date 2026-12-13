@@ -4002,9 +4002,12 @@ class CdTab(QWidget):
             peaks, todo = {}, [x for x in tracks if x not in missing]
             for i, x in enumerate(todo, 1):
                 self.bus.status.emit("cd", tr("Kontroluji skladby před vypálením – {i} z {n}…", i=i, n=len(todo)),
-                                     i / max(len(todo), 1), "normal")
+                                     (i - 1) / max(len(todo), 1), "normal")
                 QApplication.processEvents()
                 peaks[x["path"]] = Levels.get().now(x["path"])[1]
+            if todo:
+                self.bus.status.emit("cd", tr("Kontroluji skladby před vypálením – {i} z {n}…", i=len(todo), n=len(todo)), 1.0, "normal")
+                QApplication.processEvents()
             hot = [x for x in tracks if peaks.get(x["path"]) is not None and peaks[x["path"]] > -0.05]
         finally:
             QApplication.restoreOverrideCursor()
@@ -4030,8 +4033,7 @@ class CdTab(QWidget):
             say(tr("Kontrola skladeb: vše v pořádku."))
             return True
         top = max(lv for lv, _ in problems)
-        say(tr("Kontrola skladeb: nelze vypálit – podrobnosti v okně Kontrola před vypálením.") if top == 2
-            else tr("Kontrola skladeb: nalezena upozornění – podrobnosti v okně Kontrola před vypálením."))
+        say(tr("Kontrola skladeb: některé skladby vyžadují pozornost."))
         top = max(lv for lv, _ in problems)
         errors = top == 2
         color = {2: ERROR_COLOR, 1: WARN_COLOR, 0: accent()}
@@ -4057,7 +4059,7 @@ class CdTab(QWidget):
         lab.setMinimumHeight(int(doc.size().height()) + 4)       # celý seznam, nic se neusekne
         col.addWidget(lab)
         bb = QDialogButtonBox()
-        go = None if errors else bb.addButton(tr("Přesto vypálit"), QDialogButtonBox.AcceptRole)
+        go = None if errors else bb.addButton(tr("Vypálit"), QDialogButtonBox.AcceptRole)
         # Remasterovat: jen když je co doporučit – skladby přidá na záložku Remastering
         rm = bb.addButton(tr("Remasterovat"), QDialogButtonBox.ActionRole) if self._hot else None
         back = bb.addButton(tr("Zavřít"), QDialogButtonBox.RejectRole)
