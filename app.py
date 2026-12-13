@@ -288,6 +288,111 @@ def help_button(key):
     return b
 
 
+class _DialogText(QObject):
+    """Úprava textu všech dialogů (QMessageBox) těsně před zobrazením:
+    * jednopísmenné předložky a spojky (v, k, s, z, o, u, a, i, w) nezůstanou na konci řádku
+      (pevná mezera za nimi),
+    * dialog je tak široký, aby se první věta vešla na jeden řádek (od 320 do 680 px),
+      a text má vpravo odstup od okraje – nikdy se neusekne."""
+    _inst = None
+    MIN, MAX, PAD = 320, 680, 16
+    _ONE = None
+
+    @classmethod
+    def apply(cls):
+        if cls._inst is None:
+            cls._inst = cls(QApplication.instance())
+            QApplication.instance().installEventFilter(cls._inst)
+
+    @classmethod
+    def fix(cls, t):
+        import re
+        if cls._ONE is None:
+            cls._ONE = re.compile(r"(^|[\s(„>])([AIKOSUVZWaikosuvzw]) ", re.M)
+        return cls._ONE.sub(lambda m: m.group(1) + m.group(2) + "\u00a0", t) if t else t
+
+    @staticmethod
+    def paragraphs(t):
+        import re
+        if "<" in t and ">" in t:
+            t = re.sub(r"<br\s*/?>|</p>", "\n", t)
+            t = re.sub(r"<[^>]+>", "", t)
+        return [p.strip() for p in t.split("\n") if p.strip()]
+
+    @staticmethod
+    def first_line(t):
+        import re
+        rich = "<" in t and ">" in t
+        if rich:
+            t = re.sub(r"<br\s*/?>|</p>", "\n", t)
+            t = re.sub(r"<[^>]+>", "", t)
+        t = t.strip().split("\n")[0]
+        m = re.search(r"[.?!:](\s|$)", t)
+        return t[:m.end()].strip() if m else t
+
+    @staticmethod
+    def _size(box, w):
+        """Šířka dialogu podle textu; vpravo stejná mezera jako mezi ikonou a textem."""
+        try:
+            lab = box.findChild(QLabel, "qt_msgbox_label")
+            icon = box.findChild(QLabel, "qt_msgboxex_icon_label")
+            lay = box.layout()
+            if lab is None or lay is None:
+                return
+            x = lab.geometry().left()
+            gap = x - icon.geometry().right() - 1 if icon is not None and icon.isVisible() else lay.contentsMargins().left()
+            pad = max(0, gap - lay.contentsMargins().right())     # vpravo stejná mezera jako mezi ikonou a textem
+            labs = [lb for lb in (lab, box.findChild(QLabel, "qt_msgbox_informativelabel")) if lb is not None and lb.isVisible()]
+            m = lay.contentsMargins(); sp = max(lay.verticalSpacing(), 6)
+            h = m.top()
+            for lb in labs:
+                lb.setContentsMargins(0, 0, pad, 0); lb.setMinimumWidth(w + pad)
+                h += lb.heightForWidth(w + pad) + sp
+            if icon is not None and icon.isVisible():
+                h = max(h, m.top() + icon.sizeHint().height() + sp)
+            cb = box.checkBox()
+            if cb is not None and cb.isVisible():
+                h += cb.sizeHint().height() + sp
+            bb = box.findChild(QWidget, "qt_msgbox_buttonbox")
+            h += sp + (bb.sizeHint().height() if bb is not None else 0) + m.bottom()   # nad tlačítky trochu víc místa
+            width = x + w + pad + m.right()
+            box.setMinimumSize(0, 0); box.setMaximumSize(16777215, 16777215)
+            box.setFixedSize(width, h)
+            box.setProperty("wantSize", box.size())
+        except RuntimeError:
+            pass                                        # dialog už je zavřený
+
+    def eventFilter(self, obj, e):
+        from PySide6.QtCore import QEvent
+        if e.type() == QEvent.Resize and isinstance(obj, QMessageBox):
+            want = obj.property("wantSize")             # Qt dialog občas zmenší zpět – vrátíme správnou velikost
+            if want is not None and e.size() != want:
+                QTimer.singleShot(0, lambda o=obj, s=want: o.setFixedSize(s) if o.size() != s else None)
+            return False
+        if e.type() == QEvent.Show and isinstance(obj, QMessageBox) and not obj.property("textFixed"):
+            obj.setProperty("textFixed", True)
+            labs = [obj.findChild(QLabel, n) for n in ("qt_msgbox_label", "qt_msgbox_informativelabel")]
+            labs = [lb for lb in labs if lb is not None and lb.text()]
+            w = self.MIN
+            for lb in labs:
+                lb.setText(self.fix(lb.text()))
+                f = lb.font()
+                if lb.objectName() == "qt_msgbox_label" and "<b>" in lb.text()[:4]:
+                    f.setBold(True)
+                fm = QFontMetrics(f)
+                w = max(w, fm.horizontalAdvance(self.first_line(lb.text())) + 6)
+                fn = QFont(lb.font()); fn.setBold("<b>" in lb.text())    # tučné části měřit tučně (raději širší)
+                for par in self.paragraphs(lb.text()):     # odstavec na jeden řádek, nebo rovnoměrně do více řádků
+                    pw = QFontMetrics(fn).horizontalAdvance(par) + 6
+                    rows = -(-pw // self.MAX)
+                    w = max(w, pw if rows == 1 else pw // rows + 40)
+            w = min(w, self.MAX)
+            for lb in labs:
+                lb.setWordWrap(True); lb.setMinimumWidth(w)
+            QTimer.singleShot(0, lambda o=obj, w=w: self._size(o, w))
+        return False
+
+
 class _NoTips(QObject):
     """Volba Nezobrazovat kontextovou nápovědu (Vzhled a chování): popisky po najetí myší se neukazují.
     Otazníky (?) dál fungují – nápověda u nich se ukáže po najetí i kliknutí."""
@@ -437,7 +542,6 @@ class ShutdownDialog(QMessageBox):
         self.button(QMessageBox.Ok).setText(tr("Vypnout hned"))
         self.button(QMessageBox.Cancel).setText(tr("Zrušit vypnutí"))
         self.setDefaultButton(QMessageBox.Cancel)
-        self.setStyleSheet("QLabel#qt_msgbox_label, QLabel#qt_msgbox_informativelabel { min-width: 320px; }")
         self.setIconPixmap(glyph_icon(WARN_COLOR, "!").pixmap(40, 40))     # upozornění oranžově
         self.timer = QTimer(self); self.timer.timeout.connect(self._tick); self.timer.start(1000)
         self._text()
@@ -1088,6 +1192,7 @@ def order_tip(w, before=""):
 
 def refresh_key_tips(root):
     _NoTips.apply()
+    _DialogText.apply()
     for w in root.findChildren(QWidget):
         a = w.property("keyAction")
         if a:
@@ -4806,8 +4911,6 @@ def apply_theme(app, theme, accent_name="green"):
                       f"QToolButton#guideBtn {{ border: 1px solid {mid}; border-radius: 6px; padding: 4px 12px; color: {hl}; font-weight: bold; }}"
                       f"QToolButton#guideBtn:hover {{ background: {hl}; color: white; border-color: {hl}; }}"
                       f"QToolButton#refreshBtn {{ border: 1px solid {mid}; border-radius: 6px; font-size: 15px; }}"
-                      # dialogy: rozumná minimální šířka (jako odpočet vypnutí počítače), text se zbytečně neláme
-                      f"QMessageBox QLabel#qt_msgbox_label, QMessageBox QLabel#qt_msgbox_informativelabel {{ min-width: 320px; }}"
                       f"QToolTip {{ padding: 6px; border: 1px solid {mid}; background-color: {base}; color: {text}; }}"
                       # kontextové nabídky orámované stejně jako bubliny nápovědy u otazníků
                       f"QMenu {{ padding: 6px; border: 1px solid {mid}; background-color: {base}; color: {text}; }}"
@@ -4949,6 +5052,7 @@ class Main(QMainWindow):
     def __init__(self):
         super().__init__()
         _NoTips.apply()
+        _DialogText.apply()
         from banner import Banner, Header
         self.setWindowTitle("Re-Master")
         self.resize(920, 780)
