@@ -262,7 +262,9 @@ class Banner(QWidget):
             self.burn_p = frac if frac is not None else (self.burn_p + 0.0036) % 1
         done = (not busy) and self.state["cd"] == "done"
         prog = self.burn_p if busy else (1.0 if done else 0.0)
-        cap = self.cap if not busy and not done else None
+        # kontrola skladeb před vypálením (ještě se nevypaluje): průběh vyplňuje obdélníčky barvou motivu
+        check = frac if not busy and not done and frac is not None else None
+        cap = self.cap if not busy and not done and check is None else None
         loading = self.loading and not busy
         used = min(1.0, sum(cap["parts"])) if cap else 0.0
         rb = r0 + (R - r0) * prog
@@ -318,6 +320,10 @@ class Banner(QWidget):
             self._rr(p, x, cy - 5, sw, 10, 3, c["track"])
             if f > 0 and (busy or done):
                 self._rr(p, x, cy - 5, sw * f, 10, 3, c["coral"])
+            elif check is not None:
+                fc = max(0.0, min(1.0, check * trk - i))
+                if fc > 0:
+                    self._rr(p, x, cy - 5, sw * fc, 10, 3, c["teal"])
             elif loading:
                 # načítání média: obdélníčky postupně pulzují od prvního k poslednímu
                 a = max(0.0, math.sin(t * 5 - i * 0.55)) ** 2

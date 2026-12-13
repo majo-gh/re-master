@@ -180,12 +180,12 @@ def explain_cdrdao(output, drive):
         key = "generic"
     d = drive.rstrip(":") + ":"
     texts = {
-        "nomedia": (tr("Chybí disk."), tr("V mechanice {d} není disk. Vložte prázdné médium CD-R a spusťte vypalování znovu.", d=d)),
-        "notblank": (tr("Disk není prázdný."), tr("Disk v mechanice {d} už obsahuje data. Vložte prázdné médium CD-R, nebo smazané CD-RW.", d=d)),
+        "nomedia": (tr("Chybí disk."), tr("V mechanice {d} není disk.\nVložte prázdné médium CD-R a spusťte vypalování znovu.", d=d)),
+        "notblank": (tr("Disk není prázdný."), tr("Disk v mechanice {d} už obsahuje data.\nVložte prázdné médium CD-R nebo smazané CD-RW.", d=d)),
         "space": (tr("Nedostatek místa na disku."), tr("Skladby se na vložený disk nevejdou. Použijte 80minutové médium, nebo odeberte některé skladby.")),
         "badmedia": (tr("Nevhodný disk"), tr("Do mechaniky {d} je vložený disk, na který nelze zapisovat. Použijte prázdné médium CD-R.", d=d)),
         "write": (tr("Zápis se nezdařil."), tr("Při zápisu došlo k chybě. Zkuste nižší rychlost vypalování (např. 8x) a nové médium. Tento disk už nejspíš nepůjde použít.")),
-        "access": (tr("Mechanika není dostupná."), tr("Mechaniku {d} nelze otevřít. Zavřete ostatní programy, které s mechanikou pracují (přehrávač, jiný vypalovací program), případně spusťte Re-Master jako správce.", d=d)),
+        "access": (tr("Mechanika není dostupná."), tr("Mechaniku {d} nelze otevřít.\nZavřete ostatní programy, které s mechanikou pracují (přehrávač, jiný vypalovací program), případně spusťte aplikaci Re-Master znovu jako správce.", d=d)),
         "generic": (tr("Vypalování se nezdařilo."), tr("Vypalování se nezdařilo. Podrobnosti najdete v protokolu pod tlačítky.")),
     }
     return BurnError(*texts[key])

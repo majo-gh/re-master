@@ -261,7 +261,7 @@ class SettingsDialog(QDialog):
         # --- zvuková oznámení
         g = QWidget(); f = QFormLayout(g); title = tr("Zvuková oznámení")
         self.snd = {}
-        labels = {"rec": tr("Záznam dokončen:"), "rm": tr("Remastering dokončen:"),
+        labels = {"rec_start": tr("Záznam zahájen:"), "rec": tr("Záznam dokončen:"), "rm": tr("Remastering dokončen:"),
                   "cd": tr("Vypalování dokončeno:"), "error": tr("Chyba:")}
         for ev in sounds.EVENTS:
             combo = QComboBox(); combo.setMinimumWidth(260)
@@ -407,6 +407,13 @@ class SettingsDialog(QDialog):
         grp = next(g for a, g, _, _ in sc.ACTIONS if a == action)
         other = next((a for a, g, _, _ in sc.ACTIONS
                       if g == grp and a != action and k and self.key_edits[a].key == k), None)
+        if grp == sc.REC and k and not (("Ctrl+" in k or "Alt+" in k or "Meta+" in k)
+                                        or k.split("+")[-1] in {f"F{i}" for i in range(1, 25)}):
+            # globální zkratka záznamu: samotné písmeno by překáželo při psaní v jiných aplikacích
+            self.key_msg.setText(tr("Pro záznam použijte klávesu s Ctrl nebo Alt (nebo F1–F12), aby nepřekážela při psaní v jiných aplikacích."))
+            self.key_msg.show()
+            self.key_edits[action].set_key(self.key_edits[action].key)
+            return
         if other:
             self.key_msg.setText(tr("Klávesu {k} už používá: {a}. Nastavte jinou klávesu.",
                                     k=sc.pretty(k), a=sc.label(other)))
@@ -436,13 +443,18 @@ class SettingsDialog(QDialog):
         saved = self.s.value("rec/app", "Spotify.exe")
         cur = self.app.currentData() or saved
         self.app.clear()
+        from core.audio_apps import pretty
         apps = list_apps()
         for a in apps:
             label = a["name"] + (f"   —   {a['title']}" if a.get("title") else "")
             self.app.addItem(label, a["exe"])
-        if cur and all(a["exe"].lower() != cur.lower() for a in apps):
-            from core.audio_apps import pretty
+        # naposledy zvolená aplikace, která teď nehraje – jen když ji seznam už nemá (i pod jiným názvem programu,
+        # např. Spotify z Microsoft Store), jinak by tam byla dvakrát: „Spotify – skladba“ i „Spotify (právě nehraje)“
+        same = next((a["exe"] for a in apps if a["exe"].lower() == cur.lower() or a["name"] == pretty(cur)), None) if cur else None
+        if cur and same is None:
             self.app.addItem(tr("{name} (právě nehraje)", name=pretty(cur)), cur)
+        elif same:
+            cur = same
         i = self.app.findData(cur)
         self.app.setCurrentIndex(max(0, i))
 

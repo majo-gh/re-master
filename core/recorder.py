@@ -64,11 +64,11 @@ class Recorder:
             from .process_loopback import ProcessLoopbackCapture, supported
             from .audio_apps import app_root_pid, pretty
             if not supported():
-                raise RuntimeError(tr("Záznam jen z vybrané aplikace vyžaduje Windows 11. Zvolte zdroj „Veškeré zvuky z počítače“."))
+                raise RuntimeError(tr("Záznam nelze spustit.\nZáznam jen z vybrané aplikace vyžaduje Windows 11. V nastavení programu zvolte zdroj zvuku <b>Veškeré zvuky z počítače</b>.\n\nPři záznamu pamatujte na to, že jsou v tomto případě nahrávány zvuky ze všech spuštěných aplikací."))
             pid = app_root_pid(self.app)
             name = pretty(self.app)
             if not pid:
-                raise RuntimeError(tr("Aplikace {name} neběží. Nejdřív ji spusťte.", name=name))
+                raise RuntimeError(tr("Záznam nelze spustit, protože aplikace {name} neběží.\nNejdřív ji prosím spusťte.", name=name))
             self.dev_rate, self.dev_ch = 44100, 2
             self.capture = ProcessLoopbackCapture(pid, self.q.put, log=self.log)
             self.capture.start()
@@ -77,10 +77,10 @@ class Recorder:
         if self.source == "spotify":
             from .process_loopback import ProcessLoopbackCapture, spotify_root_pid, supported
             if not supported():
-                raise RuntimeError(tr("Záznam jen ze Spotify vyžaduje Windows 11. Zvolte zdroj „Vše, co hraje v počítači“."))
+                raise RuntimeError(tr("Záznam nelze spustit.\nZáznam jen z aplikace Spotify vyžaduje Windows 11. V nastavení programu zvolte zdroj zvuku <b>Veškeré zvuky z počítače</b>.\n\nPři záznamu pamatujte na to, že jsou v tomto případě nahrávány zvuky ze všech spuštěných aplikací."))
             pid = spotify_root_pid()
             if not pid:
-                raise RuntimeError(tr("Spotify neběží. Nejdřív spusťte aplikaci Spotify."))
+                raise RuntimeError(tr("Záznam nelze spustit, protože aplikace Spotify neběží.\nNejdřív ji prosím spusťte."))
             self.dev_rate, self.dev_ch = 44100, 2
             self.capture = ProcessLoopbackCapture(pid, self.q.put, log=self.log)
             self.capture.start()

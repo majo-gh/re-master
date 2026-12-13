@@ -5,6 +5,13 @@ protože si je uživatel může změnit.
 """
 
 CHANGES = {
+    "2.04": [
+        "Kontrola před vypálením ukazuje průběh v záhlaví a umí poslat skladby rovnou do Remasteringu.",
+        "Záznam jde spustit a zastavit klávesovou zkratkou i mimo okno aplikace.",
+        "Zahájení záznamu může ohlásit zvuk, prázdný seznam Záznam radí, jak začít.",
+        "Přehlednější dialogy: barevné ikony podle závažnosti a srozumitelnější texty.",
+        "Instalátor upozorní, když je spuštěná starší verze aplikace.",
+    ],
     "2.03": [
         "Dvojklik na skladbu v kterémkoli seznamu ji přehraje ve vestavěném přehrávači.",
         "Remastering umí zpracovat všechny skladby nebo jen označené.",
