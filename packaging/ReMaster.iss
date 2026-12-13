@@ -1,5 +1,5 @@
 ﻿; Instalátor Re-Master (Inno Setup 6)
-#define AppVersion "2.03"
+#define AppVersion "2.04"
 
 [Setup]
 AppId={{8F2C6A41-3B7E-4D19-A6C2-5E0B9D7F1A23}
@@ -40,12 +40,14 @@ czech.InstalledText=Vyberte, co chcete udělat, a pokračujte tlačítkem dole.
 czech.OptUpdate=Aktualizovat na verzi %1 (nastavení a seznamy skladeb zůstanou zachované)
 czech.OptUninstall=Odinstalovat současnou verzi z počítače
 czech.BtnUninstall=&Odinstalovat
+czech.AppRunning=Re-Master audio je právě spuštěný.%n%nPřed pokračováním ho prosím zavřete. Pokud je skrytý v oznamovací oblasti vedle hodin, klikněte na jeho ikonu pravým tlačítkem a zvolte Ukončit.%n%nPotom klikněte na Opakovat.
 english.InstalledTitle=Installed version
 english.InstalledDesc=Re-Master audio %1 is already installed on this computer.
 english.InstalledText=Choose what you want to do and continue with the button below.
 english.OptUpdate=Update to version %1 (settings and track lists are kept)
 english.OptUninstall=Uninstall the current version from the computer
 english.BtnUninstall=&Uninstall
+english.AppRunning=Re-Master audio is currently running.%n%nPlease close it before continuing. If it is hidden in the notification area next to the clock, right-click its icon and choose Quit.%n%nThen click Retry.
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
@@ -83,9 +85,41 @@ begin
             RegQueryStringValue(HKCU, UninstKey, Name, Value);
 end;
 
-function InitializeSetup(): Boolean;
+{ běží Re-Master (i starší verze bez mutexu)? – dotaz přes WMI na proces ReMaster.exe }
+function AppIsRunning(): Boolean;
+var
+  Locator, Service, Procs: Variant;
+begin
+  Result := False;
+  try
+    Locator := CreateOleObject('WbemScripting.SWbemLocator');
+    Service := Locator.ConnectServer('.', 'root\CIMV2');
+    Procs := Service.ExecQuery('SELECT ProcessId FROM Win32_Process WHERE Name = ''ReMaster.exe''');
+    Result := Procs.Count > 0;
+  except
+    Result := False;
+  end;
+end;
+
+{ dokud program běží, upozorňovat; Zrušit = instalaci ukončit }
+function AppClosed(): Boolean;
 begin
   Result := True;
+  while AppIsRunning() do
+  begin
+    if SuppressibleMsgBox(CustomMessage('AppRunning'), mbError, MB_RETRYCANCEL, IDCANCEL) = IDCANCEL then
+    begin
+      Result := False;
+      Exit;
+    end;
+  end;
+end;
+
+function InitializeSetup(): Boolean;
+begin
+  Result := AppClosed();
+  if not Result then
+    Exit;
   if not InstalledValue('UninstallString', UninstCmd) then
     UninstCmd := '';
   if not InstalledValue('DisplayVersion', InstalledVer) then
@@ -127,6 +161,17 @@ var
   Code: Integer;
 begin
   Result := True;
+  { těsně před instalací znovu – program mohl být mezitím spuštěn }
+  if CurPageID = wpReady then
+  begin
+    Result := AppClosed();
+    if not Result then
+    begin
+      ForceClose := True;
+      WizardForm.Close;
+      Exit;
+    end;
+  end;
   if (CurPageID = ExistPage.ID) and (ExistPage.SelectedValueIndex = 1) then
   begin
     { odinstalovat současnou verzi a průvodce zavřít }
