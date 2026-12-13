@@ -648,6 +648,18 @@ T.update({
     'Remastering umí zpracovat všechny skladby nebo jen označené.': 'Remastering kann alle Titel oder nur die markierten bearbeiten.',
     'Při načítání média se disk v záhlaví Vypalování točí.': 'Beim Laden eines Mediums dreht sich die Disc in der Kopfzeile von Brennen.',
     'Kolečko posuvníku v přehrávači už není oříznuté.': 'Der Knopf des Schiebereglers im Player wird nicht mehr abgeschnitten.',
+    'Kontrola skladeb: nalezena upozornění – podrobnosti v okně Kontrola před vypálením.': 'Titelprüfung: Hinweise gefunden – Details im Fenster Prüfung vor dem Brennen.',
+    'Kontrola skladeb: nelze vypálit – podrobnosti v okně Kontrola před vypálením.': 'Titelprüfung: Brennen nicht möglich – Details im Fenster Prüfung vor dem Brennen.',
+    'Kontrola skladeb: vše v pořádku.': 'Titelprüfung: alles in Ordnung.',
+    'Kontroluji disk v mechanice {d}…': 'Prüfe die Disc im Laufwerk {d}…',
+    'Kontroluji skladby před vypálením – {i} z {n}…': 'Prüfe Titel vor dem Brennen – {i} von {n}…',
+    'Kontroluji skladby před vypálením…': 'Prüfe Titel vor dem Brennen…',
+    'Přesto vypálit': 'Trotzdem brennen',
+    'Připravuji skladby k vypálení…': 'Bereite Titel zum Brennen vor…',
+    'Skladby přidány na záložku Remastering: {n}': 'Titel zum Tab Remastering hinzugefügt: {n}',
+    'Vypalování zrušeno.': 'Brennen abgebrochen.',
+    'Zahajuji vypalování…': 'Starte das Brennen…',
+    'Zahajte záznam tlačítkem výše.\nPoté spusťte přehrávání v aplikaci, ze které chcete nahrávat zvuk. Nahrávka začne až s prvním tónem, ticho nahráno nebude.': 'Starten Sie die Aufnahme mit der Schaltfläche oben.\nStarten Sie dann die Wiedergabe in der App, deren Ton Sie aufnehmen möchten. Die Aufnahme beginnt erst mit dem ersten Ton, Stille wird nicht aufgenommen.',
 })
 
 HELP = {

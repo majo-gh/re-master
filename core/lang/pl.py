@@ -648,6 +648,18 @@ T.update({
     'Remastering umí zpracovat všechny skladby nebo jen označené.': 'Remastering może przetworzyć wszystkie utwory lub tylko zaznaczone.',
     'Při načítání média se disk v záhlaví Vypalování točí.': 'Podczas wczytywania nośnika płyta w nagłówku Nagrywania się obraca.',
     'Kolečko posuvníku v přehrávači už není oříznuté.': 'Gałka suwaka w odtwarzaczu nie jest już ucięta.',
+    'Kontrola skladeb: nalezena upozornění – podrobnosti v okně Kontrola před vypálením.': 'Sprawdzanie utworów: znaleziono ostrzeżenia – szczegóły w oknie Sprawdzenie przed nagraniem.',
+    'Kontrola skladeb: nelze vypálit – podrobnosti v okně Kontrola před vypálením.': 'Sprawdzanie utworów: nie można nagrać – szczegóły w oknie Sprawdzenie przed nagraniem.',
+    'Kontrola skladeb: vše v pořádku.': 'Sprawdzanie utworów: wszystko w porządku.',
+    'Kontroluji disk v mechanice {d}…': 'Sprawdzam płytę w napędzie {d}…',
+    'Kontroluji skladby před vypálením – {i} z {n}…': 'Sprawdzam utwory przed nagraniem – {i} z {n}…',
+    'Kontroluji skladby před vypálením…': 'Sprawdzam utwory przed nagraniem…',
+    'Přesto vypálit': 'Mimo to nagraj',
+    'Připravuji skladby k vypálení…': 'Przygotowuję utwory do nagrania…',
+    'Skladby přidány na záložku Remastering: {n}': 'Utwory dodane do karty Remastering: {n}',
+    'Vypalování zrušeno.': 'Nagrywanie anulowane.',
+    'Zahajuji vypalování…': 'Rozpoczynam nagrywanie…',
+    'Zahajte záznam tlačítkem výše.\nPoté spusťte přehrávání v aplikaci, ze které chcete nahrávat zvuk. Nahrávka začne až s prvním tónem, ticho nahráno nebude.': 'Rozpocznij nagrywanie przyciskiem powyżej.\nNastępnie uruchom odtwarzanie w aplikacji, z której chcesz nagrać dźwięk. Nagranie zacznie się od pierwszego dźwięku, cisza nie zostanie nagrana.',
 })
 
 HELP = {

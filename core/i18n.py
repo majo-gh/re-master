@@ -559,6 +559,18 @@ EN.update({
     'Remastering umí zpracovat všechny skladby nebo jen označené.': 'Remastering can process all tracks or only the selected ones.',
     'Při načítání média se disk v záhlaví Vypalování točí.': 'While a disc is loading, the disc in the Burning header spins.',
     'Kolečko posuvníku v přehrávači už není oříznuté.': 'The player slider knob is no longer cut off.',
+    'Kontrola skladeb: nalezena upozornění – podrobnosti v okně Kontrola před vypálením.': 'Track check: warnings found – details in the Check before burning window.',
+    'Kontrola skladeb: nelze vypálit – podrobnosti v okně Kontrola před vypálením.': 'Track check: cannot burn – details in the Check before burning window.',
+    'Kontrola skladeb: vše v pořádku.': 'Track check: everything is fine.',
+    'Kontroluji disk v mechanice {d}…': 'Checking the disc in drive {d}…',
+    'Kontroluji skladby před vypálením – {i} z {n}…': 'Checking tracks before burning – {i} of {n}…',
+    'Kontroluji skladby před vypálením…': 'Checking tracks before burning…',
+    'Přesto vypálit': 'Burn anyway',
+    'Připravuji skladby k vypálení…': 'Preparing tracks for burning…',
+    'Skladby přidány na záložku Remastering: {n}': 'Tracks added to the Remastering tab: {n}',
+    'Vypalování zrušeno.': 'Burning cancelled.',
+    'Zahajuji vypalování…': 'Starting to burn…',
+    'Zahajte záznam tlačítkem výše.\nPoté spusťte přehrávání v aplikaci, ze které chcete nahrávat zvuk. Nahrávka začne až s prvním tónem, ticho nahráno nebude.': 'Start recording with the button above.\nThen start playback in the app you want to record from. Recording begins with the first sound, silence is not recorded.',
 })
 
 HELP = {
