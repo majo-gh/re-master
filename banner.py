@@ -292,7 +292,7 @@ class Banner(QWidget):
         # krátký laser: paprsek + hlavička, v krajní poloze nezasahuje do ukazatele
         # při kontrole po vypálení laser čte disk od středu k okraji podle průběhu
         lx = cx + (r0 + 3 + (R - r0 - 3) * (frac or 0.0) if verify else max(rb, r0 + 3))
-        lc = c["teal"] if busy else c["dim"]
+        lc = c["dim"]   # hlavička a paprsek laseru vždy šedé, barvu mění jen kolečko
         p.setPen(QPen(lc, 2 if busy else 1)); p.drawLine(QPointF(lx, cy), QPointF(lx + 9, cy - 8))
         p.setPen(Qt.NoPen); p.setBrush(lc)
         p.drawRoundedRect(QRectF(lx + 7, cy - 13, 10, 6), 1.5, 1.5)
