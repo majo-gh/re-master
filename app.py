@@ -292,10 +292,11 @@ class _DialogText(QObject):
     """Úprava textu všech dialogů (QMessageBox) těsně před zobrazením:
     * jednopísmenné předložky a spojky (v, k, s, z, o, u, a, i, w) nezůstanou na konci řádku
       (pevná mezera za nimi),
-    * dialog je tak široký, aby se první věta vešla na jeden řádek (od 320 do 680 px),
+    * dialog je tak široký, aby se první věta vešla na jeden řádek (nejvýš jako dialog Kontrola před vypálením),
       a text má vpravo odstup od okraje – nikdy se neusekne."""
     _inst = None
-    MIN, MAX, PAD = 320, 680, 16
+    MIN, MAX, PAD = 320, 520, 16
+    MAXBOX = 612                # celková šířka dialogu Kontrola před vypálením
     _ONE = None
 
     @classmethod
@@ -344,6 +345,7 @@ class _DialogText(QObject):
             pad = max(0, gap - lay.contentsMargins().right())     # vpravo stejná mezera jako mezi ikonou a textem
             labs = [lb for lb in (lab, box.findChild(QLabel, "qt_msgbox_informativelabel")) if lb is not None and lb.isVisible()]
             m = lay.contentsMargins(); sp = max(lay.verticalSpacing(), 6)
+            w = min(w, _DialogText.MAXBOX - x - pad - m.right())     # nejvýš tak široký jako Kontrola před vypálením
             h = m.top()
             for lb in labs:
                 lb.setContentsMargins(0, 0, pad, 0); lb.setMinimumWidth(w + pad)
@@ -499,7 +501,7 @@ def trash_files(parent, paths):
     from PySide6.QtCore import QFile
     if not paths:
         return None
-    q = (tr("Smazat skladbu z disku?") + "\n\n" + os.path.splitext(os.path.basename(paths[0]))[0]
+    q = (tr("Smazat skladbu z disku?") + "\n" + os.path.splitext(os.path.basename(paths[0]))[0]
          if len(paths) == 1 else tr("Smazat {n} skladeb z disku?", n=len(paths)))
     box = QMessageBox(QMessageBox.Question, tr("Smazat z disku"), q, QMessageBox.Yes | QMessageBox.No, parent)
     box.setInformativeText(tr("Soubory se přesunou do Koše, odkud je lze obnovit."))
