@@ -3955,7 +3955,12 @@ class CdTab(QWidget):
             self.abort()
             return
         say = lambda t: self.bus.log.emit("cd", t)
-        go = self.check_before_burn()
+        self.checking = True
+        self.bus.capacity.emit(None)          # zaplnění média se během kontroly neukazuje
+        try:
+            go = self.check_before_burn()
+        finally:
+            self.checking = False
         if go == "remaster":
             say(tr("Skladby přidány na záložku Remastering: {n}", n=len(self._hot)))
         if go == "burn" or (go is True and self.confirm_burn()):
@@ -4155,6 +4160,8 @@ class CdTab(QWidget):
         if bool(st.get("data")) != self.is_mp3():
             return
         self.media_state = st
+        if getattr(self, "checking", False):
+            return          # během kontroly před vypálením lišta ukazuje jen kontrolu; stav média se ukáže potom
         d = st.get("letter", "")
         state = st["state"]
         self.bus.loading.emit(state == "loading")
@@ -4382,6 +4389,11 @@ class CdTab(QWidget):
         self._drive_text()
         self.update_total()
 
+    def _cap(self, cap):
+        """Zaplnění média do záhlaví – ne během kontroly před vypálením (lišta ukazuje průběh kontroly)."""
+        if not getattr(self, "checking", False):
+            self.bus.capacity.emit(cap)
+
     def update_total(self):
         from core.cdburn import total_seconds
         tracks = self.tracks()
@@ -4398,11 +4410,11 @@ class CdTab(QWidget):
             ok = mb <= cap_mb
             if st.get("state") == "blank" and cap_mb:
                 parts = [(tr_["duration"] * kbps / 8 / 1000 + 0.2) / cap_mb for tr_ in tracks]
-                self.bus.capacity.emit(dict(parts=parts, over=not ok, label=tr(
+                self._cap(dict(parts=parts, over=not ok, label=tr(
                     "Skladby zaberou {mb} MB z {cap} MB volného místa na {name} ({pct} %)", name=st.get("media", name),
                     mb=f"{mb:,.0f}".replace(",", " "), cap=f"{cap_mb:,}".replace(",", " "), pct=int(round(mb / cap_mb * 100)))))
             else:
-                self.bus.capacity.emit(None)
+                self._cap(None)
             self.total.setText(tr("Skladeb: {n}   Celkem: {t} · {mb} MB z {cap} MB ({name})", n=len(tracks), t=fmt_time(t),
                                   mb=f"{mb:,.0f}".replace(",", " "), cap=f"{cap_mb:,}".replace(",", " "), name=name)
                                + ("" if ok else tr("   ⚠ Nevejde se na disk!")))
@@ -4414,11 +4426,11 @@ class CdTab(QWidget):
         st = self.media_state or {}
         if st.get("state") == "blank" and st.get("seconds"):
             parts = [(x["duration"] + x["gap"]) / cap for x in tracks]
-            self.bus.capacity.emit(dict(parts=parts, over=not ok, label=tr(
+            self._cap(dict(parts=parts, over=not ok, label=tr(
                 "Skladby zaberou {t} z {cap} volného místa na {name} ({pct} %)", name=st.get("media", "CD-R"), t=fmt_time(t), cap=fmt_time(cap),
                 pct=int(round(t / cap * 100)))))
         else:
-            self.bus.capacity.emit(None)
+            self._cap(None)
         self.total.setText(tr("Skladeb: {n}   Celkem: {t} z {cap}", n=len(tracks), t=fmt_time(t), cap=fmt_time(cap))
                            + ("" if ok else tr("   ⚠ Nevejde se na CD!")))
         self.total.setStyleSheet("" if ok else "color: #D85A30; font-weight: bold;")
