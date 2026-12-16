@@ -1,0 +1,13 @@
+Nove okno-*.webp maji 1906x1656 px (driv 1760x1640). Nove hodnoty data-r (x1,y1,x2,y2):
+Zaznam, ukazatel urovne: 20,800,1870,912
+Zaznam, seznam s nahravanou skladbou: 20,910,1570,1130
+Remastering, referencni skladba: 20,1057,1582,1162
+Remastering, spolecna hlasitost: 20,1172,1000,1227
+Tagy, cele album najednou (hromadne upravy): 40,380,1880,700
+Tagy, obal z disku i internetu: 1580,410,1880,690
+Tagy, prejmenovat podle tagu: 20,1270,1880,1370
+Vypalovani, Audio CD + CD-TEXT: 20,370,1880,620
+Vypalovani-mp3, MP3 disk: 20,370,1880,620
+Vypalovani, vejde se: 700,1240,1880,1500
+Hlavicka: hero-zaznam.mp4 / .webm = skutecne video okna pri nahravani (12 fps, smycka 8 s), plakat hero-zaznam.webp.
+motiv-*-cele.webp = cela okna vzhledu, motiv-*.webp = horni vyrez.
