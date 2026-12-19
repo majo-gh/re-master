@@ -553,6 +553,34 @@ def path_key(p):
     return os.path.normcase(os.path.normpath(p)) if p else p
 
 
+def _tag_ext():
+    from core import tags
+    return tags.TAG_EXT
+
+
+def add_checked(page, paths, adder, existing, exts=AUDIO_EXT):
+    """Přidání skladeb uživatelem: skladby, které už v seznamu jsou, se znovu nepřidají
+    a ukáže se jedno souhrnné upozornění (ne okno za každý soubor)."""
+    have = {path_key(p) for p in existing()}
+    dup, new, seen = [], [], set()
+    for p in paths:
+        k = path_key(p)
+        if p.lower().endswith(exts) and k in have:
+            if k not in seen:
+                dup.append(p)
+        else:
+            new.append(p)
+        seen.add(k)
+    adder(new)
+    if dup:
+        names = [os.path.basename(p) for p in dup]
+        more = len(names) - 8
+        lst = "\n".join(names[:8]) + (("\n" + tr("… a další ({n})", n=more)) if more > 0 else "")
+        txt = (tr("Skladba {name} už v seznamu je, znovu se nepřidala.", name=names[0]) if len(names) == 1
+               else tr("Tyto skladby už v seznamu jsou, znovu se nepřidaly ({n}):", n=len(names)) + "\n" + lst)
+        QMessageBox.information(page, tr("Skladba už v seznamu je") if len(names) == 1 else tr("Skladby už v seznamu jsou"), txt)
+
+
 def trash_files(parent, paths):
     """Po potvrzení přesune soubory do Koše. Vrátí (smazané, nesmazané názvy), nebo None při zrušení."""
     from PySide6.QtCore import QFile
@@ -1273,12 +1301,13 @@ def files_menu(parent, view, pos, paths, remove, delete, play=None, extra=()):
     menu.addAction(tr("Otevřít složku"), lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(os.path.dirname(paths[0]))))
     menu.addSeparator()
     from core import shortcuts as sc
-    menu.addAction(tr("Odebrat ze seznamu") + "\t" + sc.pretty(sc.key("remove")), remove)
-    menu.addAction(tr("Smazat z disku…") + "\t" + sc.pretty(sc.key("delete")), delete)
+    locked = getattr(view, "_locked", False)        # během práce na záložce se seznam nemění
+    menu.addAction(tr("Odebrat ze seznamu") + "\t" + sc.pretty(sc.key("remove")), remove).setEnabled(not locked)
+    menu.addAction(tr("Smazat z disku…") + "\t" + sc.pretty(sc.key("delete")), delete).setEnabled(not locked)
     undo = getattr(view, "_undo", None)
     if undo is not None:
         a = menu.addAction(tr("Vrátit zpět") + "\t" + sc.pretty(sc.key("undo")), undo.undo)
-        a.setEnabled(bool(undo.stack))
+        a.setEnabled(bool(undo.stack) and not locked)
     parent._menu = menu
     menu.popup(view.viewport().mapToGlobal(pos))
     return menu
@@ -1826,9 +1855,12 @@ class RemasterTab(QWidget):
             self.bus.log.emit("rm", tr("Smazáno do Koše: {n} skladeb", n=len(res[0])))
             self.bus.deleted.emit(res[0])
 
+    def _rm_paths(self):
+        return [self.files.item(i).text() for i in range(self.files.count())]
+
     def _drop_paths(self, paths):
         """Přetažené skladby; výstupní složka jako u Přidat složku… (pokud ještě není zvolená)."""
-        self.add_paths(paths)
+        add_checked(self, paths, self.add_paths, self._rm_paths)
         if paths and not self.out.text():
             self.out.setText(os.path.join(os.path.dirname(paths[0]), "remastered"))
 
@@ -1842,13 +1874,13 @@ class RemasterTab(QWidget):
         fs, _ = QFileDialog.getOpenFileNames(self, tr("Skladby"), last_dir("rm_src", last_dir("rm_files")), tr("Zvuk (*.flac *.wav *.mp3 *.ogg *.m4a *.aiff)"))
         if fs:
             remember_dir("rm_src", fs[0])
-        self.add_paths(fs)
+        add_checked(self, fs, self.add_paths, self._rm_paths)
 
     def add_folder(self):
         d = QFileDialog.getExistingDirectory(self, tr("Složka se skladbami"), folder_start("rm"))
         if d:
             remember_dir("rm_src", d)
-            self.add_paths([os.path.join(d, f) for f in os.listdir(d)])
+            add_checked(self, [os.path.join(d, f) for f in os.listdir(d)], self.add_paths, self._rm_paths)
             if not self.out.text():
                 self.out.setText(os.path.join(d, "remastered"))
 
@@ -2132,6 +2164,9 @@ class _FileDrops(QObject):
     def eventFilter(self, obj, e):
         from PySide6.QtCore import QEvent
         t = e.type()
+        if t in (QEvent.DragEnter, QEvent.DragMove, QEvent.Drop) and getattr(self.page, "_locked", False) \
+                and e.source() is None:
+            e.ignore(); return True              # během práce na záložce se nic nepřidává
         if t in (QEvent.DragEnter, QEvent.DragMove):
             if e.source() is not None:           # přetahování uvnitř aplikace (pořadí v seznamu) neřešíme
                 return False
@@ -2269,6 +2304,8 @@ class _ListKeys(QObject):
         if e.type() != QEvent.KeyPress:
             return False
         a = shortcuts.action(e, shortcuts.LISTS)
+        if a in ("remove", "delete", "up", "down") and getattr(obj, "_locked", False):
+            return True                  # během práce se seznam nemění
         fn = {"remove": self.fns["remove"], "delete": self.shift_delete,
               "up": self.on_move and (lambda: self.on_move(-1)),
               "down": self.on_move and (lambda: self.on_move(1))}.get(a)
@@ -2353,7 +2390,8 @@ class _InsertKey(QObject):
                 if not page.isVisible():
                     continue
                 if fw is None or fw is page or page.isAncestorOf(fw) or fw.window() is page.window():
-                    QTimer.singleShot(0, fn)
+                    if not getattr(page, "_locked", False):        # během práce se nepřidává ani nevrací
+                        QTimer.singleShot(0, fn)
                     return True
             except RuntimeError:          # záložka už neexistuje (např. po změně jazyka)
                 continue
@@ -3000,7 +3038,7 @@ class MovableTable(QTableWidget):
         super().dragEnterEvent(e)
 
     def dropEvent(self, e):
-        if e.source() is not self:
+        if e.source() is not self or getattr(self, "_locked", False):
             return e.ignore()
         rows = sorted({i.row() for i in self.selectedIndexes()})
         if not rows:
@@ -3145,7 +3183,7 @@ class ListUndo:
             self._push(("order", [self._key(r) for r in range(self.t.rowCount())]))
 
     def undo(self):
-        if not self.stack:
+        if not self.stack or getattr(self.t, "_locked", False):
             return
         from PySide6.QtCore import QItemSelectionModel
         kind, data = self.stack.pop()
@@ -3626,7 +3664,8 @@ class TagTab(QWidget):
         self.table.cellDoubleClicked.connect(
             lambda r, c: dbl_play(self._path(r), self) if c == self.C_FILE and self.table.item(r, c) else None)
         from core import tags as _t
-        enable_file_drops(self, self.add_paths, self.table, _t.TAG_EXT, self.set_cover_file)
+        enable_file_drops(self, lambda ps: add_checked(self, ps, self.add_paths, self.paths, _t.TAG_EXT),
+                          self.table, _t.TAG_EXT, self.set_cover_file)
         enable_header_sort(self.table, {self.C_NO: "num", self.C_TITLE: "text", self.C_ARTIST: "text", self.C_ALBUM: "text",
                                         self.C_YEAR: "num", self.C_GENRE: "text", self.C_COVER: "text", self.C_FILE: "text"})
         enable_files_menu(self.table, self._files_menu, self.delete_files)
@@ -3886,13 +3925,13 @@ class TagTab(QWidget):
         fs, _ = QFileDialog.getOpenFileNames(self, tr("Skladby"), last_dir("tag_src", last_dir("tag_files")), tr("Zvuk (*.flac *.mp3 *.m4a *.ogg)"))
         if fs:
             remember_dir("tag_src", fs[0])
-        self.add_paths(fs)
+        add_checked(self, fs, self.add_paths, self.paths, _tag_ext())
 
     def add_folder(self):
         d = QFileDialog.getExistingDirectory(self, tr("Složka se skladbami"), folder_start("tag"))
         if d:
             remember_dir("tag_src", d)
-            self.add_paths(sorted(os.path.join(d, f) for f in os.listdir(d)))
+            add_checked(self, sorted(os.path.join(d, f) for f in os.listdir(d)), self.add_paths, self.paths, _tag_ext())
 
     def _path(self, r):
         return self.table.item(r, self.C_FILE).data(Qt.UserRole)
@@ -4232,7 +4271,7 @@ class CdTab(QWidget):
         # dvojklik na Délku nebo Soubor přehraje skladbu ve vestavěném přehrávači (Název a Interpret se upravují)
         self.table.cellDoubleClicked.connect(
             lambda r, c: dbl_play(self.table.item(r, 4).text(), self) if c in (2, 4) and self.table.item(r, 4) else None)
-        enable_file_drops(self, self.add_paths, self.table)
+        enable_file_drops(self, lambda ps: add_checked(self, ps, self.add_paths, self._cd_paths), self.table)
         enable_header_sort(self.table, {0: "text", 1: "text", 2: "time", 3: "num", 4: "text"}, self.update_total)
         enable_files_menu(self.table, self._files_menu, self.delete_files)
         h.addWidget(with_search(self.table, self), 1)
@@ -4600,13 +4639,18 @@ class CdTab(QWidget):
         self.update_total()
 
     # --- seznam skladeb
+    def _cd_paths(self):
+        return [self.table.item(r, 4).text() for r in range(self.table.rowCount()) if self.table.item(r, 4)]
+
     def add_paths(self, paths):
         import soundfile as sf
         from mutagen import File
         rows = []
+        have = {path_key(p) for p in self._cd_paths()}       # skladba, která už v seznamu je, se nepřidá podruhé
         for p in paths:
-            if not p.lower().endswith(AUDIO_EXT):
+            if not p.lower().endswith(AUDIO_EXT) or path_key(p) in have:
                 continue
+            have.add(path_key(p))
             try:
                 dur = sf.info(p).duration
             except Exception:
@@ -4653,13 +4697,13 @@ class CdTab(QWidget):
         fs, _ = QFileDialog.getOpenFileNames(self, tr("Skladby"), last_dir("cd_src", last_dir("cd_files")), tr("Zvuk (*.flac *.wav *.mp3 *.ogg *.m4a *.aiff)"))
         if fs:
             remember_dir("cd_src", fs[0])
-        self.add_paths(fs)
+        add_checked(self, fs, self.add_paths, self._cd_paths)
 
     def add_folder(self):
         d = QFileDialog.getExistingDirectory(self, tr("Složka se skladbami"), folder_start("cd"))
         if d:
             remember_dir("cd_src", d)
-            self.add_paths([os.path.join(d, f) for f in os.listdir(d)])
+            add_checked(self, [os.path.join(d, f) for f in os.listdir(d)], self.add_paths, self._cd_paths)
 
     def move(self, step):
         self.table._sort_reset()          # ruční posun: seznam už není seřazený podle sloupce
@@ -5371,6 +5415,7 @@ class Main(QMainWindow):
         tabs.addTab(self.tag, tr("Tagy"))
         tabs.addTab(self.cd, tr("Vypalování"))
         _InsertKey.bind(self)        # klávesa Insert (přidat skladby) jako zkratka hlavního okna
+        self.bus.busy.connect(self._lock_tab)
         for key, tab in (("rec", self.rec), ("rm", self.rm), ("tag", self.tag), ("cd", self.cd)):
             view = getattr(tab, "files", None) or tab.table
             view.model().rowsRemoved.connect(lambda *_a, k=key, v=view, t=tab: self._list_emptied(k, v, t))
@@ -5444,6 +5489,39 @@ class Main(QMainWindow):
         self.bus.log.connect(lambda *_: self._autosave.start())
         QApplication.instance().commitDataRequest.connect(lambda *_: self.save_state())
         QApplication.instance().aboutToQuit.connect(self.save_state)
+
+    LOCK_KEEP = {"rec": ("bstop", "bplay", "shutdown"), "rm": ("bstop", "bplay"), "tag": (), "cd": ("bburn", "bm3u")}
+
+    def _lock_tab(self, key, busy):
+        """Během záznamu, remasteringu, ukládání tagů a vypalování jsou ovládací prvky záložky neaktivní –
+        zůstane jen zastavení / přerušení, Přehrát (a na Vypalování Uložit seznam). Seznam jde dál prohlížet,
+        ale nejde měnit (přidat, odebrat, přesunout, upravit)."""
+        from PySide6.QtWidgets import QToolButton, QAbstractButton
+        tab = {"rec": self.rec, "rm": self.rm, "tag": self.tag, "cd": self.cd}.get(key)
+        if tab is None or bool(getattr(tab, "_locked", False)) == bool(busy):
+            return
+        view = getattr(tab, "files", None) or tab.table
+        keep = {id(getattr(tab, n)) for n in self.LOCK_KEEP[key] if getattr(tab, n, None) is not None}
+        if busy:
+            saved = {}
+            for w in [y for T in (QAbstractButton, QLineEdit, QComboBox, QAbstractSpinBox, QToolButton) for y in tab.findChildren(T)]:
+                if id(w) in keep or id(w) in saved or w.objectName() == "helpBtn" or view.isAncestorOf(w):
+                    continue                     # otazníky a hledání v seznamu zůstanou
+                saved[id(w)] = (w, w.isEnabled())
+                w.setEnabled(False)
+            tab._lock_saved = saved
+            tab._lock_edit = view.editTriggers()
+            view.setEditTriggers(QAbstractItemView.NoEditTriggers)
+            tab._locked = view._locked = True
+        else:
+            tab._locked = view._locked = False
+            for w, en in getattr(tab, "_lock_saved", {}).values():
+                try:
+                    w.setEnabled(en)
+                except RuntimeError:
+                    pass
+            tab._lock_saved = {}
+            view.setEditTriggers(getattr(tab, "_lock_edit", view.editTriggers()))
 
     def _list_emptied(self, key, view, tab):
         """Seznam skladeb se vyprázdnil: protokol se nemaže, jen dostane oddělovací čáru s časem,
