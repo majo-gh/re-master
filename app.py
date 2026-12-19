@@ -1977,11 +1977,12 @@ class RemasterTab(QWidget):
                 if tail > TAIL:
                     parts.append(tr("na konci {s} s", s=num1(tail)))
                 txt = tr("Ticho {where}", where=" · ".join(parts))
-                it.setIcon(icon); it.setToolTip(txt); it.setData(ICON_KIND, None)
+                it.setIcon(icon); it.setToolTip(txt); it.setData(ICON_KIND, None); it.setData(MARK, "silence_warn")
                 self.bus.log.emit("rm", f"{name}: {txt}")
             else:
                 it.setIcon(ok_icon()); it.setToolTip(tr("Začátek i konec bez zbytečného ticha."))
                 it.setData(ICON_KIND, "ok")          # po změně vzhledu se fajfka přebarví
+                it.setData(MARK, "silence_ok")
         n = len(self.silence)
         self.bar.setRange(0, max(1, n)); self.bar.setValue(max(1, n))
         txt = (tr("Kontrola ticha: {bad} z {n} skladeb má delší ticho – při remasteringu ho odstraní volba Automaticky oříznout ticho.", bad=bad, n=n)
@@ -2046,7 +2047,7 @@ class RemasterTab(QWidget):
         if state == "working":
             it.setIcon(work_icon(0.0)); it.setData(ICON_KIND, None)
         elif state == "done" and r:
-            it.setIcon(done_icon()); it.setData(ICON_KIND, None)
+            it.setIcon(done_icon()); it.setData(ICON_KIND, None); it.setData(MARK, "done")
             it.setToolTip(tr("Hotovo – remasterováno do {path}.", path=r["dst"]))
             num = lambda v: f"{0.0 if abs(v) < 0.05 else v:.1f}".replace("-", "−").replace(".", ",")
             for c, v, unit in ((2, r.get("lufs"), "LUFS"), (3, r.get("peak"), "dBFS")):
@@ -2054,7 +2055,7 @@ class RemasterTab(QWidget):
                 if x is None or v is None:
                     continue
                 old = x.text()
-                x.setText(num(v)); x.setForeground(self.files.palette().color(QPalette.Text))
+                x.setText(num(v)); x.setForeground(self.files.palette().color(QPalette.Text)); x.setData(KEEP_LEVELS, True)
                 if old and old != "…":
                     x.setToolTip(bubble(tr("Před remasteringem: {v} {u}", v=old, u=unit)))
         else:
@@ -2190,7 +2191,7 @@ class RemasterTab(QWidget):
             it = self.files.item(r)
             dst = next((d for s_, d in getattr(self, "produced", []) if s_ == it.text() and os.path.isfile(d)), None)
             if dst:
-                it.setIcon(done_icon())
+                it.setIcon(done_icon()); it.setData(MARK, "done")
                 it.setToolTip(tr("Hotovo – remasterováno do {path}.", path=dst))
         if out:
             self.bus.remastered.emit(out)
@@ -3094,7 +3095,7 @@ class FileTable(QTableWidget):
         key = path_key(path)
         num = lambda v: "" if v is None else f"{0.0 if abs(v) < 0.05 else v:.1f}".replace("-", "−").replace(".", ",")
         for r in range(self.rowCount()):
-            if path_key(self.item(r).text()) != key:
+            if path_key(self.item(r).text()) != key or self.item(r, 2).data(KEEP_LEVELS):
                 continue
             self.item(r, 2).setText(num(lufs)); self.item(r, 3).setText(num(peak))
             hot = peak is not None and peak > -0.05
@@ -3431,6 +3432,18 @@ def num1(x):
 
 
 ICON_KIND = Qt.UserRole + 40      # druh ikony v seznamu, která je v barvě motivu (přebarví se po změně vzhledu)
+MARK = Qt.UserRole + 41           # značka skladby v seznamu Remasteringu (done / silence_ok / silence_warn) – pamatuje se
+KEEP_LEVELS = Qt.UserRole + 42    # LUFS a špička po remasteringu – měření původní skladby je nepřepíše
+
+
+def apply_mark(it, mark, tip=""):
+    """Ikona a bublina skladby podle uložené značky."""
+    icons = {"done": done_icon, "silence_ok": ok_icon, "silence_warn": warn_icon}
+    if mark not in icons:
+        return
+    it.setIcon(icons[mark]()); it.setToolTip(tip or "")
+    it.setData(ICON_KIND, "ok" if mark == "silence_ok" else None)
+    it.setData(MARK, mark)
 
 
 def recolor_list_icons(root):
@@ -5868,6 +5881,19 @@ class Main(QMainWindow):
         for key, tab in (("rec", self.rec), ("rm", self.rm), ("tag", self.tag), ("cd", self.cd)):
             self.settings.setValue(f"logs/{key}", json.dumps(getattr(tab.log, "raw", [])))
         self.settings.setValue("files/rm", json.dumps(rm))
+        # značky (remasterováno, kontrola ticha) a nové hodnoty LUFS / špičky – zůstanou i po zavření nebo pádu
+        marks = {}
+        for i in range(self.rm.files.count()):
+            it = self.rm.files.item(i)
+            m = it.data(MARK)
+            if m:
+                lu, pk = self.rm.files.item(i, 2), self.rm.files.item(i, 3)
+                marks[it.text()] = dict(mark=m, tip=it.toolTip(),
+                                        lufs=lu.text() if lu is not None and lu.data(KEEP_LEVELS) else None,
+                                        peak=pk.text() if pk is not None and pk.data(KEEP_LEVELS) else None,
+                                        lufs_tip=lu.toolTip() if lu is not None else "", peak_tip=pk.toolTip() if pk is not None else "")
+        self.settings.setValue("marks/rm", json.dumps(marks))
+        self.settings.setValue("marks/tag", json.dumps(sorted(p for p in self.tag.saved if p in set(self.tag.paths()))))
         self.settings.setValue("files/tag", json.dumps(self.tag.paths()))
         self.settings.setValue("files/cd", json.dumps(cd))
 
@@ -5900,9 +5926,30 @@ class Main(QMainWindow):
         rm = [p for p in load("rm") if os.path.isfile(p)]
         if rm:
             self.rm.add_paths(rm)
+        try:
+            marks = json.loads(self.settings.value("marks/rm", "{}") or "{}")
+        except Exception:
+            marks = {}
+        for i in range(self.rm.files.count()):
+            it = self.rm.files.item(i)
+            m = marks.get(it.text())
+            if not isinstance(m, dict):
+                continue
+            apply_mark(it, m.get("mark"), m.get("tip", ""))
+            for c, k in ((2, "lufs"), (3, "peak")):
+                x = self.rm.files.item(i, c)
+                if x is not None and m.get(k):
+                    x.setText(m[k]); x.setData(KEEP_LEVELS, True); x.setToolTip(m.get(k + "_tip", ""))
         tg = [p for p in load("tag") if os.path.isfile(p)]
         if tg:
             self.tag.add_paths(tg)
+            try:
+                saved = set(json.loads(self.settings.value("marks/tag", "[]") or "[]"))
+            except Exception:
+                saved = set()
+            self.tag.saved.update(p for p in tg if p in saved)
+            for r in range(self.tag.table.rowCount()):
+                self.tag._mark_pending(r)
         for t in load("cd"):
             if isinstance(t, dict) and os.path.isfile(t.get("path", "")):
                 self.cd.add_paths([t["path"]])          # po jedné, aby zůstalo pořadí
@@ -6309,6 +6356,20 @@ if __name__ == "__main__":
     if not single_instance(app):
         sys.exit(0)
     app.setQuitOnLastWindowClosed(False)
+    from core import crashlog          # při pádu záznam do složky logs (podrobnosti pro hledání chyby)
+
+    def _ctx():
+        m = getattr(app, "_main", None)
+        if m is None:
+            return ""
+        out = []
+        for key, tab in (("rec", m.rec), ("rm", m.rm), ("tag", m.tag), ("cd", m.cd)):
+            raw = getattr(tab.log, "raw", [])[-15:]
+            if raw:
+                out.append(f"[{key}]\n" + "\n".join(raw))
+        return "\n\n".join(out)
+    crashlog.install(VERSION, _ctx)
+    app.aboutToQuit.connect(crashlog.shutdown)
     for base in (getattr(sys, "_MEIPASS", ""), os.path.dirname(os.path.abspath(__file__))):
         for ico in (os.path.join(base, "remaster.ico"), os.path.join(base, "packaging", "remaster.ico")):
             if base and os.path.exists(ico):
