@@ -573,6 +573,9 @@ def add_checked(page, paths, adder, existing, exts=AUDIO_EXT):
             new.append(p)
         seen.add(k)
     adder(new)
+    main = page.window()
+    if new and hasattr(main, "sync_add"):
+        main.sync_add(page, [p for p in new if p.lower().endswith(exts)])     # Synchronizovat záložky
     if dup:
         names = [os.path.basename(p) for p in dup]
         more = len(names) - 8
@@ -5166,6 +5169,12 @@ class CdTab(QWidget):
             self._cap(dict(parts=parts, over=not ok, label=tr(
                 "Skladby zaberou {t} z {cap} volného místa na {name} ({pct} %)", name=st.get("media", "CD-R"), t=fmt_time(t), cap=fmt_time(cap),
                 pct=int(round(t / cap * 100)))))
+        elif tracks and cap:
+            # bez vloženého disku: zaplnění podle zvoleného typu média už při skládání seznamu
+            parts = [(x["duration"] + x["gap"]) / cap for x in tracks]
+            lab = (tr("Seznam zabere {t} z {cap} ({pct} %) – vejde se na CD", t=fmt_time(t), cap=fmt_time(cap), pct=int(round(t / cap * 100)))
+                   if ok else tr("Seznam zabere {t} z {cap} – nevejde se na CD o {over}", t=fmt_time(t), cap=fmt_time(cap), over=fmt_time(t - cap)))
+            self._cap(dict(parts=parts, over=not ok, label=lab))
         else:
             self._cap(None)
         self.total.setText(tr("Skladeb: {n}   Celkem: {t} z {cap}", n=len(tracks), t=fmt_time(t), cap=fmt_time(cap))
@@ -5708,13 +5717,15 @@ class Main(QMainWindow):
         self.rec, self.rm, self.cd = RecordTab(self.bus, self.settings), RemasterTab(self.bus, self.settings), CdTab(self.bus, self.settings)
         self.tag = TagTab(self.bus, self.settings)
         self.tag.to_cd = self.send_to_cd
-        self.tag.chain = self.chain_on
+        self.tag.chain = lambda: self.chain_on() or self.sync_on()
         tabs.addTab(self.rec, tr("Záznam"))
         tabs.addTab(self.rm, tr("Remastering"))
         tabs.addTab(self.tag, tr("Tagy"))
         tabs.addTab(self.cd, tr("Vypalování"))
         _InsertKey.bind(self)        # klávesa Insert (přidat skladby) jako zkratka hlavního okna
         self.bus.busy.connect(self._lock_tab)
+        for tab, view in ((self.rec, self.rec.files), (self.rm, self.rm.files), (self.tag, self.tag.table), (self.cd, self.cd.table)):
+            view.model().rowsAboutToBeRemoved.connect(lambda _p, a, b, t=tab, v=view: self._sync_removing(t, v, a, b))
         for key, tab in (("rec", self.rec), ("rm", self.rm), ("tag", self.tag), ("cd", self.cd)):
             view = getattr(tab, "files", None) or tab.table
             view.model().rowsRemoved.connect(lambda *_a, k=key, v=view, t=tab: self._list_emptied(k, v, t))
@@ -6057,6 +6068,13 @@ class Main(QMainWindow):
             pass
 
     def restore_files(self):
+        self._restoring = True
+        try:
+            self._restore_files()
+        finally:
+            self._restoring = False
+
+    def _restore_files(self):
         import json
         if not self.remember_on():
             return
@@ -6117,12 +6135,93 @@ class Main(QMainWindow):
 
     def _recorded(self, path):
         """Nově nahraná skladba: podle Nastavení hned do všech záložek, nebo jen do Remasteringu."""
-        if self.settings.value("flow/rec_all", "false") == "true":
-            self.rm.add_recorded(path)
-            self.tag.add_paths([path])
-            self.cd.add_paths([path])
+        if self.settings.value("flow/rec_all", "false") == "true" or self.sync_on():
+            self._syncing = True
+            try:
+                self.rm.add_recorded(path)
+                self.tag.add_paths([path])
+                self.cd.add_paths([path])
+            finally:
+                self._syncing = False
+            if self.sync_on():
+                self.sync_order()
         elif self.chain_on():
             self.rm.add_recorded(path)
+
+    # --- Synchronizovat záložky (Nastavení → Vzhled a chování → Záložky)
+    def sync_on(self):
+        return self.settings.value("flow/sync", "false") == "true"
+
+    def sync_add(self, src, paths):
+        """Skladby přidané uživatelem na jedné záložce se přidají i na ostatní (Remastering, Tagy, Vypalování)."""
+        if not paths or not self.sync_on() or getattr(self, "_syncing", False):
+            return
+        self._syncing = True
+        try:
+            for t in (self.rm, self.tag, self.cd):
+                if t is not src:
+                    t.add_paths(paths)
+        finally:
+            self._syncing = False
+        self.sync_order()
+
+    def _sync_removing(self, tab, view, first, last):
+        """Řádky se odebírají: zapamatovat cesty; po odebrání zmizí i z ostatních záložek
+        (jen ty, které v seznamu opravdu nezůstaly – přesun řádku přetažením se nepočítá)."""
+        if not self.sync_on() or getattr(self, "_syncing", False) or getattr(self, "_restoring", False):
+            return
+        paths = []
+        for r in range(first, last + 1):
+            p = self._view_path(tab, view, r)
+            if p:
+                paths.append(p)
+        if paths:
+            QTimer.singleShot(0, lambda: self._sync_removed(tab, view, paths))
+
+    def _view_path(self, tab, view, r):
+        if tab is self.tag:
+            it = view.item(r, tab.C_FILE)
+            return it.data(Qt.UserRole) if it is not None else None
+        if tab is self.cd:
+            it = view.item(r, 4)
+            return it.text() if it is not None else None
+        it = view.item(r)
+        return it.text() if it is not None else None
+
+    def _sync_removed(self, tab, view, paths):
+        have = {path_key(self._view_path(tab, view, r)) for r in range(view.rowCount())}
+        gone = [p for p in paths if path_key(p) not in have]
+        if not gone or getattr(self, "_syncing", False):
+            return
+        self._syncing = True
+        try:
+            for t in (self.rec, self.rm, self.tag, self.cd):
+                if t is not tab:
+                    t.forget(gone)
+        finally:
+            self._syncing = False
+
+    def sync_order(self):
+        """Pořadí na Vypalování podle čísel skladeb na záložce Tagy – jen když jsou všechny skladby očíslované."""
+        if not self.sync_on():
+            return
+        nums = {}
+        for r in range(self.tag.table.rowCount()):
+            t = self.tag.table.item(r, self.tag.C_NO).text().strip()
+            nums[path_key(self.tag._path(r))] = (self.tag.table.item(r, self.tag.C_ALBUM).text().strip(), int(t)) if t.isdigit() else None
+        cd = self.cd.table
+        rows = [self.cd._row(r) for r in range(cd.rowCount())]
+        keys = [nums.get(path_key(vals[4])) for vals, _ in rows]
+        if not rows or any(k is None for k in keys):
+            return                       # skladby nejsou očíslované – pořadí zůstane podle seznamu
+        order = sorted(range(len(rows)), key=lambda i: keys[i])
+        if order == list(range(len(rows))):
+            return
+        blocked = cd.blockSignals(True)
+        for new, old in enumerate(order):
+            self.cd._set_row(new, *rows[old])
+        cd.blockSignals(blocked)
+        self.cd.update_total()
 
     def chain_on(self):
         """Mají se hotové soubory samy přidávat do další záložky?"""
@@ -6201,16 +6300,32 @@ class Main(QMainWindow):
 
     def send_to_cd(self, pairs, album, artist):
         """Skladby s uloženými tagy na záložku Vypalování; přejmenované soubory nahradí své původní řádky."""
-        gone = {os.path.normcase(p) for pair in pairs for p in pair}
-        for r in reversed(range(self.cd.table.rowCount())):
-            it = self.cd.table.item(r, 4)
-            if it and os.path.normcase(it.text()) in gone:
-                self.cd.table.removeRow(r)
-        if album:
-            self.cd.album.setText(album)
-        if artist:
-            self.cd.performer.setText(artist)
-        self.cd.add_paths([new for _, new in pairs])
+        self._syncing = True             # přejmenované soubory jen nahradí své řádky, nikde se nic neodebírá
+        try:
+            gone = {os.path.normcase(p) for pair in pairs for p in pair}
+            for r in reversed(range(self.cd.table.rowCount())):
+                it = self.cd.table.item(r, 4)
+                if it and os.path.normcase(it.text()) in gone:
+                    self.cd.table.removeRow(r)
+            if album:
+                self.cd.album.setText(album)
+            if artist:
+                self.cd.performer.setText(artist)
+            self.cd.add_paths([new for _, new in pairs])
+            if self.sync_on():
+                # Remastering: přejmenovaná skladba zůstane na svém místě s novou cestou
+                ren = {path_key(o): n for o, n in pairs if path_key(o) != path_key(n)}
+                for r in range(self.rm.files.count()):
+                    it = self.rm.files.item(r)
+                    n = ren.get(path_key(it.text()))
+                    if n and isinstance(it, _PathItem):
+                        it.path = n
+                        QTableWidgetItem.setText(it, os.path.splitext(os.path.basename(n))[0]); it.setToolTip(n)
+                        if self.rm.files.item(r, 4) is not None:
+                            self.rm.files.item(r, 4).setText(n)
+        finally:
+            self._syncing = False
+        self.sync_order()
 
     # --- ikona v oznamovací oblasti (vedle hodin)
     def tray_on(self):

@@ -308,8 +308,8 @@ class Banner(QWidget):
         prog = self.burn_p if busy else (1.0 if done else 0.0)
         # kontrola skladeb před vypálením (ještě se nevypaluje): průběh vyplňuje obdélníčky barvou motivu
         check = frac if not busy and not done and frac is not None else None
-        cap = self.cap if not busy and not done and check is None else None
         loading = self.loading and not busy
+        cap = self.cap if not busy and not done and check is None and not loading else None
         used = min(1.0, sum(cap["parts"])) if cap else 0.0
         rb = r0 + (R - r0) * prog
         p.setPen(Qt.NoPen)
