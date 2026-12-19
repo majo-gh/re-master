@@ -103,6 +103,9 @@ class SettingsDialog(QDialog):
         self.rec_all = QCheckBox(tr("Přidávat nahrané soubory do dalších záložek"))
         self.rec_all.setChecked(self.s.value("flow/rec_all", "false") == "true")
         tf.addRow("", ui.with_help(self.rec_all, "rec_all"))
+        self.sync_tabs = QCheckBox(tr("Synchronizovat záložky"))
+        self.sync_tabs.setChecked(self.s.value("flow/sync", "false") == "true")
+        tf.addRow("", ui.with_help(self.sync_tabs, "sync_tabs"))
         # --- samostatná oblast: úroveň záznamu
         lg = QWidget(); lf = QFormLayout(lg); lf.setContentsMargins(12, 12, 12, 12)
         lf.addRow(tr("Pozice:"), mrow)
@@ -229,6 +232,36 @@ class SettingsDialog(QDialog):
         legal = QLabel(tr("Záznam ze streamovacích služeb používejte jen pro soukromou potřebu. Podmínky většiny streamovacích služeb nahrávání nepovolují. Vytvořené záznamy nebo média prosím nešiřte dále."))
         legal.setWordWrap(True); legal.setStyleSheet("color: #888780;")
         f.addRow(legal)
+        self._page(g, title)
+
+        # --- remastering: zálohy původních skladeb
+        from PySide6.QtWidgets import QSpinBox as _Spin
+        from core import backup as _bk
+        g = QWidget(); f = QFormLayout(g); title = tr("Remastering")
+        self.bk_on = QCheckBox(tr("Zálohovat původní skladby"))
+        self.bk_on.setChecked(self.s.value("rm/backup", "false") == "true")
+        f.addRow("", ui.with_help(self.bk_on, "backup"))
+        self.bk_dir = QLineEdit(main.rm.backup_dir())
+        f.addRow(tr("Složka záloh:"), ui.folder_row(self.bk_dir, self, tr("Složka záloh")))
+        self.bk_auto = QCheckBox(tr("Automaticky smazat zálohy starší než"))
+        self.bk_auto.setChecked(self.s.value("rm/backup_auto", "true") == "true")
+        self.bk_days = _Spin(); self.bk_days.setRange(1, 365); self.bk_days.setSuffix(" " + tr("dní")); self.bk_days.setFixedWidth(100)
+        self.bk_days.setValue(int(self.s.value("rm/backup_days", 30)))
+        self.bk_days.setEnabled(self.bk_auto.isChecked()); self.bk_auto.toggled.connect(self.bk_days.setEnabled)
+        brow = QHBoxLayout(); brow.addWidget(self.bk_auto); brow.addWidget(self.bk_days); brow.addStretch(1)
+        f.addRow("", brow)
+        sp = QWidget(); sp.setFixedHeight(8); f.addRow(sp)
+        self.bk_used = QLabel(); self.bk_used.setTextFormat(Qt.RichText)
+        self.bk_del = QPushButton(tr("Smazat nyní")); self.bk_del.clicked.connect(self._delete_backups)
+        urow = QHBoxLayout(); urow.addWidget(self.bk_used); urow.addWidget(self.bk_del); urow.addStretch(1)
+        f.addRow("", urow)
+        self._bk = _bk
+        self._backup_usage()
+        self.bk_dir.textChanged.connect(lambda *_: self._backup_usage())
+        from core.i18n import no_orphans
+        bnote = QLabel(no_orphans(tr("Remasterovanou skladbu vrátíte do původní podoby v seznamu pravým tlačítkem myši → <b>Vrátit do původní podoby</b>. Jde to jen u skladeb, které mají zálohu.")))
+        bnote.setTextFormat(Qt.RichText); bnote.setWordWrap(True); bnote.setStyleSheet("color: #888780;")
+        f.addRow(bnote)
         self._page(g, title)
 
         # --- vypalování
@@ -396,7 +429,9 @@ class SettingsDialog(QDialog):
                 l.setAlignment((l.alignment() & Qt.AlignHorizontal_Mask) | Qt.AlignTop)
         # jedna pevná velikost pro všechny záložky (podle nejvyšší), přepínání záložek velikost okna nemění
         self.adjustSize()
-        self.resize(self.size())
+        tb = self.tabs.tabBar()       # záložky se musí vejít vedle sebe (bez šipek na posun)
+        need = sum(tb.tabSizeHint(i).width() for i in range(tb.count())) + 60
+        self.resize(max(self.width(), need), self.height())
 
     def showEvent(self, e):
         import sys as _sys
@@ -415,6 +450,25 @@ class SettingsDialog(QDialog):
             self.drive.addItem(tr("(mechanika nenalezena)"), "")
         i = self.drive.findData(cur) if cur else -1
         self.drive.setCurrentIndex(max(i, 0))
+
+    def _backup_usage(self):
+        n, size = self._bk.usage(self.bk_dir.text().strip())
+        self.bk_used.setText(tr("Zálohy teď zabírají <b>{size}</b> ({n} skladeb).", size=self._bk.fmt_size(size), n=n) if n
+                             else tr("Zatím nejsou žádné zálohy."))
+        self.bk_del.setEnabled(bool(n))
+
+    def _delete_backups(self):
+        from PySide6.QtWidgets import QMessageBox
+        folder = self.bk_dir.text().strip()
+        n, size = self._bk.usage(folder)
+        if not n:
+            return
+        q = (tr("Smazat všechny zálohy původních skladeb ({size}, {n} skladeb)?", size=self._bk.fmt_size(size), n=n) + "\n"
+             + tr("Remasterované skladby pak už nepůjde vrátit do původní podoby."))
+        if QMessageBox.question(self, tr("Smazat zálohy"), q) != QMessageBox.Yes:
+            return
+        self._bk.delete_backups(folder)
+        self._backup_usage()
 
     def _page(self, w, title):
         """Jedna záložka nastavení: obsah nahoře, zbytek volný."""
@@ -505,6 +559,12 @@ class SettingsDialog(QDialog):
         self.s.setValue("ui/hide_banner", "true" if self.hide_banner.isChecked() else "false")
         self.s.setValue("flow/chain", "true" if self.chain.isChecked() else "false")
         self.s.setValue("flow/rec_all", "true" if self.rec_all.isChecked() else "false")
+        self.s.setValue("flow/sync", "true" if self.sync_tabs.isChecked() else "false")
+        self.s.setValue("rm/backup", "true" if self.bk_on.isChecked() else "false")
+        if self.bk_dir.text().strip():
+            self.s.setValue("rm/backup_dir", self.bk_dir.text().strip())
+        self.s.setValue("rm/backup_auto", "true" if self.bk_auto.isChecked() else "false")
+        self.s.setValue("rm/backup_days", self.bk_days.value())
         self.s.setValue("ui/tray", "true" if self.tray.isChecked() else "false")
         self.s.setValue("ui/hide_logs", "true" if self.hide_logs.isChecked() else "false")
         self.s.setValue("ui/tabs_pos", "left" if self.tabs_left.isChecked() else "bottom" if self.tabs_bottom.isChecked() else "top")

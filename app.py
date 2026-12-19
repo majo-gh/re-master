@@ -1849,10 +1849,49 @@ class RemasterTab(QWidget):
         bus.rm_track.connect(self._track_state)
 
     def add_paths(self, paths):
+        """Přidá skladby; vrátí ty, které už byly remasterované: [(cesta, "remastered" / "earlier", popis)]."""
+        from core import backup
         have = {self.files.item(i).text() for i in range(self.files.count())}
+        flagged = []
         for p in sorted(paths):
             if p.lower().endswith(AUDIO_EXT) and p not in have:
                 self.files.addItem(p)
+                it = self.files.item(self.files.count() - 1)
+                mark = backup.read_mark(p)
+                if mark:
+                    can = backup.original_of(mark) is not None
+                    tip = (tr("Remasterováno {d}. Do původní podoby ji vrátíte pravým tlačítkem myši → Vrátit do původní podoby.",
+                              d=fmt_date(mark["date"])) if can
+                           else tr("Remasterováno {d}. Záloha původní skladby není k dispozici.", d=fmt_date(mark["date"])))
+                    apply_mark(it, "remastered", tip); it.setData(ICON_KIND, "restore")
+                    flagged.append((p, "remastered", can))
+                    continue
+                h = backup.history_of(self.s, p)
+                if h:
+                    apply_mark(it, "earlier", tr("Už byla remasterována {d} do {path}.", d=fmt_date(h[0]), path=h[1]))
+                    flagged.append((p, "earlier", False))
+        return flagged
+
+    def backup_dir(self):
+        return self.s.value("rm/backup_dir", "") or os.path.join(os.path.expanduser("~"), "Music", "Re-Master zálohy")
+
+    def _user_add(self, paths):
+        """Přidání skladeb uživatelem: upozorní na skladby, které už byly remasterované."""
+        flagged = self.add_paths(paths)
+        if not flagged:
+            return
+        rem = [p for p, k, _ in flagged if k == "remastered"]
+        ear = [p for p, k, _ in flagged if k == "earlier"]
+        parts = []
+        if rem:
+            parts.append((tr("Skladba {name} už byla remasterována.", name=os.path.basename(rem[0])) if len(rem) == 1
+                          else tr("{n} z přidaných skladeb už byly remasterované.", n=len(rem)))
+                         + "\n" + tr("Jsou v seznamu označené ikonou ↺. Do původní podoby je vrátíte pravým tlačítkem myši → Vrátit do původní podoby."))
+        if ear:
+            parts.append(tr("Skladba {name} už byla dříve remasterována – je označená zelenou fajfkou.", name=os.path.basename(ear[0]))
+                         if len(ear) == 1 else
+                         tr("{n} z přidaných skladeb už byly dříve remasterované – jsou označené zelenou fajfkou.", n=len(ear)))
+        QMessageBox.information(self, tr("Remastering"), "\n\n".join(parts))
 
     def forget(self, paths):
         """Skladby odebrané nebo smazané na záložce Záznam zmizí i odsud."""
@@ -1871,8 +1910,64 @@ class RemasterTab(QWidget):
         return [it.text() for it in self.files.selectedItems()]
 
     def _files_menu(self, pos):
+        from core import backup
         paths = self._sel_paths()
-        files_menu(self, self.files, pos, paths, self.remove, self.delete_files)
+        can = [p for p in paths if backup.original_of(backup.read_mark(p))]
+        extra = [(tr("Vrátit do původní podoby"), lambda: self.revert(can), bool(can) and not getattr(self.files, "_locked", False))]
+        files_menu(self, self.files, pos, paths, self.remove, self.delete_files, extra=extra)
+
+    def revert(self, paths):
+        """Vrátí remasterované skladby do původní podoby ze zálohy (nebo z původního souboru, pokud ještě existuje)."""
+        import shutil
+        from core import backup
+        from PySide6.QtCore import QFile
+        if not paths:
+            return
+        q = (tr("Vrátit skladbu {name} do původní podoby?", name=os.path.basename(paths[0])) if len(paths) == 1
+             else tr("Vrátit {n} skladeb do původní podoby?", n=len(paths)))
+        box = QMessageBox(QMessageBox.Question, tr("Vrátit do původní podoby"), q, QMessageBox.Yes | QMessageBox.No, self)
+        box.setInformativeText(tr("Remasterovaná verze se nahradí původní skladbou."))
+        if box.exec() != QMessageBox.Yes:
+            return
+        PlayerDialog.forget(paths)
+        ok = 0
+        for p in paths:
+            mark = backup.read_mark(p)
+            orig = backup.original_of(mark)
+            if not orig:
+                continue
+            try:
+                ext_o, ext_p = os.path.splitext(orig)[1].lower(), os.path.splitext(p)[1].lower()
+                new = p
+                if ext_o != ext_p:                      # jiný formát: původní skladba vedle, remasterovaná do Koše
+                    stem = os.path.splitext(p)[0]; new, i = stem + ext_o, 2
+                    while os.path.exists(new):
+                        new = f"{stem} ({i}){ext_o}"; i += 1
+                shutil.copyfile(orig, new)
+                backup.clear_mark(new)
+                if new != p:
+                    QFile.moveToTrash(p)
+                for r in range(self.files.count()):
+                    it = self.files.item(r)
+                    if path_key(it.text()) == path_key(p):
+                        if isinstance(it, _PathItem):
+                            it.path = new
+                            QTableWidgetItem.setText(it, os.path.splitext(os.path.basename(new))[0])
+                        it.setIcon(QIcon()); it.setToolTip(new); it.setData(MARK, None); it.setData(ICON_KIND, None)
+                        if self.files.item(r, 4) is not None:
+                            self.files.item(r, 4).setText(new)
+                        for c in (2, 3):
+                            x = self.files.item(r, c)
+                            if x is not None:
+                                x.setData(KEEP_LEVELS, None); x.setText("…"); x.setToolTip("")
+                        Levels.get().measure(new)
+                ok += 1
+                self.bus.log.emit("rm", tr("{name}: vráceno do původní podoby.", name=os.path.basename(new)))
+            except OSError as e:
+                self.bus.log.emit("rm", tr("{name}: CHYBA – {e}", name=os.path.basename(p), e=e))
+        if ok < len(paths):
+            QMessageBox.warning(self, tr("Vrátit do původní podoby"),
+                                tr("Některé skladby nešly vrátit – záloha ani původní soubor už neexistují."))
 
     def delete_files(self):
         res = trash_files(self, self._sel_paths())
@@ -1886,7 +1981,7 @@ class RemasterTab(QWidget):
 
     def _drop_paths(self, paths):
         """Přetažené skladby; výstupní složka jako u Přidat složku… (pokud ještě není zvolená)."""
-        add_checked(self, paths, self.add_paths, self._rm_paths)
+        add_checked(self, paths, self._user_add, self._rm_paths)
         if paths and not self.out.text():
             self.out.setText(os.path.join(os.path.dirname(paths[0]), "remastered"))
 
@@ -1900,13 +1995,13 @@ class RemasterTab(QWidget):
         fs, _ = QFileDialog.getOpenFileNames(self, tr("Skladby"), last_dir("rm_src", last_dir("rm_files")), tr("Zvuk (*.flac *.wav *.mp3 *.ogg *.m4a *.aiff)"))
         if fs:
             remember_dir("rm_src", fs[0])
-        add_checked(self, fs, self.add_paths, self._rm_paths)
+        add_checked(self, fs, self._user_add, self._rm_paths)
 
     def add_folder(self):
         d = QFileDialog.getExistingDirectory(self, tr("Složka se skladbami"), folder_start("rm"))
         if d:
             remember_dir("rm_src", d)
-            add_checked(self, [os.path.join(d, f) for f in os.listdir(d)], self.add_paths, self._rm_paths)
+            add_checked(self, [os.path.join(d, f) for f in os.listdir(d)], self._user_add, self._rm_paths)
             if not self.out.text():
                 self.out.setText(os.path.join(d, "remastered"))
 
@@ -2047,6 +2142,8 @@ class RemasterTab(QWidget):
         if state == "working":
             it.setIcon(work_icon(0.0)); it.setData(ICON_KIND, None)
         elif state == "done" and r:
+            from core import backup
+            backup.history_add(self.s, r.get("src") or src, r["dst"])      # při dalším přidání upozorní
             it.setIcon(done_icon()); it.setData(ICON_KIND, None); it.setData(MARK, "done")
             it.setToolTip(tr("Hotovo – remasterováno do {path}.", path=r["dst"]))
             num = lambda v: f"{0.0 if abs(v) < 0.05 else v:.1f}".replace("-", "−").replace(".", ",")
@@ -2139,8 +2236,11 @@ class RemasterTab(QWidget):
             used.update(norm(cand + e) for e in exts)
             return cand
 
+        bk_dir = self.backup_dir() if self.s.value("rm/backup", "false") == "true" else None
+
         def job():
             from core.remaster import remaster_file
+            from core import backup
             os.makedirs(out, exist_ok=True)
             done = 0
             for i, f in enumerate(files, 1):
@@ -2154,7 +2254,20 @@ class RemasterTab(QWidget):
                 base = target(name)
                 dst = base + (".mp3" if fmt == "mp3" else ".flac")
                 try:
+                    bk = None
+                    if bk_dir:
+                        try:
+                            bk = backup.make_backup(f, bk_dir)           # záloha původní skladby
+                        except OSError as e:
+                            bus.log.emit("rm", tr("{name}: zálohu se nepodařilo vytvořit – {e}", name=name, e=e))
+                    mark = backup.read_mark(f)                            # opakovaný remastering: původní zdroj zůstane
+                    orig_src = (mark or {}).get("source") or f
+                    if mark and not bk:
+                        bk = mark.get("backup") or None
                     r = remaster_file(f, dst, mp3_dst=base + ".mp3" if fmt == "flac+mp3" else None, **opts)
+                    for out_p in (dst, base + ".mp3" if fmt == "flac+mp3" else None):
+                        if out_p:
+                            backup.write_mark(out_p, orig_src, bk)       # značka v souboru – pozná se i po přesunu
                     msg = tr("{name}: {lufs} LUFS, špička {peak} dBFS, ticho −{lead} s / −{tail} s",
                              name=name, lufs=r['lufs'], peak=r['peak'], lead=r['lead_trim'], tail=r['tail_trim'])
                     if r["quieter_by"]:
@@ -2163,7 +2276,7 @@ class RemasterTab(QWidget):
                     remember_pair(f, dst, r)
                     self.produced.append((f, dst))
                     done += 1
-                    bus.rm_track.emit(f, "done", dict(r, dst=dst))
+                    bus.rm_track.emit(f, "done", dict(r, dst=dst, src=orig_src))
                 except Exception as e:
                     bus.log.emit("rm", tr("{name}: CHYBA – {e}", name=name, e=e))
                     bus.rm_track.emit(f, "error", None)
@@ -3438,7 +3551,8 @@ KEEP_LEVELS = Qt.UserRole + 42    # LUFS a špička po remasteringu – měřen�
 
 def apply_mark(it, mark, tip=""):
     """Ikona a bublina skladby podle uložené značky."""
-    icons = {"done": done_icon, "silence_ok": ok_icon, "silence_warn": warn_icon}
+    icons = {"done": done_icon, "silence_ok": ok_icon, "silence_warn": warn_icon, "remastered": restore_icon,
+             "earlier": done_icon}
     if mark not in icons:
         return
     it.setIcon(icons[mark]()); it.setToolTip(tip or "")
@@ -3448,7 +3562,7 @@ def apply_mark(it, mark, tip=""):
 
 def recolor_list_icons(root):
     """Po změně vzhledu nebo barvy: ikony v seznamech v barvě motivu se vykreslí znovu v nové barvě."""
-    makers = {"ok": ok_icon}
+    makers = {"ok": ok_icon, "restore": restore_icon}
     for t in root.findChildren(QTableWidget):
         for r in range(t.rowCount()):
             for c in range(t.columnCount()):
@@ -3527,6 +3641,39 @@ def work_icon(frac):
         p.end()
         icon.addPixmap(pm)
     return icon
+
+
+def restore_icon():
+    """Skladba už byla remasterována a jde vrátit do původní podoby: kolečko v barvě motivu s šipkou zpět."""
+    import math
+    from PySide6.QtGui import QPixmap, QPainter, QPen, QPolygonF
+    from PySide6.QtCore import QPointF, QRectF
+    icon = QIcon()
+    for size in (32, 96):
+        k = size / 32
+        pm = QPixmap(size, size); pm.fill(Qt.transparent)
+        p = QPainter(pm); p.setRenderHint(QPainter.Antialiasing)
+        p.setPen(Qt.NoPen); p.setBrush(QColor(accent())); p.drawEllipse(QPointF(16 * k, 16 * k), 13.5 * k, 13.5 * k)
+        R, c, a0, span = 6.5 * k, 16 * k, -60, 250
+        pen = QPen(QColor("white"), 2.8 * k); pen.setCapStyle(Qt.RoundCap); p.setPen(pen); p.setBrush(Qt.NoBrush)
+        p.drawArc(QRectF(c - R, c - R, 2 * R, 2 * R), a0 * 16, span * 16)
+        e = math.radians(a0 + span); ex, ey = c + R * math.cos(e), c - R * math.sin(e)
+        tx, ty = -math.sin(e), -math.cos(e); nx, ny = -ty, tx; L = 5.2 * k
+        p.setPen(Qt.NoPen); p.setBrush(QColor("white"))
+        p.drawPolygon(QPolygonF([QPointF(ex + tx * L * 0.9, ey + ty * L * 0.9), QPointF(ex + nx * L * 0.7, ey + ny * L * 0.7),
+                                 QPointF(ex - nx * L * 0.7, ey - ny * L * 0.7)]))
+        p.end()
+        icon.addPixmap(pm)
+    return icon
+
+
+def fmt_date(iso):
+    """2026-12-19 → 19.12.2026"""
+    try:
+        y, m, d = str(iso)[:10].split("-")
+        return f"{int(d)}.{int(m)}.{y}"
+    except ValueError:
+        return str(iso)
 
 
 def parse_time(t):
@@ -5630,6 +5777,11 @@ class Main(QMainWindow):
         self.watcher = MediaWatcher(self.cd, self.bus)
         self.watcher.start()
         self.restore_files()
+        if self.settings.value("rm/backup_auto", "true") == "true":
+            # staré zálohy původních skladeb smazat na pozadí (jen ty, které vytvořila aplikace)
+            from core import backup as _bk
+            folder, days = self.rm.backup_dir(), int(self.settings.value("rm/backup_days", 30))
+            threading.Thread(target=lambda: _bk.delete_backups(folder, days), daemon=True).start()
         self.tab_changed(self.tabs.currentIndex())
         # stav (seznamy skladeb a protokoly) se ukládá průběžně i při vypnutí Windows – ne až při zavření okna,
         # které při vypnutí počítače nemusí proběhnout
