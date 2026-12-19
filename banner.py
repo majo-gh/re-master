@@ -335,10 +335,9 @@ class Banner(QWidget):
         p.setPen(QPen(lc, 2 if busy else 1)); p.drawLine(QPointF(lx, cy), QPointF(lx + 9, cy - 8))
         p.setPen(Qt.NoPen); p.setBrush(lc)
         p.drawRoundedRect(QRectF(lx + 7, cy - 13, 10, 6), 1.5, 1.5)
-        # pulzující kolečko laseru: při vypalování vždy červené, při kontrole média zelené
-        rad = (3 + math.sin(t * 20)) if busy else 2
-        p.setBrush(QColor(LASER_GREEN if verify else LASER_RED) if busy else lc)
-        p.drawEllipse(QPointF(lx, cy), rad, rad)
+        # kolečko laseru bez animace, stejnou barvou jako hlavička
+        p.setBrush(lc)
+        p.drawEllipse(QPointF(lx, cy), 2.5 if busy else 2, 2.5 if busy else 2)
         bx, trk = 110, 10
         bw = W - bx - 16
         if cap:

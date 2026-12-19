@@ -1307,6 +1307,8 @@ def order_tip(w, before=""):
 def refresh_key_tips(root):
     _NoTips.apply()
     _DialogText.apply()
+    if isinstance(root, QMainWindow):
+        _InsertKey.bind(root)            # nová klávesa pro přidání skladeb i jako zkratka okna
     for w in root.findChildren(QWidget):
         a = w.property("keyAction")
         if a:
@@ -2341,6 +2343,42 @@ class _InsertKey(QObject):
             QApplication.instance().installEventFilter(cls._inst)
         cls._inst.pages.append((page, fn, action))
 
+    def run(self, act, fw=None):
+        """Spustí akci na viditelné záložce, které patří prvek s fokusem (nebo hlavní okno)."""
+        fw = fw or QApplication.focusWidget()
+        for page, fn, a in self.pages:
+            if a != act:
+                continue
+            try:
+                if not page.isVisible():
+                    continue
+                if fw is None or fw is page or page.isAncestorOf(fw) or fw.window() is page.window():
+                    QTimer.singleShot(0, fn)
+                    return True
+            except RuntimeError:          # záložka už neexistuje (např. po změně jazyka)
+                continue
+        return False
+
+    @classmethod
+    def bind(cls, window):
+        """Klávesa pro přidání skladeb i jako zkratka hlavního okna (QShortcut). Ve Windows se klávesa Insert
+        nemusí do filtru událostí vůbec dostat – zkratka okna zachytí stisk dřív než jakýkoli prvek."""
+        from PySide6.QtGui import QShortcut, QKeySequence
+        from core import shortcuts
+        if cls._inst is None:
+            return
+        old = getattr(window, "_add_shortcut", None)
+        if old is not None:
+            old.setParent(None); old.deleteLater()
+        k = shortcuts.key("add")
+        if not k:
+            window._add_shortcut = None
+            return
+        sc = QShortcut(QKeySequence(k), window)
+        sc.setContext(Qt.WindowShortcut)
+        sc.activated.connect(lambda: cls._inst.run("add"))
+        window._add_shortcut = sc
+
     def eventFilter(self, obj, e):
         from PySide6.QtCore import QEvent
         from core import shortcuts
@@ -2354,18 +2392,7 @@ class _InsertKey(QObject):
         fw = QApplication.focusWidget()
         if act == "undo" and isinstance(fw, (QLineEdit, QTextEdit, QPlainTextEdit, QAbstractSpinBox)):
             return False                  # v textovém poli vrací Ctrl + Z psaní, ne seznam
-        for page, fn, a in self.pages:
-            if a != act:
-                continue
-            try:
-                if not page.isVisible():
-                    continue
-                if fw is None or fw is page or page.isAncestorOf(fw) or fw.window() is page.window():
-                    QTimer.singleShot(0, fn)
-                    return True
-            except RuntimeError:          # záložka už neexistuje (např. po změně jazyka)
-                continue
-        return False
+        return self.run(act, fw)
 
 
 def _plain(t):
@@ -3100,15 +3127,13 @@ class ListUndo:
 
     def save_removed(self, rows):
         """Volat před odebráním řádků `rows` ze seznamu."""
-        from core import shortcuts as sc
         rows = sorted(set(rows))
         if not rows:
             return
         cols = self.t.columnCount()
         cl = lambda it: it.clone() if it is not None else None
         self._push(("remove", [(r, [cl(QTableWidget.item(self.t, r, c)) for c in range(cols)]) for r in rows]))
-        self._log(tr("Odebráno ze seznamu – skladby: {n}. Vrátit zpět můžete klávesou {k}.",
-                     n=len(rows), k=sc.pretty(sc.key("undo"))))
+        self._log(tr("Odebráno ze seznamu – skladby: {n}.", n=len(rows)))   # o vrácení zpět protokol nepíše (mátlo)
 
     def save_order(self, burst=False):
         """Volat před změnou pořadí. burst=True: držená klávesa posunu = jeden krok zpět."""
@@ -3167,15 +3192,10 @@ class ListUndo:
                     Levels.get().measure(self.path_of(r))
         if self.after:
             self.after(kind, [self.path_of(r) for r in back] if kind == "remove" else [])
-        if kind == "order":
-            self._log(tr("Vráceno zpět původní pořadí skladeb."))
-        elif back:
-            self._log(tr("Vráceno zpět do seznamu – skladby: {n}.", n=len(back)))
-        else:
-            self._log(tr("Skladby už nejde vrátit zpět – mezitím byly smazány z disku nebo jsou v seznamu."))
         t.setFocus()
 
 
+LIST_SEP = "─" * 12          # oddělovací čára v protokolu po vyprázdnění seznamu
 WARN_COLOR = "#F0A04B"     # oranžová pro varování (špička 0,0 v seznamu, zprávy v protokolu)
 ERROR_COLOR = "#D85A30"    # červená pro chyby (Nevejde se na CD, vypálit nejde)
 
@@ -3543,8 +3563,11 @@ class TagTab(QWidget):
         grp, g = group(tr("Hromadné úpravy"))
         self.album = QLineEdit(); self.artist = QLineEdit(); self.track_artist = QLineEdit()
         self.year = QLineEdit(); self.year.setMaximumWidth(80)
+        self.track_no = QLineEdit(); self.track_no.setMaximumWidth(110)      # pořadí (číslo skladby)
+        from PySide6.QtGui import QIntValidator
+        self.track_no.setValidator(QIntValidator(1, 999, self.track_no))
         self.genre = QLineEdit()
-        for e in (self.album, self.artist, self.track_artist, self.genre, self.year):
+        for e in (self.album, self.artist, self.track_artist, self.genre, self.year, self.track_no):
             e.setPlaceholderText(tr("beze změny"))
         from PySide6.QtWidgets import QGridLayout
         grid = QGridLayout(); grid.setHorizontalSpacing(8); grid.setVerticalSpacing(8)
@@ -3552,7 +3575,10 @@ class TagTab(QWidget):
         grid.addWidget(QLabel(tr("Interpret alba:")), 0, 2); grid.addWidget(self.artist, 0, 3)
         grid.addWidget(QLabel(tr("Interpret:")), 1, 0); grid.addWidget(self.track_artist, 1, 1)
         grid.addWidget(QLabel(tr("Žánr:")), 1, 2); grid.addWidget(self.genre, 1, 3)
-        grid.addWidget(QLabel(tr("Rok:")), 2, 0); grid.addWidget(self.year, 2, 1, Qt.AlignLeft)
+        grid.addWidget(QLabel(tr("Rok:")), 2, 0)
+        yr = QHBoxLayout(); yr.setSpacing(8); yr.addWidget(self.year); yr.addSpacing(10)
+        yr.addWidget(QLabel(tr("Pořadí:"))); yr.addWidget(self.track_no); yr.addStretch(1)
+        grid.addLayout(yr, 2, 1)
         self.case = QComboBox()
         for text, key in ((tr("neměnit"), ""), (tr("Velké první písmeno"), "sentence"),
                           (tr("Velká Písmena Slov"), "title"), (tr("malá písmena"), "lower"), (tr("VELKÁ PÍSMENA"), "upper")):
@@ -3660,6 +3686,9 @@ class TagTab(QWidget):
         self.table.itemSelectionChanged.connect(self.show_selected)
         btns = QHBoxLayout()
         self.bsave = QPushButton(tr("Uložit tagy")); self.bsave.clicked.connect(self.run)
+        # se zapnutým přejmenováním tlačítko rovnou říká, že se soubory i přejmenují
+        self.rename.toggled.connect(lambda on: self.bsave.setText(tr("Uložit tagy a přejmenovat") if on else tr("Uložit tagy")))
+        self.rename.toggled.emit(self.rename.isChecked())
         self.bclear = QPushButton(tr("Smazat tagy…")); self.bclear.clicked.connect(self.clear_tags)
         btns.addWidget(self.bsave, 1); btns.addWidget(self.bclear, 1)   # obě stejně široká jako na záložce Záznam
         lay.addLayout(btns)
@@ -3787,7 +3816,7 @@ class TagTab(QWidget):
 
     def _fields(self):
         return {"album": self.album, "albumartist": self.artist, "artist": self.track_artist,
-                "genre": self.genre, "year": self.year}
+                "genre": self.genre, "year": self.year, "no": self.track_no}
 
     def show_selected(self):
         """Jedna vybraná skladba: pole a obal ukážou její tagy. Víc skladeb: pole prázdná (beze změny)."""
@@ -3797,7 +3826,7 @@ class TagTab(QWidget):
             r = rows[0]; p = self._path(r); m = self.meta.get(p, {})
             vals = dict(album=self.table.item(r, self.C_ALBUM).text(), albumartist=m.get("albumartist", ""),
                         artist=self.table.item(r, self.C_ARTIST).text(), genre=self.table.item(r, self.C_GENRE).text(),
-                        year=self.table.item(r, self.C_YEAR).text())
+                        year=self.table.item(r, self.C_YEAR).text(), no=self.table.item(r, self.C_NO).text())
             for k, w in self._fields().items():
                 w.setText(vals[k])
             self._shown = vals
@@ -3826,8 +3855,11 @@ class TagTab(QWidget):
         vals = {self.C_ALBUM: changed("album", self.album), self.C_ARTIST: changed("artist", self.track_artist),
                 self.C_YEAR: changed("year", self.year), self.C_GENRE: changed("genre", self.genre)}
         aa = changed("albumartist", self.artist)
+        no = changed("no", self.track_no)
         case = self.case.currentData()
-        for r in rows:
+        for k, r in enumerate(rows):
+            if no:
+                self.table.item(r, self.C_NO).setText(str(int(no) + k))    # více skladeb: číslování od zadaného čísla
             for c, v in vals.items():
                 if v:
                     self.table.item(r, c).setText(v)
@@ -4005,6 +4037,8 @@ class TagTab(QWidget):
             a = self.table.item(r, self.C_ALBUM).text().strip()
             count[a] = count.get(a, 0) + 1
             self.table.item(r, self.C_NO).setText(str(count[a]))
+        if self.table.rowCount():
+            QMessageBox.information(self, tr("Tagy"), tr("Skladby byly úspěšně očíslované dle pořadí."))
 
     def clear_tags(self):
         """Smaže tagy i obal z vybraných skladeb (bez výběru ze všech)."""
@@ -4022,9 +4056,14 @@ class TagTab(QWidget):
             p = self._path(r)
             try:
                 tags.clear(p)
-                self._set_row(r, [str(r + 1), os.path.splitext(os.path.basename(p))[0], "", "", "", "", "", p])
+                # smaže se i číslo (pořadí) skladby; název jen pro přehled z názvu souboru bez čísla –
+                # nic nečeká na uložení, takže další přejmenování nepřidá do názvu číslo podruhé
+                title = tags.title_from_name(p)
+                self._set_row(r, ["", title, "", "", "", "", "", p])
                 self.meta[p] = dict(albumartist="", cover=None, has_cover=False)
+                self.orig[p] = dict(row=["", title, "", "", "", ""], albumartist="")
                 self._cover_cell(r)
+                self._mark_pending(r)
                 ok += 1
             except ValueError:
                 self.log.appendPlainText(tr("{name}: formát WAV tagy nepodporuje – přeskočeno", name=os.path.basename(p)))
@@ -4211,8 +4250,10 @@ class CdTab(QWidget):
             side.addWidget(b)
         side.addSpacing(10)
         self.gap_all = QDoubleSpinBox(); self.gap_all.setRange(0, 10); self.gap_all.setValue(2); self.gap_all.setSuffix(" s")
-        gl = QLabel(tr("Mezera pro všechny:")); side.addWidget(gl); side.addWidget(self.gap_all)
-        b = QPushButton(tr("Nastavit všem")); b.clicked.connect(self.set_all_gaps); side.addWidget(b)
+        gl = QLabel(tr("Mezera pro všechny:")); side.addWidget(gl)
+        b = QPushButton(tr("Nastavit")); b.clicked.connect(self.set_all_gaps)
+        grow = QHBoxLayout(); grow.setSpacing(6); grow.addWidget(self.gap_all, 1); grow.addWidget(b, 1)   # pole a tlačítko na jednom řádku
+        side.addLayout(grow)
         self.gap_widgets = (gl, self.gap_all, b)
         side.addSpacing(10)
         self.bm3u = QPushButton(tr("Uložit seznam…")); self.bm3u.clicked.connect(self.save_m3u)
@@ -5329,6 +5370,10 @@ class Main(QMainWindow):
         tabs.addTab(self.rm, tr("Remastering"))
         tabs.addTab(self.tag, tr("Tagy"))
         tabs.addTab(self.cd, tr("Vypalování"))
+        _InsertKey.bind(self)        # klávesa Insert (přidat skladby) jako zkratka hlavního okna
+        for key, tab in (("rec", self.rec), ("rm", self.rm), ("tag", self.tag), ("cd", self.cd)):
+            view = getattr(tab, "files", None) or tab.table
+            view.model().rowsRemoved.connect(lambda *_a, k=key, v=view, t=tab: self._list_emptied(k, v, t))
         tabs.currentChanged.connect(self.tab_changed)
         tabs.setIconSize(QSize(18, 18))
         self._tab_busy = {"rec": False, "rm": False, "tag": False, "cd": False}
@@ -5399,6 +5444,19 @@ class Main(QMainWindow):
         self.bus.log.connect(lambda *_: self._autosave.start())
         QApplication.instance().commitDataRequest.connect(lambda *_: self.save_state())
         QApplication.instance().aboutToQuit.connect(self.save_state)
+
+    def _list_emptied(self, key, view, tab):
+        """Seznam skladeb se vyprázdnil: protokol se nemaže, jen dostane oddělovací čáru s časem,
+        aby bylo vidět, kde začíná nová práce."""
+        if view.rowCount() or getattr(self, "_restoring", False):
+            return
+        log = getattr(tab, "log", None)
+        raw = getattr(log, "raw", None) if log is not None else None
+        if not raw or raw[-1].startswith(LIST_SEP):
+            return                       # prázdný protokol nebo čára už je
+        import time
+        self.bus.log.emit(key, f"{LIST_SEP}  " + tr("Seznam skladeb smazán · {d}", d=time.strftime("%d.%m.%Y %H:%M"))
+                          + f"  {LIST_SEP}")
 
     def tab_changed(self, i):
         from banner import Banner

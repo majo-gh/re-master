@@ -5,10 +5,20 @@ import re
 TAG_EXT = (".flac", ".mp3", ".m4a", ".ogg")
 
 
+def title_from_name(path):
+    """Název skladby z názvu souboru bez čísla skladby na začátku („01. Letní noc.flac“ → „Letní noc“).
+    Jinak by se při přejmenování podle tagů přidalo číslo podruhé („01. 01. Letní noc“)."""
+    stem = os.path.splitext(os.path.basename(path))[0]
+    t, prev = stem, None
+    while t != prev:                 # i zdvojená čísla z dřívějška („01. 01. Letní noc“)
+        prev, t = t, re.sub(r"^\s*\d{1,3}\s*(?:[.)_]\s*|-\s+|\s+-\s*)", "", t)
+    return t.strip() or stem
+
+
 def read(path):
     """Vrátí dict: title, artist, album, albumartist, date, genre, tracknumber (int nebo None), cover (bytes nebo None)."""
     from mutagen import File
-    d = dict(title=os.path.splitext(os.path.basename(path))[0], artist="", album="", albumartist="",
+    d = dict(title=title_from_name(path), artist="", album="", albumartist="",
              date="", genre="", tracknumber=None, cover=None)
     try:
         t = File(path, easy=True)
@@ -122,6 +132,10 @@ def render_name(pattern, d):
         if key == "tracknumber":
             return f"{int(v):02d}" if v else ""
         return re.sub(r'[<>:"/\\|?*\x00-\x1f]', " ", str(v)).strip() if v else ""
+    no = d.get("tracknumber")
+    if no and d.get("title"):
+        # název skladby, který už číslo obsahuje („01. Letní noc“), číslo podruhé nedostane
+        d = dict(d, title=re.sub(r"^\s*0*%d\s*(?:[.)_]\s*|-\s+|\s+-\s*)" % int(no), "", str(d["title"])).strip() or d["title"])
     name = re.sub(r"<([^<>]+)>", val, pattern or DEFAULT_PATTERN)
     name = re.sub(r"\(\s*\)|\[\s*\]", "", name)               # prázdné závorky u chybějících tagů
     name = re.sub(r"\s{2,}", " ", name)
