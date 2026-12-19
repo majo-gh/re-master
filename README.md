@@ -32,10 +32,10 @@ Totéž lze spustit i doma: `pip install ruff`, `ruff check .` a `python tests/s
 
 ## Ruční instalace ze zdrojových kódů
 
-1. Rozbalte složku kamkoli, například do `C:\ReMaster`.
-2. Spusťte **INSTALOVAT.bat**. Pokud chybí Python 3.11, nainstaluje ho přes winget. Pak je potřeba INSTALOVAT.bat spustit ještě jednou. Při první instalaci se stahují knihovny, což trvá několik minut.
-3. Aplikaci potom spouštějte souborem **SPUSTIT.bat**.
-4. Pokud chcete samostatný program `ReMaster.exe`, spusťte **VYTVORIT_EXE.bat**. Výsledek najdete ve složce `dist\ReMaster`.
+1. Rozbalte složku kamkoli, například do `C:\ReMaster`, a nainstalujte Python 3.11.
+2. V této složce vytvořte prostředí a nainstalujte knihovny: `py -3.11 -m venv .venv` a `.venv\Scripts\python -m pip install -r requirements.txt`. Při první instalaci se stahují knihovny, což trvá několik minut.
+3. Aplikaci spouštějte příkazem `.venv\Scripts\pythonw app.py`.
+4. Běžným uživatelům doporučujeme hotový instalátor `ReMaster-Setup-X.XX.exe` z vydání na GitHubu.
 5. Instalátor obsahuje vypalovací modul cdrdao. Při ruční instalaci ze zdrojových kódů ho nemáte, a proto pro vypalování nainstalujte **ImgBurn** (zdarma, https://www.imgburn.com). Při instalaci odmítněte případné nabídky dalších programů.
 
 ## Záznam: jak získat celé skladby
