@@ -47,6 +47,7 @@ class Bus(QObject):
     deleted = Signal(list)                  # nahrané skladby smazané z disku
     dropped = Signal(list)                  # nahrané skladby odebrané ze seznamu – nepředávat dál
     shutdown = Signal(bool)                 # volba Vypnout počítač po skončení záznamu zapnutá / vypnutá
+    rm_track = Signal(str, str, object)     # remastering skladby: (zdroj, working/done/error, výsledek)
 
 
 def run_bg(fn, bus, tab, busy=True):
@@ -829,6 +830,30 @@ class WaveView(QWidget):
 
 
 COMPARE = {}      # path_key(původní i remasterované) -> dvojice pro porovnání před/po
+
+
+class Eta:
+    """Odhad zbývajícího času podle dosavadního průběhu (0..1)."""
+
+    def __init__(self):
+        import time
+        self.t0 = time.monotonic()
+
+    def left(self, frac):
+        import time
+        el = time.monotonic() - self.t0
+        if frac is None or frac < 0.03 or el < 3:
+            return None                  # na začátku by byl odhad nespolehlivý
+        return max(0.0, el * (1 - frac) / frac)
+
+
+def eta_text(sec):
+    """„zbývá asi 4 min“ / „zbývá méně než minuta“ (nebo "" bez odhadu)."""
+    if sec is None:
+        return ""
+    if sec < 60:
+        return tr("zbývá méně než minuta")
+    return tr("zbývá asi {m} min", m=int(round(sec / 60)))
 
 
 def remember_pair(src, dst, r):
@@ -1821,6 +1846,7 @@ class RemasterTab(QWidget):
         self.log = LogBox("rm")
         lay.addWidget(self.log, 1)
         bus.progress.connect(self.on_progress)
+        bus.rm_track.connect(self._track_state)
 
     def add_paths(self, paths):
         have = {self.files.item(i).text() for i in range(self.files.count())}
@@ -1980,10 +2006,74 @@ class RemasterTab(QWidget):
             return
         self.bar.setRange(0, n); self.bar.setValue(i - 1 if name else i)
         if name:
-            txt = (tr("Kontroluji ticho {i}/{n}: {name}", i=i, n=n, name=name) if self.checking
-                   else tr("Zpracovávám {i}/{n}: {name} (zbývá {left})", i=i, n=n, name=name, left=n - i))
+            if self.checking:
+                txt = tr("Kontroluji ticho {i}/{n}: {name}", i=i, n=n, name=name)
+            else:
+                txt = tr("Remasteruji {i}/{n}: {name}", i=i, n=n, name=name)
+                e = getattr(self, "_eta", None)
+                left = eta_text(e["eta"].left(e["done"] / e["total"])) if e else ""
+                if left:
+                    txt += " · " + left
             self.status.setText(txt)
             self.bus.status.emit("rm", txt, (i - 1) / n, "normal")
+
+    def _track_state(self, src, state, r):
+        """Průběžně v seznamu: právě zpracovávaná skladba tučně s ikonou průběhu, hotové se zelenou fajfkou
+        a s novou hlasitostí a špičkou (původní hodnoty v bublině)."""
+        e = getattr(self, "_eta", None)
+        key = path_key(src)
+        row = next((i for i in range(self.files.count()) if path_key(self.files.item(i).text()) == key), None)
+        if state == "working" and e is not None:
+            e["cur"] = key
+            if not getattr(self, "_work_timer", None):
+                self._work_timer = QTimer(self); self._work_timer.setInterval(500)
+                self._work_timer.timeout.connect(self._work_tick)
+            e["t_cur"] = __import__("time").monotonic()
+            self._work_timer.start()
+        elif e is not None:
+            e["done"] += e["secs"].get(key, 180)
+            e["cur"] = None
+            if getattr(self, "_work_timer", None):
+                self._work_timer.stop()
+        if row is None:
+            return
+        it = self.files.item(row)
+        f = it.font(); f.setBold(state == "working")
+        for c in range(self.files.columnCount()):
+            x = self.files.item(row, c)
+            if x is not None:
+                x.setFont(f)
+        if state == "working":
+            it.setIcon(work_icon(0.0)); it.setData(ICON_KIND, None)
+        elif state == "done" and r:
+            it.setIcon(done_icon()); it.setData(ICON_KIND, None)
+            it.setToolTip(tr("Hotovo – remasterováno do {path}.", path=r["dst"]))
+            num = lambda v: f"{0.0 if abs(v) < 0.05 else v:.1f}".replace("-", "−").replace(".", ",")
+            for c, v, unit in ((2, r.get("lufs"), "LUFS"), (3, r.get("peak"), "dBFS")):
+                x = self.files.item(row, c)
+                if x is None or v is None:
+                    continue
+                old = x.text()
+                x.setText(num(v)); x.setForeground(self.files.palette().color(QPalette.Text))
+                if old and old != "…":
+                    x.setToolTip(bubble(tr("Před remasteringem: {v} {u}", v=old, u=unit)))
+        else:
+            it.setIcon(QIcon())
+
+    def _work_tick(self):
+        """Ikona právě zpracovávané skladby se plní podle odhadu průběhu."""
+        e = getattr(self, "_eta", None)
+        if not e or not e.get("cur"):
+            return
+        import time
+        el = time.monotonic() - e["t_cur"]
+        rate = e["done"] / max(1e-6, time.monotonic() - e["eta"].t0 - el) if e["done"] else None
+        need = e["secs"].get(e["cur"], 180) / rate if rate else 60.0
+        frac = min(0.95, el / max(1.0, need))
+        for i in range(self.files.count()):
+            if path_key(self.files.item(i).text()) == e["cur"]:
+                self.files.item(i).setIcon(work_icon(frac))
+                break
 
     def stop(self):
         self.cancel.set()
@@ -2026,6 +2116,12 @@ class RemasterTab(QWidget):
         self.produced = []
         self.gone = set()
         gone = self.gone
+        # odhad zbývajícího času podle délky skladeb (dlouhé skladby trvají déle)
+        secs = {}
+        for r_ in range(self.files.count()):
+            secs[path_key(self.files.item(r_).text())] = parse_time(self.files.item(r_, 1).text()) or 180
+        self._eta = dict(eta=Eta(), total=sum(secs.get(path_key(f), 180) for f in files) or 1, done=0.0, secs=secs,
+                         cur=None)
 
         norm = lambda p: os.path.normcase(os.path.abspath(p))
         sources = {norm(f) for f in files}
@@ -2052,6 +2148,7 @@ class RemasterTab(QWidget):
                 if path_key(f) in gone:
                     continue        # mezitím odebraná ze seznamu
                 name = os.path.basename(f)
+                bus.rm_track.emit(f, "working", None)
                 bus.progress.emit("rm", i, len(files), name)
                 base = target(name)
                 dst = base + (".mp3" if fmt == "mp3" else ".flac")
@@ -2065,8 +2162,10 @@ class RemasterTab(QWidget):
                     remember_pair(f, dst, r)
                     self.produced.append((f, dst))
                     done += 1
+                    bus.rm_track.emit(f, "done", dict(r, dst=dst))
                 except Exception as e:
                     bus.log.emit("rm", tr("{name}: CHYBA – {e}", name=name, e=e))
+                    bus.rm_track.emit(f, "error", None)
             self.result = (done, len(files), cancel.is_set())
         run_bg(job, bus, "rm")
 
@@ -3397,6 +3496,38 @@ def glyph_icon(color, glyph):
         p.end()
         icon.addPixmap(pm)
     return icon
+
+
+def work_icon(frac):
+    """Právě zpracovávaná skladba: kroužek v barvě motivu, výseč se plní podle průběhu."""
+    from PySide6.QtGui import QPixmap, QPainter, QPen
+    from PySide6.QtCore import QPointF, QRectF
+    icon = QIcon()
+    for size in (32, 96):
+        k = size / 32
+        pm = QPixmap(size, size); pm.fill(Qt.transparent)
+        p = QPainter(pm); p.setRenderHint(QPainter.Antialiasing)
+        col = QColor(accent())
+        p.setPen(QPen(col, 2.4 * k)); p.setBrush(Qt.NoBrush); p.drawEllipse(QPointF(16 * k, 16 * k), 12 * k, 12 * k)
+        p.setPen(Qt.NoPen); p.setBrush(col)
+        p.drawPie(QRectF(7.5 * k, 7.5 * k, 17 * k, 17 * k), 90 * 16, int(-360 * 16 * max(0.04, min(1.0, frac))))
+        p.end()
+        icon.addPixmap(pm)
+    return icon
+
+
+def parse_time(t):
+    """„3:42“ nebo „1:02:03“ → sekundy (None, když to není čas)."""
+    try:
+        parts = [int(x) for x in str(t).strip().split(":")]
+    except ValueError:
+        return None
+    if not parts or len(parts) > 3:
+        return None
+    s_ = 0
+    for x in parts:
+        s_ = s_ * 60 + x
+    return s_
 
 
 def done_icon():
@@ -4969,13 +5100,21 @@ class CdTab(QWidget):
             try:
                 if cdr:
                     bus.status.emit("cd", tr("Zkušební zápis…") if simulate else tr("Vypaluji CD…"), 0.15, "normal")
+                    eta_w, eta_v = Eta(), []          # odhad zbývajícího času zápisu a kontroly
+                    with_eta = lambda txt, e, f: txt + (" · " + eta_text(e.left(f)) if e.left(f) is not None else "")
+
+                    def ver(f):
+                        if not eta_v:
+                            eta_v.append(Eta())
+                        bus.status.emit("cd", with_eta(tr("Kontroluji vypálené CD – {p} %").format(p=int(f * 100)), eta_v[0], f),
+                                        f, "verify")
                     burn_cdrdao(work, drive, speed=speed, simulate=simulate, verify=verify, log=say,
                                 progress=lambda f, line: bus.status.emit(
-                                    "cd", (tr("Zkušební zápis – {p} %") if simulate else tr("Vypaluji CD – {p} %")).format(p=int(f * 100)),
+                                    "cd", with_eta((tr("Zkušební zápis – {p} %") if simulate else tr("Vypaluji CD – {p} %")).format(p=int(f * 100)),
+                                                   eta_w, f),
                                     0.15 + 0.85 * f, "normal"),
                                 # kontrola po vypálení: v záhlaví vlastní text a zelený laser
-                                verify_progress=lambda f: bus.status.emit(
-                                    "cd", tr("Kontroluji vypálené CD – {p} %").format(p=int(f * 100)), f, "verify"))
+                                verify_progress=ver)
                     self.result = ("done", tr("Zkušební zápis proběhl bez chyb") if simulate
                                    else tr("Vypáleno bez chyb – vložte další prázdné CD-R"))
                 else:
