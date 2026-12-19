@@ -559,6 +559,38 @@ def _tag_ext():
     return tags.TAG_EXT
 
 
+def space_ok(parent, folder, need, title, kind):
+    """Kontrola volného místa před záznamem / Remasteringem. Když místa nestačí, upozorní
+    a nechá uživatele rozhodnout. Vrací True = pokračovat."""
+    import shutil
+    from core.backup import fmt_size
+    d = os.path.abspath(folder or ".")
+    while d and not os.path.isdir(d):
+        up = os.path.dirname(d)
+        if up == d:
+            return True
+        d = up
+    try:
+        free = shutil.disk_usage(d).free
+    except OSError:
+        return True
+    if free >= need:
+        return True
+    drive = os.path.splitdrive(d)[0] or d
+    if kind == "rec":
+        text = tr("Na disku {d} zbývá jen {f} volného místa.\nZáznam se nemusí celý uložit. Uvolněte místo nebo zvolte jinou výstupní složku.",
+                  d=drive, f=fmt_size(free))
+    else:
+        text = tr("Na disku {d} zbývá jen {f} volného místa.\nRemastering potřebuje asi {n}. Uvolněte místo nebo zvolte jinou výstupní složku.",
+                  d=drive, f=fmt_size(free), n=fmt_size(need))
+    box = QMessageBox(QMessageBox.Warning, title, tr("Málo místa na disku"), QMessageBox.NoButton, parent)
+    box.setInformativeText(text)
+    go = box.addButton(tr("Přesto pokračovat"), QMessageBox.AcceptRole)
+    box.addButton(tr("Zrušit"), QMessageBox.RejectRole)
+    box.exec()
+    return box.clickedButton() is go
+
+
 def add_checked(page, paths, adder, existing, exts=AUDIO_EXT):
     """Přidání skladeb uživatelem: skladby, které už v seznamu jsou, se znovu nepřidají
     a ukáže se jedno souhrnné upozornění (ne okno za každý soubor)."""
@@ -1644,6 +1676,8 @@ class RecordTab(QWidget):
         from core.recorder import Recorder
         from core import sounds
         # zvuk zahájení záznamu dohraje ještě před spuštěním nahrávání – do záznamu se nedostane
+        if not space_ok(self, self.out.text(), 1_000_000_000, tr("Záznam"), "rec"):
+            return
         sounds.play(sounds.resolve(self.s.value("notify/rec_start", sounds.DEFAULTS["rec_start"])), wait=True)
         self.s.setValue("rec/out", self.out.text())
         say = lambda t: self.bus.log.emit("rec", t)
@@ -2198,6 +2232,13 @@ class RemasterTab(QWidget):
             return
         if self.match.isChecked() and not os.path.isfile(ref):
             QMessageBox.warning(self, tr("Remastering"), tr("Vyberte referenční skladbu (nebo vypněte úpravu zvuku)."))
+            return
+        fmt_i = self.bits.currentIndex()
+        size = sum(os.path.getsize(f) for f in files if os.path.isfile(f))
+        need = size * (1.0, 1.5, 0.3, 1.3)[fmt_i]         # odhad podle velikosti zdrojových skladeb
+        if self.s.value("rm/backup", "false") == "true":
+            need += size                        # zálohy původních skladeb
+        if not space_ok(self, out, int(need) + 50_000_000, tr("Remastering"), "rm"):
             return
         self.s.setValue("rm/out", out); self.s.setValue("rm/lufs", self.lufs.value())
         self.s.setValue("rm/norm", "true" if self.norm.isChecked() else "false")
@@ -5418,6 +5459,7 @@ class MediaWatcher(threading.Thread):
         self.cd, self.bus = cd_tab, bus
         self.active = False
         self.shown = None           # naposledy ukázaný stav mechaniky
+        self.IDLE_STOP = 30         # po kolika sekundách bez práce zastavit otáčení disku
         self.stop_evt = threading.Event()
 
     def run(self):
@@ -5426,12 +5468,25 @@ class MediaWatcher(threading.Thread):
             comtypes.CoInitializeEx(comtypes.COINIT_MULTITHREADED)
         except Exception:
             pass
-        from core.drives import media_status
+        from core.drives import media_status, parked, spin_down
+        import time as _t
         last = None
+        steady = None           # (písmeno, stav, od kdy) – disk ve stejném stavu bez práce s mechanikou
+        stopped = False         # mechanice byl poslán pokyn k zastavení otáčení
         while not self.stop_evt.wait(0.3):
             letter = getattr(self.cd, "_media_wanted", "")
             if not self.active or self.cd.burning:
+                steady, stopped = None, False
                 continue
+            if stopped:
+                # zastavený disk se nesmí dotazem přes Windows znovu roztočit – stačí rychlá kontrola,
+                # jestli je disk pořád vložený
+                if int(_t.time()) == (last or (0, 0, 0))[2]:
+                    continue
+                last = (letter, self.cd.is_mp3(), int(_t.time()))
+                if letter == steady[0] and parked(letter) is not False:
+                    continue
+                steady, stopped = None, False
             data = self.cd.is_mp3()
             key = (letter, data, int(__import__("time").time()))     # každou sekundu
             if key == last:
@@ -5452,6 +5507,15 @@ class MediaWatcher(threading.Thread):
                     q.join(0.5)
             if box:
                 self._emit(box[0], letter, data)
+                st = box[0]["state"]
+                if st in ("blank", "notblank", "unsupported"):
+                    if not steady or steady[:2] != (letter, st):
+                        steady = (letter, st, _t.monotonic())
+                    elif _t.monotonic() - steady[2] >= self.IDLE_STOP:
+                        stopped = True                  # 30 s žádná operace – disk se přestane točit
+                        spin_down(letter)
+                else:
+                    steady = None
 
     def _emit(self, st, letter, data):
         st = dict(st); st["letter"] = letter; st["data"] = data
