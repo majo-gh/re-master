@@ -583,10 +583,11 @@ def space_ok(parent, folder, need, title, kind):
     else:
         text = tr("Na disku {d} zbývá jen {f} volného místa.\nRemastering potřebuje asi {n}. Uvolněte místo nebo zvolte jinou výstupní složku.",
                   d=drive, f=fmt_size(free), n=fmt_size(need))
-    box = QMessageBox(QMessageBox.Warning, title, tr("Málo místa na disku"), QMessageBox.NoButton, parent)
+    box = QMessageBox(QMessageBox.NoIcon, title, tr("Málo místa na disku"), QMessageBox.NoButton, parent)
+    box.setIconPixmap(glyph_icon(WARN_COLOR, "!").pixmap(40, 40))      # upozornění oranžově
     box.setInformativeText(text)
     go = box.addButton(tr("Přesto pokračovat"), QMessageBox.AcceptRole)
-    box.addButton(tr("Zrušit"), QMessageBox.RejectRole)
+    box.setDefaultButton(box.addButton(tr("Zrušit"), QMessageBox.RejectRole))
     box.exec()
     return box.clickedButton() is go
 
