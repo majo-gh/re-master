@@ -1,5 +1,4 @@
 # Re-Master
-https://repository-images.githubusercontent.com/1488239662/450f6c8c-778b-4462-8bba-1ba7db42996b
 
 **English** · [Čeština](README.cs.md) · [Slovenčina](README.sk.md) · [Deutsch](README.de.md) · [Polski](README.pl.md)
 
