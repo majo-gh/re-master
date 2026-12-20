@@ -1,64 +1,92 @@
 # Re-Master
 
-Aplikace pro Windows 10/11. Nahoře má hlavičku s animovaným pruhem, který ukazuje, co se právě děje (záznam, mastering, vypalování). Vpravo nahoře se přepíná vzhled. Rozhraní je česky, slovensky, anglicky, německy a polsky. Aplikace má čtyři záložky:
+**English** · [Čeština](README.cs.md) · [Slovenčina](README.sk.md) · [Deutsch](README.de.md) · [Polski](README.pl.md)
 
-1. **Záznam ze Spotify.** V reálném čase nahrává zvuk, který přehrává Spotify, stejně jako Audials. Skladby rozdělí podle názvu v okně Spotify a uloží je jako FLAC s tagy (interpret, název, číslo, album, rok, žánr).
-2. **Remaster.** Zvuk skladeb přizpůsobí zvolené referenční skladbě (Matchering), sjednotí hlasitost (LUFS) a ořízne ticho. Tagy i obaly zachová.
-3. **Tagy.** Úprava interpreta, názvu, čísla, alba, roku, žánru a obalu, přejmenování souborů podle tagů.
-4. **Vypalování.** Připraví audio CD s volitelnou mezerou před každou skladbou a s CD-TEXTem, nebo datový disk s MP3. Vypaluje vestavěným modulem cdrdao, volitelně přes ImgBurn.
+**Re-Master** is an app for Windows 10 and 11 that guides you through the whole journey of music or spoken word, from the recording to a finished CD. It records tracks from streaming services and music apps in lossless quality, evens out their sound and loudness, adds tags and album art, and finally burns them to an audio CD or an MP3 disc.
 
-Plné informace a nápověda jsou na https://remasteraudio.com.
+The app is free and open source (GPL-3 licence). The interface is available in English, Czech, Slovak, German and Polish. Download the ready-made installer from **[Releases](https://github.com/majo-gh/re-master/releases/latest)**. Full information and help are at **https://remasteraudio.com**.
 
-## Hotový instalátor (GitHub Actions)
+## What each tab offers
 
-Repozitář obsahuje automatické sestavení `.github/workflows/build.yml`. Po každém nahrání změn do větve `main` sestaví GitHub na serveru s Windows:
+The tabs follow one another: finished tracks move on to the next tab automatically (**Recording → Remastering → Tags → Burning**). You can also add tracks to any tab by hand or drag them in from File Explorer.
 
-1. vypalovací modul **cdrdao 1.2.6** (v prostředí Cygwin),
-2. program **ReMaster.exe** (PyInstaller, se všemi knihovnami, bez nutnosti instalovat Python),
-3. instalátor **ReMaster-Setup-1.16.exe** (Inno Setup), který obsahuje aplikaci, cdrdao, licenci GPL a zdrojové kódy.
+### 1. Recording
+- Records in real time the music played by **streaming services and music apps**: either from one selected app only, or all sounds from the computer. A dedicated option for Spotify is included as well.
+- Splits tracks automatically by the title the playing app reports to Windows and saves them as **FLAC 16 bit**, **FLAC 24 bit** or **MP3 320 kb/s** with tags (artist, title, number, album, year, genre).
+- Looks for the break between tracks in the silence, so no fragments of the next track are left at the end. Incomplete tracks are not saved by default.
+- Can **skip ads**, skip tracks that are already recorded and automatically lower the level of a clipping track.
+- Recording can stop by itself after a set period of silence or when a different artist starts playing, and then even shut down the computer. Handy for recording overnight.
+- Level meter in six styles, clipping warning, and starting the recording with a keyboard shortcut even outside the app window.
 
-Instalátor najdete na GitHubu v záložce **Actions** → poslední běh → **Artifacts** → `ReMaster-Setup`. Když se na `main` dostane nové číslo verze (`VERSION` v `app.py`, `AppVersion` v `packaging/ReMaster.iss`), sestavení samo vytvoří značku `v<verze>` a vydání v záložce **Releases** s instalátorem. Ruční vytvoření značky `v*` funguje dál.
+### 2. Remastering
+- Matches the sound of the tracks to a chosen **reference track** (Matchering), so the whole album sounds consistent.
+- Evens out loudness to a chosen **LUFS** value (−14 LUFS by default) while watching the highest peak, with no limiter and no distortion.
+- Trims silence and noise at the start and end of a track. Finds tracks with long silence.
+- While working, it shows the track being processed, the new LUFS and peak values and an estimate of the time remaining.
+- Keeps **backups of the original tracks**, so you can restore a remastered track to its original form.
+- In the built-in player you can compare the original and the remastered version at the same spot, even at matched loudness.
 
-## Kontroly změn
+### 3. Tags
+- Edit artist, title, number, album, year and genre for one track or for many tracks at once.
+- Automatic track numbering by list order and unified letter case.
+- **Album art** from a file, by dragging it in, or searched for and downloaded from the internet (MusicBrainz and Cover Art Archive).
+- Rename files from tags using your own pattern, for example "01. Title - Artist".
 
-Každý pull request a každé nahrání do `main` projde rychlými kontrolami (`.github/workflows/checks.yml`), takže chyba se ukáže dřív než při sestavení instalátoru:
+### 4. Burning
+- Burns an **audio CD** (with an optional gap before each track and with CD-TEXT) or an **MP3 disc** on CD or DVD.
+- Checks the tracks before burning and tells you whether they fit on the disc. You see how full the disc is while you build the list.
+- Burns with the built-in cdrdao module, or via ImgBurn. Offers a test burn and, after burning, a check of the written tracks and CD-TEXT.
+- The list can be saved as a playlist (.m3u8), or you can just prepare a disc image (CUE + WAV) for another burning program.
 
-- **Lint** (ruff, nastavení v `ruff.toml`): chyby syntaxe, nedefinovaná jména a podobné skutečné chyby,
-- **Načtení modulů** (`tests/check_imports.py`): všechny moduly i ty, které se načítají až za běhu,
-- **Překlady** (`tests/check_i18n.py`): každý text v `tr()` má překlad do en, de a pl a překlady nemají cizí zástupné symboly `{x}`,
-- **Zkouška spuštění** (`tests/smoke_start.py`): otevře hlavní okno ve všech jazycích a vzhledech a projde záložky.
+## On every tab
+- **Built-in player**: double-click a track to play it, with a waveform, volume and listening to the start and end of the track.
+- Lists show the loudness (LUFS) and peak of each track, and can search, sort by column and undo changes.
+- Track lists and logs are kept even after the computer is switched off. Optionally, the lists can be the same on all tabs.
+- Free disk space check, custom keyboard shortcuts, light and dark theme with a choice of accent colour.
+- A desktop mini-app and a notification area icon show what the program is doing right now.
+- A "?" help next to every important option.
 
-Totéž lze spustit i doma: `pip install ruff`, `ruff check .` a `python tests/smoke_start.py` (a další skripty ve složce `tests`).
+## Recording: how to get complete tracks
 
-## Ruční instalace ze zdrojových kódů
+- In the playing app, turn off crossfade, automix and volume normalization, and set the sound quality to the highest.
+- Set the volume in the app and in Windows to 100 %. Keep an eye on the level meter.
+- Click **Start recording** first, and only then start the first track. If a track is already playing, its recording will be incomplete and by default it will not be saved.
+- **Audio source "Selected app only"** (Windows 11): only the sound of the chosen app is recorded. Video, notifications and other programs do not get into the recording, and you still hear the music normally. The **"Spotify app only"** option works the same way and selects the Spotify app by itself.
+- **Audio source "All sounds from the computer"** (Windows 10 too): all computer sound is recorded, so do not play anything else while recording.
+- Pausing does not split a track. Ads that the app marks as ads are not saved.
 
-1. Rozbalte složku kamkoli, například do `C:\ReMaster`.
-2. Spusťte **INSTALOVAT.bat**. Pokud chybí Python 3.11, nainstaluje ho přes winget. Pak je potřeba INSTALOVAT.bat spustit ještě jednou. Při první instalaci se stahují knihovny, což trvá několik minut.
-3. Aplikaci potom spouštějte souborem **SPUSTIT.bat**.
-4. Pokud chcete samostatný program `ReMaster.exe`, spusťte **VYTVORIT_EXE.bat**. Výsledek najdete ve složce `dist\ReMaster`.
-5. Instalátor obsahuje vypalovací modul cdrdao. Při ruční instalaci ze zdrojových kódů ho nemáte, a proto pro vypalování nainstalujte **ImgBurn** (zdarma, https://www.imgburn.com). Při instalaci odmítněte případné nabídky dalších programů.
+Recording is intended for private use only. The terms of some services do not allow recording their content, so you are responsible for how you use it.
 
-## Záznam: jak získat celé skladby
+## Source code and licence
 
-- Ve Spotify vypněte **Prolínání skladeb**, **Automix** a **Normalizaci hlasitosti**. Kvalitu streamování nastavte na **Velmi vysoká**.
-- Hlasitost ve Spotify i ve Windows nastavte na 100 %. Kontrolujte ukazatel úrovně.
-- Nejdřív klikněte na **Začít nahrávat** a teprve potom ve Spotify spusťte první skladbu. Když už skladba hraje, záznam z ní bude neúplný a ve výchozím nastavení se neuloží.
-- **Zdroj zvuku „Jen Spotify“** (Windows 11): nahrává se pouze zvuk aplikace Spotify. Video, upozornění ani jiné programy se do záznamu nedostanou a Spotify přitom normálně slyšíte. Pokud Spotify během záznamu zavřete a znovu spustíte, záznam zastavte a spusťte znovu.
-- **Zdroj zvuku „Vše, co hraje v počítači“** (i Windows 10): nahrává se celý zvuk počítače, takže během záznamu nepouštějte nic jiného.
-- Pozastavení skladbu nerozdělí. Reklamy (Spotify Free) se neukládají.
-- Předěl mezi skladbami se hledá v tichu poblíž změny názvu. Úlomky začátku další skladby proto nezůstávají na konci předchozí, jak se to stávalo v Audials.
+Re-Master is released under the **GNU GPL-3** licence. The source code of every version is in this repository: each version has a tag `vX.XX`, and its release offers the source code for download. The installer contains the **cdrdao 1.2.6** burning module (GPL-2). Its source code is attached to every release as `cdrdao-1.2.6-source.tar.gz` (installers up to version 2.03 include it directly) (upstream: https://github.com/cdrdao/cdrdao). The installer does not include the source code; it installs the file `SOURCES.txt` with these links.
 
-Záznam je určen pro soukromé účely. Podmínky služby Spotify nahrávání obsahu neumožňují, takže za jeho použití odpovídáte vy.
+## For developers
 
-## Remaster
+### Installer build (GitHub Actions)
 
-- Přidejte skladby a vyberte referenční skladbu. Výchozí hodnoty jsou −14 LUFS a špička nejvýš −0,5 dBFS. Výstup je FLAC 16 bit, tedy přímo pro CD.
-- Limiter se nepoužívá. Kdyby skladba po zesílení přebuzovala, bude raději o pár dB tišší a v protokolu se objeví upozornění. Je to šetrné k analogové technice.
-- Referenční skladba se jen ořízne a srovná na stejnou hlasitost, zvuk se jí nemění.
+`.github/workflows/build.yml` runs on every push to `main` on a Windows server and builds:
 
-## CD
+1. the **cdrdao 1.2.6** burning module (in Cygwin),
+2. **ReMaster.exe** (PyInstaller, with all libraries, no Python installation needed),
+3. the **ReMaster-Setup-X.XX.exe** installer (Inno Setup) with the app, cdrdao and the GPL licence.
 
-- Pořadí skladeb se načte z tagu čísla skladby. Měnit ho můžete tlačítky Nahoru a Dolů.
-- **Mezera před (s)** se nastavuje u každé skladby zvlášť. Hodnota 0 znamená plynulé navázání. První skladba má podle normy vždy 2 s.
-- CD-TEXT (album, interpret, názvy skladeb) se standardně zapisuje bez diakritiky, protože většina přehrávačů neumí české znaky.
-- **Jen připravit obraz** vytvoří `disc.cue` a soubory WAV, které lze vypálit i jiným programem.
+The installer is available under **Actions** → latest run → **Artifacts** → `ReMaster-Setup`. When a new version number reaches `main` (`VERSION` in `app.py`, `AppVersion` in `packaging/ReMaster.iss`), the build creates the tag `v<version>` and a release under **Releases** with the installer and the cdrdao source code.
+
+### Checks
+
+Every pull request and every push to `main` goes through fast checks (`.github/workflows/checks.yml`):
+
+- **Lint** (ruff, settings in `ruff.toml`): syntax errors, undefined names and similar real errors,
+- **Module import** (`tests/check_imports.py`): all modules, including those loaded at run time,
+- **Translations** (`tests/check_i18n.py`): every text in `tr()` has a translation and translations contain no foreign `{x}` placeholders,
+- **Start-up test** (`tests/smoke_start.py`): opens the main window in all languages and themes and goes through the tabs.
+
+You can run the same at home: `pip install ruff`, `ruff check .` and `python tests/smoke_start.py` (plus the other scripts in `tests`).
+
+### Running from source
+
+1. Unpack the folder anywhere, for example to `C:\ReMaster`, and install Python 3.11.
+2. In this folder, create an environment and install the libraries: `py -3.11 -m venv .venv` and `.venv\Scripts\python -m pip install -r requirements.txt`.
+3. Start the app with `.venv\Scripts\pythonw app.py`.
+4. The cdrdao module is only in the installer. When running from source, install **ImgBurn** for burning (free, https://www.imgburn.com) and decline any offers of other programs during its installation.

@@ -26,8 +26,11 @@ git archive --format=tar.gz -o "$ROOT/build/source/cdrdao-1.2.6-source.tar.gz" H
 {
   echo "Zdrojové kódy / Source code"
   echo "==========================="
-  echo "Re-Master: ReMaster-source.zip"
-  echo "cdrdao 1.2.6: cdrdao-1.2.6-source.tar.gz (https://github.com/cdrdao/cdrdao)"
+  echo "Re-Master (GPL-3): https://github.com/majo-gh/re-master"
+  echo "  Každá verze má na GitHubu značku vX.XX, v Releases je u ní ke stažení zdrojový kód (Source code)."
+  echo "  Every version has a tag vX.XX on GitHub; its release offers the source code for download."
+  echo "cdrdao 1.2.6 (GPL-2): cdrdao-1.2.6-source.tar.gz – příloha každého vydání na GitHubu / attached to every GitHub release"
+  echo "  https://github.com/cdrdao/cdrdao (tag rel_1_2_6)"
   echo "Cygwin DLL: https://cygwin.com/packages/ - zdrojové balíčky těchto verzí / source packages of these versions:"
   cygcheck -c -d cygwin libiconv2 libgcc1 libstdc++6 libintl8 2>/dev/null || true
 } > "$ROOT/build/source/SOURCES.txt"
