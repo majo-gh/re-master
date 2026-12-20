@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Dělení nepřetržitého záznamu na skladby.
 
 Vstupem jsou úseky zvuku (stereo float32, 44,1 kHz) a změny názvu skladby

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Zkouška spuštění: otevře hlavní okno v každém jazyce a vzhledu a projde záložky.
 
 Běží bez obrazovky (Qt platforma "offscreen") a s dočasným nastavením,

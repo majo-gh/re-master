@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Klávesové zkratky aplikace: výchozí klávesy + vlastní klávesy uživatele (Nastavení → Klávesové zkratky).
 
 Každá akce má id, skupinu (přehrávač / seznamy skladeb), popis a výchozí klávesu.

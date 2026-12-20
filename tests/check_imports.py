@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Kontrola, že se dají načíst všechny moduly programu.
 
 app.py načítá většinu modulů až za běhu (při kliknutí), takže chybějící

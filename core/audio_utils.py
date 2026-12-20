@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Společné pomocné funkce pro práci se zvukem."""
 import os
 import re

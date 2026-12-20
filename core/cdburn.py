@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Příprava audio CD (WAV + CUE s CD-TEXTem a mezerami) a vypálení přes ImgBurn."""
 import ctypes
 import os

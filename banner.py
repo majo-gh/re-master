@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Hlavička aplikace Re-Master s animovaným pruhem (záznam / mastering / vypalování)."""
 import math
 import time

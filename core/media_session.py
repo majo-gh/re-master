@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Informace o přehrávání ze systémového ovládání médií Windows (SMTC).
 
 Přehrávací aplikace (Spotify, Deezer, Apple Music, prohlížeče…) posílají do Windows

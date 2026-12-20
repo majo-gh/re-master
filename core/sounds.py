@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Zvuková oznámení po dokončení procesů (soubory WAV ve složce notification)."""
 import os
 import sys

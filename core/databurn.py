@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """MP3 disk: příprava MP3 souborů a vypálení datového CD/DVD přes IMAPI2 (součást Windows)."""
 import os
 import shutil

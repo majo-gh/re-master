@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Nejdůležitější novinky jednotlivých verzí – ukazuje je Nastavení → Aktualizace.
 
 Texty jsou klíče pro tr() (překlady v core/i18n.py a core/lang/*). Klávesy se v textech nejmenují,

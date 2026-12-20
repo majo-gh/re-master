@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Čtení názvu právě hrající skladby z titulku okna aplikace Spotify (Windows).
 
 Spotify zobrazuje v titulku okna „Interpret - Název“, když hraje,

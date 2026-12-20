@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Vygeneruje obrázky pro průvodce instalací: ikona programu + jeden nápis (recording / mastering / burning)."""
 import os, sys
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")

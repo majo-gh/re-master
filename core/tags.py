@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Čtení a zápis tagů (FLAC, MP3, M4A, OGG) včetně obalu alba."""
 import os
 import re

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Obal alba z internetu: hledání v databázi MusicBrainz, obrázky z Cover Art Archive.
 
 Obě služby jsou zdarma a bez registrace. MusicBrainz žádá aplikace o vlastní User-Agent
