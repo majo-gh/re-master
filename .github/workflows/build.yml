@@ -59,7 +59,11 @@ jobs:
       - name: Licence
         shell: pwsh
         run: |
-          Invoke-WebRequest https://www.gnu.org/licenses/gpl-3.0.txt -OutFile packaging\LICENSE.txt
+          # server gnu.org občas spojení přeruší – až 5 pokusů
+          for ($i = 1; $i -le 5; $i++) {
+            try { Invoke-WebRequest https://www.gnu.org/licenses/gpl-3.0.txt -OutFile packaging\LICENSE.txt; break }
+            catch { if ($i -eq 5) { throw }; Write-Host "Pokus $i selhal, zkusím znovu."; Start-Sleep -Seconds (10 * $i) }
+          }
 
       - name: Sestavit instalátor
         shell: pwsh
