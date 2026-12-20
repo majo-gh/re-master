@@ -1,4 +1,5 @@
 English UI (Re-Master 2.06, LANG=en), dark green unless named otherwise, whole windows/dialogs 2x – crop like the CS versions.
+Demo data in English: artist Sample Artist, album Evening Train, tracks Morning Mist, At the Station, Autumn Song, Long Way Home, Last Train, City Lights; paths D:/Music/Re-Master.
 Root: hero-zaznam (= okno-zaznam), okno-zaznam, okno-remastering, okno-tagy, okno-vypalovani, vypalovani-mp3, obal-z-internetu, prehravac,
 nastaveni-zaznam (contains Spotify text lower down – crop to top part like CS), nastaveni-vzhled, mini-zaznam, mini-remastering, mini-kompakt (RGBA).
 2.06/: vzhled-* (same tabs and meters as CS), ukazatel-pozice-vodorovna, ukazatel-pozice-vpravo.
