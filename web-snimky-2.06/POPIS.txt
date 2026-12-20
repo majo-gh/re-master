@@ -1,0 +1,23 @@
+Snimky Re-Master 2.06 pro web (cele okno, 2x rozliseni, tmavy zeleny, pokud neni uvedeno jinak)
+
+VZHLEDY PRI PRACI (prepinac Vzhled):
+vzhled-tmavy-zeleny-remastering   Tmavý zelený – Remastering běží (4/6, zbývá asi 3 min)
+vzhled-tmavy-modry-zaznam         Tmavý modrý – Záznam nahrává 5. skladbu
+vzhled-tmavy-oranzovy-vypalovani  Tmavý oranžový – Vypalování CD 45 %
+vzhled-sedivy-hnedy-tagy          Šedivý hnědý – Tagy, ukládání tagů 4/6
+vzhled-svetly-lososovy-zaznam     Světlý lososový – Záznam nahrává 5. skladbu
+
+UKAZATEL UROVNE ZAZNAMU (Nastavení → Záznam → Úroveň záznamu)
+Vzhled ukazatele:
+ukazatel-styl-big    Čtverečkovaný – velký (výchozí)
+ukazatel-styl-small  Čtverečkovaný – malý
+ukazatel-styl-rect   Obdélníkový
+ukazatel-styl-dot    Tečkovaný
+ukazatel-styl-dash   Čárkovaný
+ukazatel-styl-solid  Plný
+ukazatel-preb        Volba „Indikovat přebuzení“ zapnutá (konec ukazatele svítí červeně při přebuzení; na snímku bez přebuzení)
+Umístění ukazatele:
+ukazatel-pozice-vodorovna       Vodorovná (nad seznamem)
+ukazatel-pozice-vlevo           Svislá vlevo
+ukazatel-pozice-vpravo          Svislá vpravo
+ukazatel-pozice-pod-zalozkami   Záložky vlevo (Vzhled a chování → Záložky): stereo ukazatel L/P pod záložkami
