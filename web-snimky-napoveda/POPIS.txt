@@ -1,0 +1,12 @@
+Snímky Re-Master 2.06 pro Nápovědu (tmavý zelený, celé okno/dialog, 2x)
+menu-otevrene                Záznam – Připraveno k záznamu, otevřené Menu (6 položek)
+nastaveni-remastering        Nastavení → Remastering (zálohy zapnuté, 30 dní, 1,3 GB / 24 skladeb)
+nastaveni-vypalovani         Nastavení → Vypalování (obě „Před vypálením…“ zapnuté, Vestavěný modul CDRDAO)
+nastaveni-zkratky-1          Nastavení → Klávesové zkratky → Přehrávač
+nastaveni-zkratky-2          Nastavení → Klávesové zkratky → Seznamy skladeb
+nastaveni-zkratky-3          Nastavení → Klávesové zkratky → Záznam
+nastaveni-uroven             Nastavení → Vzhled a chování → Úroveň záznamu
+nastaveni-miniaplikace       Nastavení → Vzhled a chování → Miniaplikace
+kontrola-pred-vypalenim      Dialog Kontrola před vypálením (Audio CD, CD-TEXT není vyplněný; Vypálit / Zavřít)
+kontextove-menu-remastering  Remastering, remasterovaná skladba, menu pravým tlačítkem (Vrátit do původní podoby…)
+hledani-v-seznamu            Tagy, hledání „města“, 1 z 6
