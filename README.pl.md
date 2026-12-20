@@ -2,6 +2,8 @@
 
 [English](README.md) · [Čeština](README.cs.md) · [Slovenčina](README.sk.md) · [Deutsch](README.de.md) · **Polski**
 
+![Re-Master – recording, remastering, tagging and CD burning](docs/images/re-master.png)
+
 **Re-Master** to aplikacja dla Windows 10 i 11, która przeprowadzi cię przez całą drogę muzyki lub słowa mówionego, od nagrania aż po gotową płytę CD. Nagrywa utwory z serwisów streamingowych i aplikacji muzycznych w jakości bezstratnej, wyrównuje ich brzmienie i głośność, uzupełnia tagi i okładkę albumu, a na koniec wypala je na płytę Audio CD lub płytę MP3.
 
 Aplikacja jest darmowa i ma otwarty kod źródłowy (licencja GPL-3). Interfejs jest dostępny po polsku, angielsku, czesku, słowacku i niemiecku. Gotowy instalator znajdziesz w sekcji **[Releases](https://github.com/majo-gh/re-master/releases/latest)**, pełne informacje i pomoc na **https://remasteraudio.com**.
@@ -56,6 +58,10 @@ Karty następują po sobie: gotowe utwory same przechodzą do kolejnej karty (**
 - Pauza nie dzieli utworu. Reklamy, które aplikacja oznacza, nie są zapisywane.
 
 Nagrywanie jest przeznaczone wyłącznie do użytku prywatnego. Warunki niektórych serwisów nie pozwalają na nagrywanie ich treści, więc za sposób użycia odpowiadasz ty.
+
+## Wesprzyj projekt
+
+Re-Master jest darmowy. Jeśli ci pomaga, możesz wesprzeć jego rozwój dobrowolną darowizną: **https://remasteraudio.com/donate** (lub przyciskiem **Sponsor** na górze tej strony).
 
 ## Kod źródłowy i licencja
 

@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Vypalovací mechaniky a stav vloženého disku (Windows IMAPI2).
 
 IMAPI2 je součástí Windows. Používá se jen ke zjištění názvu mechaniky,

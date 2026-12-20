@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Kontrola nové verze aplikace (vydání na GitHubu majo-gh/re-master)."""
 import json
 import re

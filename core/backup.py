@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Remasterované skladby: značka v souboru (metadata), zálohy původních skladeb a historie remasteringu.
 
 * Do remasterovaného souboru se zapíše značka REMASTERED (datum), REMASTER_SOURCE (původní skladba)

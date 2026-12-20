@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Aplikace, které právě přehrávají zvuk (pro záznam jen z vybrané aplikace)."""
 import os
 import sys

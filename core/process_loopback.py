@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Záznam zvuku jen jedné aplikace (process loopback, Windows 11 / build 20348+).
 
 Využívá ActivateAudioInterfaceAsync s VIRTUAL_AUDIO_DEVICE_PROCESS_LOOPBACK –

@@ -2,6 +2,8 @@
 
 [English](README.md) · [Čeština](README.cs.md) · **Slovenčina** · [Deutsch](README.de.md) · [Polski](README.pl.md)
 
+![Re-Master – recording, remastering, tagging and CD burning](docs/images/re-master.png)
+
 **Re-Master** je aplikácia pre Windows 10 a 11, ktorá vás prevedie celou cestou hudby alebo hovoreného slova od nahrávky až po hotové CD. Skladby nahrá zo streamovacích služieb a hudobných aplikácií v bezstratovej kvalite, zjednotí ich zvuk a hlasitosť, doplní tagy a obal albumu a nakoniec ich napáli na audio CD alebo MP3 disk.
 
 Aplikácia je zadarmo a s otvoreným zdrojovým kódom (licencia GPL-3). Rozhranie je v slovenčine, češtine, angličtine, nemčine a poľštine. Hotový inštalátor nájdete v sekcii **[Releases](https://github.com/majo-gh/re-master/releases/latest)**, úplné informácie a pomocníka na **https://remasteraudio.com**.
@@ -56,6 +58,10 @@ Záložky na seba nadväzujú: hotové skladby sa samy posúvajú do ďalšej z�
 - Pozastavenie skladbu nerozdelí. Reklamy, ktoré aplikácia označuje, sa neukladajú.
 
 Záznam je určený na súkromné účely. Podmienky niektorých služieb nahrávanie obsahu neumožňujú, takže za jeho použitie zodpovedáte vy.
+
+## Podporte projekt
+
+Re-Master je zadarmo. Ak vám pomáha, môžete jeho vývoj podporiť dobrovoľným príspevkom: **https://remasteraudio.com/donate** (alebo tlačidlom **Sponsor** hore na tejto stránke).
 
 ## Zdrojové kódy a licencia
 

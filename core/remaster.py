@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Remaster podle referenční skladby + sjednocení hlasitosti (LUFS)."""
 import os
 import tempfile

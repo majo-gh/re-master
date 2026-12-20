@@ -1,4 +1,5 @@
 #!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
 # Sestaví cdrdao 1.2.6 v prostředí Cygwin a připraví ho k přibalení do instalátoru.
 set -euo pipefail
 export PATH=/usr/bin:/bin:$PATH

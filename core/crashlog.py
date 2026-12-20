@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Záznam o pádu programu: při neošetřené chybě nebo pádu se do podsložky logs uloží textový soubor
 s podrobnostmi (verze, systém, výpis chyby, poslední zprávy z protokolů). Podle něj se pak chyba dohledá.
 

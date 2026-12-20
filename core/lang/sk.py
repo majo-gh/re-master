@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Překlad rozhraní: sk. Klíče jsou české texty."""
 
 T = {

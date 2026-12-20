@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Plovoucí miniaplikace na ploše: logo s pulzující tečkou a kruhem průběhu.
 
 Zobrazí se místo hlavního okna (program se schová do oznamovací oblasti).

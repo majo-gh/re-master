@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Záznam zvuku přehrávaného ve Windows (WASAPI loopback) s dělením na skladby.
 
 Funguje stejně jako Audials: zachytává to, co Spotify nebo jiná aplikace právě

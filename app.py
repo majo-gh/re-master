@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Re-Master – záznam ze streamovacích služeb, remaster, tagy a vypalování audio CD (Windows)."""
 import os
 import sys

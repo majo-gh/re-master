@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Globální klávesové zkratky (Windows): fungují, i když je aktivní jiná aplikace.
 
 Používá RegisterHotKey – Windows pošle oknu Re-Master zprávu WM_HOTKEY, kterou zachytí nativní filtr událostí Qt.

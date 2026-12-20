@@ -1,3 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
 """Jednoduchý překlad rozhraní (čeština = zdrojový jazyk, angličtina = překlad)."""
 
 LANG = "cs"

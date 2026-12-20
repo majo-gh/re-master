@@ -2,6 +2,8 @@
 
 **English** · [Čeština](README.cs.md) · [Slovenčina](README.sk.md) · [Deutsch](README.de.md) · [Polski](README.pl.md)
 
+![Re-Master – recording, remastering, tagging and CD burning](docs/images/re-master.png)
+
 **Re-Master** is an app for Windows 10 and 11 that guides you through the whole journey of music or spoken word, from the recording to a finished CD. It records tracks from streaming services and music apps in lossless quality, evens out their sound and loudness, adds tags and album art, and finally burns them to an audio CD or an MP3 disc.
 
 The app is free and open source (GPL-3 licence). The interface is available in English, Czech, Slovak, German and Polish. Download the ready-made installer from **[Releases](https://github.com/majo-gh/re-master/releases/latest)**. Full information and help are at **https://remasteraudio.com**.
@@ -57,9 +59,13 @@ The tabs follow one another: finished tracks move on to the next tab automatical
 
 Recording is intended for private use only. The terms of some services do not allow recording their content, so you are responsible for how you use it.
 
+## Support the project
+
+Re-Master is free. If it is useful to you, you can support its development with a voluntary donation: **https://remasteraudio.com/donate** (or the **Sponsor** button at the top of this page).
+
 ## Source code and licence
 
-Re-Master is released under the **GNU GPL-3** licence. The source code of every version is in this repository: each version has a tag `vX.XX`, and its release offers the source code for download. The installer contains the **cdrdao 1.2.6** burning module (GPL-2). Its source code is attached to every release as `cdrdao-1.2.6-source.tar.gz` (installers up to version 2.03 include it directly) (upstream: https://github.com/cdrdao/cdrdao). The installer does not include the source code; it installs the file `SOURCES.txt` with these links.
+Re-Master is released under the **GNU GPL-3** licence (full text in [LICENSE](LICENSE)). The source code of every version is in this repository: each version has a tag `vX.XX`, and its release offers the source code for download. The installer contains the **cdrdao 1.2.6** burning module (GPL-2). Its source code is attached to every release as `cdrdao-1.2.6-source.tar.gz` (installers up to version 2.03 include it directly) (upstream: https://github.com/cdrdao/cdrdao). The installer does not include the source code; it installs the file `SOURCES.txt` with these links.
 
 ## For developers
 
