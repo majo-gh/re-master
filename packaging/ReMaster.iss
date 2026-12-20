@@ -1,5 +1,5 @@
 ﻿; Instalátor Re-Master (Inno Setup 6)
-#define AppVersion "2.03"
+#define AppVersion "2.06"
 
 [Setup]
 AppId={{8F2C6A41-3B7E-4D19-A6C2-5E0B9D7F1A23}
@@ -28,6 +28,8 @@ MinVersion=10.0
 WizardImageFile=wizard\large.bmp
 WizardSmallImageFile=wizard\small_rec.bmp
 WizardImageStretch=yes
+ShowLanguageDialog=auto
+DirExistsWarning=no
 
 [Languages]
 Name: "czech"; MessagesFile: "compiler:Languages\Czech.isl"
@@ -39,13 +41,37 @@ czech.InstalledDesc=V počítači je už nainstalovaný Re-Master audio %1.
 czech.InstalledText=Vyberte, co chcete udělat, a pokračujte tlačítkem dole.
 czech.OptUpdate=Aktualizovat na verzi %1 (nastavení a seznamy skladeb zůstanou zachované)
 czech.OptUninstall=Odinstalovat současnou verzi z počítače
+czech.OptDowngrade=Nainstalovat starší verzi %1 místo novější %2
+czech.NewerWarn=Nainstalovaná verze %1 je novější než tato verze %2. Starší verze nemusí znát všechna nastavení novější verze.
+czech.NewerConfirm=Rozumím, chci opravdu nainstalovat starší verzi
 czech.BtnUninstall=&Odinstalovat
+czech.BtnClose=&Zavřít
+czech.Uninstalling=Odinstalovávám Re-Master audio %1…
+czech.Uninstalled=Re-Master audio %1 byl z počítače odinstalován. Průvodce zavřete tlačítkem Zavřít.
+czech.UninstallFailed=Odinstalování se nepodařilo dokončit. Zkuste to prosím znovu.
+czech.RunningTitle=Program je spuštěný
+czech.RunningDesc=Před instalací je potřeba Re-Master audio zavřít.
+czech.RunningText=Re-Master audio je právě spuštěný. Zavřete ho prosím. Pokud je skrytý v oznamovací oblasti vedle hodin, klikněte na jeho ikonu pravým tlačítkem a zvolte Ukončit.%n%nPotom pokračujte tlačítkem Další.
+czech.StillRunning=Re-Master audio pořád běží. Zavřete ho a klikněte znovu.
+czech.CancelAsk=&Opravdu ukončit?
 english.InstalledTitle=Installed version
 english.InstalledDesc=Re-Master audio %1 is already installed on this computer.
 english.InstalledText=Choose what you want to do and continue with the button below.
 english.OptUpdate=Update to version %1 (settings and track lists are kept)
 english.OptUninstall=Uninstall the current version from the computer
+english.OptDowngrade=Install the older version %1 instead of the newer %2
+english.NewerWarn=The installed version %1 is newer than this version %2. An older version may not know all settings of the newer one.
+english.NewerConfirm=I understand, I really want to install the older version
 english.BtnUninstall=&Uninstall
+english.BtnClose=&Close
+english.Uninstalling=Uninstalling Re-Master audio %1…
+english.Uninstalled=Re-Master audio %1 has been removed from the computer. Close the wizard with the Close button.
+english.UninstallFailed=Uninstalling could not be finished. Please try again.
+english.RunningTitle=The program is running
+english.RunningDesc=Re-Master audio has to be closed before installing.
+english.RunningText=Re-Master audio is currently running. Please close it. If it is hidden in the notification area next to the clock, right-click its icon and choose Quit.%n%nThen continue with the Next button.
+english.StillRunning=Re-Master audio is still running. Close it and click again.
+english.CancelAsk=&Really quit?
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
@@ -71,20 +97,55 @@ Name: "{autodesktop}\Re-Master audio"; Filename: "{app}\ReMaster.exe"; Tasks: de
 Filename: "{app}\ReMaster.exe"; Description: "{cm:LaunchProgram,Re-Master audio}"; Flags: nowait postinstall skipifsilent
 
 [Code]
-{ Nainstalovaná verze: vlastní krok průvodce (s ikonou v záhlaví jako ostatní kroky)
-  s volbou Aktualizovat / Odinstalovat. Bez nainstalované verze se krok přeskočí. }
+{ Všechno se odehrává v okně průvodce, bez samostatných dialogových oken:
+  - běžící program: vlastní krok „Program je spuštěný“ (a upozornění na kroku Připraveno),
+  - nainstalovaná verze: krok s volbou Aktualizovat / Odinstalovat; u novější nainstalované
+    verze upozornění a zaškrtávací políčko, bez kterého instalace nepokračuje,
+  - odinstalování proběhne tiše a výsledek se ukáže na stejném kroku,
+  - Storno se potvrzuje druhým kliknutím na stejné tlačítko. }
 const
   UninstKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{8F2C6A41-3B7E-4D19-A6C2-5E0B9D7F1A23}_is1';
 
 var
   ExistPage: TInputOptionWizardPage;
+  RunPage: TWizardPage;
+  RunNote, ExistNote, ReadyNote: TNewStaticText;
+  NewerBox: TNewCheckBox;
   InstalledVer, UninstCmd: String;
-  ForceClose: Boolean;
+  ForceClose, Downgrade, Uninstalled, CancelArmed: Boolean;
 
 function InstalledValue(const Name: String; var Value: String): Boolean;
 begin
   Result := RegQueryStringValue(HKLM, UninstKey, Name, Value) or
             RegQueryStringValue(HKCU, UninstKey, Name, Value);
+end;
+
+{ běží Re-Master (i starší verze bez mutexu)? – dotaz přes WMI na proces ReMaster.exe }
+function AppIsRunning(): Boolean;
+var
+  Locator, Service, Procs: Variant;
+begin
+  Result := False;
+  try
+    Locator := CreateOleObject('WbemScripting.SWbemLocator');
+    Service := Locator.ConnectServer('.', 'root\CIMV2');
+    Procs := Service.ExecQuery('SELECT ProcessId FROM Win32_Process WHERE Name = ''ReMaster.exe''');
+    Result := Procs.Count > 0;
+  except
+    Result := False;
+  end;
+end;
+
+{ číslo verze „2.05“ -> 2005 (pro porovnání) }
+function VerNum(V: String): Integer;
+var
+  P: Integer;
+begin
+  P := Pos('.', V);
+  if P = 0 then
+    Result := StrToIntDef(V, 0) * 1000
+  else
+    Result := StrToIntDef(Copy(V, 1, P - 1), 0) * 1000 + StrToIntDef(Copy(V, P + 1, 3), 0);
 end;
 
 function InitializeSetup(): Boolean;
@@ -94,15 +155,36 @@ begin
     UninstCmd := '';
   if not InstalledValue('DisplayVersion', InstalledVer) then
     InstalledVer := '?';
+  Downgrade := (UninstCmd <> '') and (VerNum(InstalledVer) > VerNum('{#AppVersion}'));
 end;
 
-{ tlačítko dole podle volby: Další / Odinstalovat }
+function NoteLabel(Parent: TWinControl; Top, Width: Integer): TNewStaticText;
+begin
+  Result := TNewStaticText.Create(WizardForm);
+  Result.Parent := Parent;
+  Result.Left := 0;
+  Result.Top := Top;
+  Result.AutoSize := False;
+  Result.WordWrap := True;
+  Result.Width := Width;
+  Result.Height := ScaleY(48);
+end;
+
+{ tlačítko dole podle volby: Další / Odinstalovat; u starší verze jen se zaškrtnutým potvrzením }
 procedure UpdateExistButton;
 begin
+  if Uninstalled then
+  begin
+    WizardForm.NextButton.Caption := CustomMessage('BtnClose');
+    WizardForm.NextButton.Enabled := True;
+    Exit;
+  end;
   if ExistPage.SelectedValueIndex = 1 then
     WizardForm.NextButton.Caption := CustomMessage('BtnUninstall')
   else
     WizardForm.NextButton.Caption := SetupMessage(msgButtonNext);
+  WizardForm.NextButton.Enabled := (ExistPage.SelectedValueIndex = 1) or (not Downgrade) or NewerBox.Checked;
+  NewerBox.Enabled := ExistPage.SelectedValueIndex = 0;
 end;
 
 procedure ExistChoiceClick(Sender: TObject);
@@ -115,36 +197,149 @@ begin
   ExistPage := CreateInputOptionPage(wpWelcome, CustomMessage('InstalledTitle'),
     FmtMessage(CustomMessage('InstalledDesc'), [InstalledVer]),
     CustomMessage('InstalledText'), True, False);
-  ExistPage.Add(FmtMessage(CustomMessage('OptUpdate'), ['{#AppVersion}']));
+  if Downgrade then
+    ExistPage.Add(FmtMessage(CustomMessage('OptDowngrade'), ['{#AppVersion}', InstalledVer]))
+  else
+    ExistPage.Add(FmtMessage(CustomMessage('OptUpdate'), ['{#AppVersion}']));
   ExistPage.Add(CustomMessage('OptUninstall'));
   ExistPage.SelectedValueIndex := 0;
   ExistPage.CheckListBox.OnClickCheck := @ExistChoiceClick;
+  ExistPage.CheckListBox.Height := ScaleY(52);
+  ExistNote := NoteLabel(ExistPage.Surface, ExistPage.CheckListBox.Top + ExistPage.CheckListBox.Height + ScaleY(12),
+                         ExistPage.SurfaceWidth);
+  NewerBox := TNewCheckBox.Create(WizardForm);
+  NewerBox.Parent := ExistPage.Surface;
+  NewerBox.Left := 0;
+  NewerBox.Top := ExistNote.Top + ExistNote.Height + ScaleY(4);
+  NewerBox.Width := ExistPage.SurfaceWidth;
+  NewerBox.Height := ScaleY(20);
+  NewerBox.Caption := CustomMessage('NewerConfirm');
+  NewerBox.OnClick := @ExistChoiceClick;
+  NewerBox.Visible := Downgrade;
+  if Downgrade then
+  begin
+    ExistNote.Caption := FmtMessage(CustomMessage('NewerWarn'), [InstalledVer, '{#AppVersion}']);
+    ExistNote.Font.Color := $27 * 65536 + $9F * 256 + $EF;     { oranžová #EF9F27 (BGR) }
+  end;
+end;
+
+procedure CreateRunPage;
+var
+  L: TNewStaticText;
+begin
+  RunPage := CreateCustomPage(wpWelcome, CustomMessage('RunningTitle'), CustomMessage('RunningDesc'));
+  L := NoteLabel(RunPage.Surface, 0, RunPage.SurfaceWidth);
+  L.Height := ScaleY(90);
+  L.Caption := CustomMessage('RunningText');
+  RunNote := NoteLabel(RunPage.Surface, L.Top + L.Height + ScaleY(8), RunPage.SurfaceWidth);
+  RunNote.Font.Color := $32 * 65536 + $32 * 256 + $D0;        { červená (BGR) }
+  { upozornění na kroku Připraveno – pod přehledem instalace }
+  WizardForm.ReadyMemo.Height := WizardForm.ReadyMemo.Height - ScaleY(40);
+  ReadyNote := NoteLabel(WizardForm.ReadyPage, WizardForm.ReadyMemo.Top + WizardForm.ReadyMemo.Height + ScaleY(6),
+                         WizardForm.ReadyMemo.Width);
+  ReadyNote.Left := WizardForm.ReadyMemo.Left;
+  ReadyNote.Height := ScaleY(32);
+  ReadyNote.Font.Color := RunNote.Font.Color;
 end;
 
 function ShouldSkipPage(PageID: Integer): Boolean;
 begin
-  Result := (PageID = ExistPage.ID) and (UninstCmd = '');
+  Result := False;
+  if PageID = ExistPage.ID then
+    Result := UninstCmd = ''
+  else if PageID = RunPage.ID then
+    Result := not AppIsRunning();
 end;
 
-function NextButtonClick(CurPageID: Integer): Boolean;
+procedure DoUninstall;
 var
   Code: Integer;
 begin
-  Result := True;
-  if (CurPageID = ExistPage.ID) and (ExistPage.SelectedValueIndex = 1) then
+  WizardForm.NextButton.Enabled := False;
+  WizardForm.BackButton.Enabled := False;
+  WizardForm.CancelButton.Enabled := False;
+  ExistNote.Font.Color := WizardForm.PageNameLabel.Font.Color;
+  ExistNote.Caption := FmtMessage(CustomMessage('Uninstalling'), [InstalledVer]);
+  NewerBox.Visible := False;
+  WizardForm.Repaint;
+  Exec(RemoveQuotes(UninstCmd), '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART', '', SW_HIDE,
+       ewWaitUntilTerminated, Code);
+  { odinstalační program se kopíruje do dočasné složky a skončí dřív než samotné odinstalování }
+  Code := 0;
+  while InstalledValue('UninstallString', UninstCmd) and (Code < 60) do
   begin
-    { odinstalovat současnou verzi a průvodce zavřít }
-    Exec(RemoveQuotes(UninstCmd), '', '', SW_SHOW, ewWaitUntilTerminated, Code);
-    ForceClose := True;
-    WizardForm.Close;
-    Result := False;
+    Sleep(500);
+    Code := Code + 1;
+  end;
+  WizardForm.CancelButton.Enabled := True;
+  WizardForm.BackButton.Enabled := True;
+  if InstalledValue('UninstallString', UninstCmd) then
+  begin
+    ExistNote.Caption := CustomMessage('UninstallFailed');
+    ExistNote.Font.Color := $32 * 65536 + $32 * 256 + $D0;
+    UpdateExistButton;
+    Exit;
+  end;
+  Uninstalled := True;
+  ExistPage.CheckListBox.Enabled := False;
+  WizardForm.BackButton.Enabled := False;
+  ExistNote.Caption := FmtMessage(CustomMessage('Uninstalled'), [InstalledVer]);
+  UpdateExistButton;
+end;
+
+function NextButtonClick(CurPageID: Integer): Boolean;
+begin
+  Result := True;
+  if CurPageID = RunPage.ID then
+  begin
+    Result := not AppIsRunning();
+    if Result then
+      RunNote.Caption := ''
+    else
+      RunNote.Caption := CustomMessage('StillRunning');
+  end;
+  { těsně před instalací znovu – program mohl být mezitím spuštěn }
+  if CurPageID = wpReady then
+  begin
+    Result := not AppIsRunning();
+    if Result then
+      ReadyNote.Caption := ''
+    else
+      ReadyNote.Caption := CustomMessage('StillRunning');
+  end;
+  if CurPageID = ExistPage.ID then
+  begin
+    if Uninstalled then
+    begin
+      ForceClose := True;
+      WizardForm.Close;
+      Result := False;
+    end
+    else if ExistPage.SelectedValueIndex = 1 then
+    begin
+      DoUninstall;
+      Result := False;
+    end;
   end;
 end;
 
+{ Storno: první kliknutí se zeptá přímo na tlačítku, druhé instalaci ukončí }
 procedure CancelButtonClick(CurPageID: Integer; var Cancel, Confirm: Boolean);
 begin
-  if ForceClose then
-    Confirm := False;      { po odinstalování se průvodce zavře bez dotazu }
+  Confirm := False;
+  if ForceClose or CancelArmed then
+    Exit;
+  CancelArmed := True;
+  Cancel := False;
+  WizardForm.CancelButton.Caption := CustomMessage('CancelAsk');
+end;
+
+procedure ResetCancel;
+begin
+  if not CancelArmed then
+    Exit;
+  CancelArmed := False;
+  WizardForm.CancelButton.Caption := SetupMessage(msgButtonCancel);
 end;
 
 { Odkaz na webové stránky vlevo dole na každé stránce průvodce }
@@ -197,7 +392,8 @@ begin
   WizardForm.PageNameLabel.Width := Img.Left - WizardForm.PageNameLabel.Left - ScaleX(8);
   WizardForm.PageDescriptionLabel.Width := Img.Left - WizardForm.PageDescriptionLabel.Left - ScaleX(8);
   AddWebLink;
-  CreateExistPage;
+  CreateExistPage;      { krok Program je spuštěný se vloží před něj }
+  CreateRunPage;
 end;
 
 procedure CurPageChanged(CurPageID: Integer);
@@ -211,6 +407,7 @@ begin
   else
     Name := 'small_rec.bmp';
   WizardForm.WizardSmallBitmapImage.Bitmap.LoadFromFile(ExpandConstant('{tmp}\') + Name);
+  ResetCancel;
   if CurPageID = ExistPage.ID then
     UpdateExistButton;
 end;

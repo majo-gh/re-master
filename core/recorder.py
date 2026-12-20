@@ -23,7 +23,8 @@ class Recorder:
     def __init__(self, out_dir, album="", year="", genre="", bits=16,
                  save_partial=False, min_length=30.0, start_number=1, source="spotify", app="", fmt=None,
                  log=print, on_level=None, on_levels=None, on_now_playing=None, on_recording=None, on_saved=None, on_progress=None,
-                 stop_after_silence=0, on_silence_stop=None, auto_quiet=False, skip_dupes=False, skip_ads=False):
+                 stop_after_silence=0, on_silence_stop=None, auto_quiet=False, skip_dupes=False, skip_ads=False,
+                 stop_other_artist=False, on_artist_stop=None):
         self.out_dir = out_dir
         self.album, self.year, self.genre = album, year, genre
         self.bits = bits
@@ -49,6 +50,11 @@ class Recorder:
         # automatické zastavení: po kolika sekundách souvislého ticha (0 = vypnuto)
         self.stop_after_silence = float(stop_after_silence or 0)
         self.on_silence_stop = on_silence_stop or (lambda: None)
+        # zastavit, když začne skladba jiného interpreta než první nahrávaná (např. doporučené skladby po albu)
+        self.stop_other_artist = stop_other_artist
+        self.on_artist_stop = on_artist_stop or (lambda: None)
+        self.first_artist = None
+        self._artist_fired = False
         self._heard = False           # ticho se počítá až od prvního zvuku (záznam se spouští před Play)
         self._last_sound = 0.0
         self._silence_fired = False
@@ -64,11 +70,11 @@ class Recorder:
             from .process_loopback import ProcessLoopbackCapture, supported
             from .audio_apps import app_root_pid, pretty
             if not supported():
-                raise RuntimeError(tr("Záznam jen z vybrané aplikace vyžaduje Windows 11. Zvolte zdroj „Veškeré zvuky z počítače“."))
+                raise RuntimeError(tr("Záznam nelze spustit.\nZáznam jen z vybrané aplikace vyžaduje Windows 11. V nastavení programu zvolte zdroj zvuku <b>Veškeré zvuky z počítače</b>.\n\nPři záznamu pamatujte na to, že jsou v tomto případě nahrávány zvuky ze všech spuštěných aplikací."))
             pid = app_root_pid(self.app)
             name = pretty(self.app)
             if not pid:
-                raise RuntimeError(tr("Aplikace {name} neběží. Nejdřív ji spusťte.", name=name))
+                raise RuntimeError(tr("Záznam nelze spustit, protože aplikace {name} neběží.\nNejdřív ji prosím spusťte.", name=name))
             self.dev_rate, self.dev_ch = 44100, 2
             self.capture = ProcessLoopbackCapture(pid, self.q.put, log=self.log)
             self.capture.start()
@@ -77,10 +83,10 @@ class Recorder:
         if self.source == "spotify":
             from .process_loopback import ProcessLoopbackCapture, spotify_root_pid, supported
             if not supported():
-                raise RuntimeError(tr("Záznam jen ze Spotify vyžaduje Windows 11. Zvolte zdroj „Vše, co hraje v počítači“."))
+                raise RuntimeError(tr("Záznam nelze spustit.\nZáznam jen z aplikace Spotify vyžaduje Windows 11. V nastavení programu zvolte zdroj zvuku <b>Veškeré zvuky z počítače</b>.\n\nPři záznamu pamatujte na to, že jsou v tomto případě nahrávány zvuky ze všech spuštěných aplikací."))
             pid = spotify_root_pid()
             if not pid:
-                raise RuntimeError(tr("Spotify neběží. Nejdřív spusťte aplikaci Spotify."))
+                raise RuntimeError(tr("Záznam nelze spustit, protože aplikace Spotify neběží.\nNejdřív ji prosím spusťte."))
             self.dev_rate, self.dev_ch = 44100, 2
             self.capture = ProcessLoopbackCapture(pid, self.q.put, log=self.log)
             self.capture.start()
@@ -122,6 +128,7 @@ class Recorder:
             now = None
         self.current = now
         self._ad_change(now)
+        self._other_artist(now)                # interpret první skladby – podle něj se pozná jiný interpret
         self.splitter.set_initial_title(self._key(now))
         if now and now != spotify_title.AD:
             self.log(tr("Skladba už hraje – první záznam bude neúplný. Pro celé skladby spusťte záznam před stiskem Play."))
@@ -215,11 +222,34 @@ class Recorder:
                 now = None
             if now != self.current:
                 self._ad_change(now)
+                if self._other_artist(now):
+                    # skladba jiného interpreta se už nenahrává – předchozí skladba skončila změnou názvu celá
+                    self.current = None
+                    self.q.put(("title", None))
+                    self.on_now_playing(self._label(now))
+                    self.on_recording("")
+                    self.on_artist_stop()
+                    time.sleep(0.25)
+                    continue
                 self.current = now
                 self.q.put(("title", self._key(now)))
                 self.on_now_playing(self._label(now))
                 self.on_recording(self._row(now))
             time.sleep(0.1 if self.source == "spotify" else 0.25)
+
+    def _other_artist(self, now):
+        """True, když má záznam skončit: hraje skladba jiného interpreta než první (jen jednou za záznam)."""
+        if not now or now == spotify_title.AD or len(now) < 2 or not now[0]:
+            return False
+        artist = now[0].strip().casefold()
+        if self.first_artist is None:
+            self.first_artist = artist
+            return False
+        if not self.stop_other_artist or self._artist_fired or artist == self.first_artist:
+            return False
+        self._artist_fired = True
+        self.log(tr("Další skladba je od jiného interpreta ({artist}) – záznam se zastavuje.", artist=now[0]))
+        return True
 
     def _consume(self):
         import soxr

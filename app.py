@@ -15,9 +15,9 @@ from PySide6.QtWidgets import (
 )
 
 from core.audio_utils import fmt_time
-from core.i18n import tr, set_lang, help_text, WARN
+from core.i18n import tr, set_lang, help_text, WARN, no_orphans
 
-VERSION = "2.03"
+VERSION = "2.06"
 
 AUDIO_EXT = (".flac", ".wav", ".mp3", ".ogg", ".m4a", ".aiff", ".aif")
 
@@ -40,11 +40,14 @@ class Bus(QObject):
     update = Signal(object)                 # výsledek kontroly nové verze
     remastered = Signal(list)               # hotové remasterované skladby
     loading = Signal(bool)                  # médium v mechanice se načítá (disk v záhlaví se točí)
-    capacity = Signal(object)               # zaplnění vloženého disku (pro záhlaví)
+    capacity = Signal(object)
+    to_remaster = Signal(list)              # Vypalování → Remastering: skladby doporučené k remasteringu               # zaplnění vloženého disku (pro záhlaví)
     silence_stop = Signal()                 # záznam má skončit po nastavené délce ticha
+    artist_stop = Signal()                  # záznam má skončit – začala skladba jiného interpreta
     deleted = Signal(list)                  # nahrané skladby smazané z disku
     dropped = Signal(list)                  # nahrané skladby odebrané ze seznamu – nepředávat dál
     shutdown = Signal(bool)                 # volba Vypnout počítač po skončení záznamu zapnutá / vypnutá
+    rm_track = Signal(str, str, object)     # remastering skladby: (zdroj, working/done/error, výsledek)
 
 
 def run_bg(fn, bus, tab, busy=True):
@@ -148,37 +151,89 @@ class ProgressBar(QProgressBar):
         p.setPen(self.palette().color(self.palette().ColorRole.Text)); p.drawText(r, Qt.AlignCenter, txt)
         p.end()
 
-def paint_level(p, rect, db, vertical, pal):
-    """Ukazatel úrovně složený z malých čtverečků: rozsvícené v barvě motivu (kolem 0 dBFS světlejší),
-    zhasnuté jen naznačené. rect = celá plocha ukazatele (QRectF)."""
-    from PySide6.QtGui import QPainterPath
-    from PySide6.QtCore import QRectF
+METER = {"style": "big", "clip": False}     # vzhled ukazatele úrovně a indikace přebuzení (Nastavení → Úroveň záznamu)
+METER_STYLES = (("big", "Čtverečkovaný – velký"), ("small", "Čtverečkovaný – malý"), ("rect", "Obdélníkový"),
+                ("dot", "Tečkovaný"), ("dash", "Čárkovaný"), ("solid", "Plný"))
+
+
+def load_meter_prefs(settings):
+    METER["style"] = settings.value("rec/meter_style", "big")
+    METER["clip"] = settings.value("rec/meter_clip", "false") == "true"
+
+
+def paint_level(p, rect, db, vertical, pal, style=None, clip=None, over=False):
+    """Ukazatel úrovně: rozsvícené prvky v barvě motivu (kolem 0 dBFS světlejší, s indikací přebuzení
+    přechod do červené), zhasnuté jen naznačené. rect = celá plocha ukazatele (QRectF).
+    Vzhled: big / small = čtverečky, rect = tenké obdélníky, dot = kulaté ledky, dash = tenké čárky, solid = plný pruh.
+    over = právě nastalo přebuzení – s indikací přebuzení svítí konec ukazatele červeně."""
+    from PySide6.QtGui import QPainterPath, QLinearGradient
+    from PySide6.QtCore import QRectF, QPointF
+    style = style or METER["style"]
+    clip = METER["clip"] if clip is None else clip
+    over = over and clip                       # bez indikace přebuzení barva zůstává (jen světlejší konec)
     p.save(); p.setRenderHint(QPainter.Antialiasing)
     path = QPainterPath(); path.addRoundedRect(rect, 4, 4)
     p.fillPath(path, pal.color(QPalette.Base)); p.setPen(pal.color(QPalette.Mid)); p.drawPath(path)
     inner = rect.adjusted(3, 3, -3, -3)
-    g = 2.0                                           # mezera mezi čtverečky
     across = inner.width() if vertical else inner.height()
     along = inner.height() if vertical else inner.width()
-    na = max(1, int(round((across + g) / 9)))         # čtverečky kolem 7 px, napříč vyplní celou šířku
-    s = (across - g * (na - 1)) / na
-    nl = max(1, int((along + g) // (s + g)))
-    oa = (across - (na * (s + g) - g)) / 2; ol = (along - (nl * (s + g) - g)) / 2
-    lit_n = int(round(max(0.0, min(1.0, (db + 60) / 60)) * nl))
+    frac = max(0.0, min(1.0, (db + 60) / 60))
     off = QColor(pal.color(QPalette.Mid)); off.setAlpha(70)
     acc = QColor(accent())
+    col_at = lambda seg_db: (QColor(RED_HOT) if over and seg_db > HOT_DB else
+                             acc if seg_db <= HOT_DB else hot_color(seg_db, clip))
     p.setPen(Qt.NoPen)
+    if style == "solid":
+        # plný pruh: zhasnutá dráha + rozsvícená část s plynulým přechodem barvy u 0 dBFS
+        track = QPainterPath(); track.addRoundedRect(inner, 2, 2); p.fillPath(track, off)
+        if frac > 0:
+            lit = (QRectF(inner.left(), inner.bottom() - along * frac, inner.width(), along * frac) if vertical
+                   else QRectF(inner.left(), inner.top(), along * frac, inner.height()))
+            a0 = QPointF(inner.left(), inner.bottom()) if vertical else QPointF(inner.left(), inner.top())
+            a1 = QPointF(inner.left(), inner.top()) if vertical else QPointF(inner.right(), inner.top())
+            g = QLinearGradient(a0, a1)
+            for k in range(0, 61, 3):
+                g.setColorAt(k / 60, col_at(-60 + k))
+            lp = QPainterPath(); lp.addRoundedRect(lit, 2, 2); p.fillPath(lp, g)
+        p.restore(); return
+    # velikost jednoho prvku podél (sa) a napříč (sc) ukazatele, mezera g
+    if style == "small":
+        g = 1.5; na = max(1, int(round((across + g) / 5))); sc = (across - g * (na - 1)) / na; sa = sc
+    elif style == "rect":
+        g = 2.0; na = 1; sc = across; sa = 3.0
+    elif style == "dash":
+        g = 2.5; na = 1; sc = across; sa = 1.5
+    elif style == "dot":
+        g = 2.0; na = max(1, int(round((across + g) / 8))); sc = (across - g * (na - 1)) / na; sa = sc
+    else:                                               # big – čtverečky kolem 7 px, napříč vyplní celou šířku
+        g = 2.0; na = max(1, int(round((across + g) / 9))); sc = (across - g * (na - 1)) / na; sa = sc
+    nl = max(1, int((along + g) // (sa + g)))
+    oa = (across - (na * (sc + g) - g)) / 2; ol = (along - (nl * (sa + g) - g)) / 2
+    lit_n = int(round(frac * nl))
     for j in range(nl):
         seg_db = -60 + 60 * (j + 1) / nl
-        col = (acc if seg_db <= HOT_DB else hot_color(seg_db)) if j < lit_n else off
-        p.setBrush(col)
-        a = ol + j * (s + g)
+        p.setBrush(col_at(seg_db) if j < lit_n else off)
+        a = ol + j * (sa + g)
         for i in range(na):
-            b = oa + i * (s + g)
-            r = (QRectF(inner.left() + b, inner.bottom() - a - s, s, s) if vertical
-                 else QRectF(inner.left() + a, inner.top() + b, s, s))
-            p.drawRoundedRect(r, 1, 1)
+            b = oa + i * (sc + g)
+            r = (QRectF(inner.left() + b, inner.bottom() - a - sa, sc, sa) if vertical
+                 else QRectF(inner.left() + a, inner.top() + b, sa, sc))
+            if style == "dot":
+                p.drawEllipse(r)
+            else:
+                p.drawRoundedRect(r, 0.6 if style in ("rect", "dash") else 1, 0.6 if style in ("rect", "dash") else 1)
     p.restore()
+
+
+def meter_preview(style, w=96, h=16):
+    """Malý náhled vzhledu ukazatele pro výběr v Nastavení."""
+    from PySide6.QtGui import QPixmap
+    from PySide6.QtCore import QRectF
+    pm = QPixmap(w * 2, h * 2); pm.setDevicePixelRatio(2); pm.fill(Qt.transparent)
+    p = QPainter(pm)
+    paint_level(p, QRectF(0.5, 0.5, w - 1, h - 1), -9, False, QApplication.palette(), style, False)
+    p.end()
+    return QIcon(pm)
 
 
 class VMeter(QProgressBar):
@@ -194,7 +249,8 @@ class VMeter(QProgressBar):
     def paintEvent(self, _):
         from PySide6.QtCore import QRectF
         p = QPainter(self)
-        paint_level(p, QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), self.value(), True, self.palette())
+        paint_level(p, QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), self.value(), True, self.palette(),
+                    over=getattr(self, "over", False))
         p.end()
 
 
@@ -204,11 +260,14 @@ class HMeter(ProgressBar):
     def paintEvent(self, _):
         from PySide6.QtCore import QRectF
         p = QPainter(self); pal = self.palette()
-        paint_level(p, QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), self.value(), False, pal)
+        paint_level(p, QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), self.value(), False, pal,
+                    over=getattr(self, "over", False))
         if self._show:
             p.setRenderHint(QPainter.Antialiasing)
             txt = self.text(); fm = self.fontMetrics()
-            w = fm.horizontalAdvance(txt) + 14; h = min(self.height() - 4, fm.height() + 2)
+            # pevná šířka podložky podle nejdelší možné hodnoty (−60) – s měnící se hodnotou se nerozšiřuje ani nezužuje
+            widest = self.format().replace("%v", "-60")
+            w = max(fm.horizontalAdvance(widest), fm.horizontalAdvance(txt)) + 14; h = min(self.height() - 4, fm.height() + 2)
             box = QRectF((self.width() - w) / 2, (self.height() - h) / 2, w, h)
             p.setPen(Qt.NoPen); p.setBrush(pal.color(QPalette.Base)); p.drawRoundedRect(box, 3, 3)
             p.setPen(pal.color(QPalette.Text)); p.drawText(box, Qt.AlignCenter, txt)
@@ -285,6 +344,113 @@ def help_button(key):
     b.setToolTip(bubble(with_keys(help_text(key))))
     b.clicked.connect(lambda: QToolTip.showText(QCursor.pos(), b.toolTip(), b))
     return b
+
+
+class _DialogText(QObject):
+    """Úprava textu všech dialogů (QMessageBox) těsně před zobrazením:
+    * jednopísmenné předložky a spojky (v, k, s, z, o, u, a, i, w) nezůstanou na konci řádku
+      (pevná mezera za nimi),
+    * dialog je tak široký, aby se první věta vešla na jeden řádek (nejvýš jako dialog Kontrola před vypálením),
+      a text má vpravo odstup od okraje – nikdy se neusekne."""
+    _inst = None
+    MIN, MAX, PAD = 320, 520, 16
+    MAXBOX = 612                # celková šířka dialogu Kontrola před vypálením
+    _ONE = None
+
+    @classmethod
+    def apply(cls):
+        if cls._inst is None:
+            cls._inst = cls(QApplication.instance())
+            QApplication.instance().installEventFilter(cls._inst)
+
+    @classmethod
+    def fix(cls, t):
+        import re
+        if cls._ONE is None:
+            cls._ONE = re.compile(r"(^|[\s(„>])([AIKOSUVZWaikosuvzw]) ", re.M)
+        return cls._ONE.sub(lambda m: m.group(1) + m.group(2) + "\u00a0", t) if t else t
+
+    @staticmethod
+    def paragraphs(t):
+        import re
+        if "<" in t and ">" in t:
+            t = re.sub(r"<br\s*/?>|</p>", "\n", t)
+            t = re.sub(r"<[^>]+>", "", t)
+        return [p.strip() for p in t.split("\n") if p.strip()]
+
+    @staticmethod
+    def first_line(t):
+        import re
+        rich = "<" in t and ">" in t
+        if rich:
+            t = re.sub(r"<br\s*/?>|</p>", "\n", t)
+            t = re.sub(r"<[^>]+>", "", t)
+        t = t.strip().split("\n")[0]
+        m = re.search(r"[.?!:](\s|$)", t)
+        return t[:m.end()].strip() if m else t
+
+    @staticmethod
+    def _size(box, w):
+        """Šířka dialogu podle textu; vpravo stejná mezera jako mezi ikonou a textem."""
+        try:
+            lab = box.findChild(QLabel, "qt_msgbox_label")
+            icon = box.findChild(QLabel, "qt_msgboxex_icon_label")
+            lay = box.layout()
+            if lab is None or lay is None:
+                return
+            x = lab.geometry().left()
+            gap = x - icon.geometry().right() - 1 if icon is not None and icon.isVisible() else lay.contentsMargins().left()
+            pad = max(0, gap - lay.contentsMargins().right())     # vpravo stejná mezera jako mezi ikonou a textem
+            labs = [lb for lb in (lab, box.findChild(QLabel, "qt_msgbox_informativelabel")) if lb is not None and lb.isVisible()]
+            m = lay.contentsMargins(); sp = max(lay.verticalSpacing(), 6)
+            w = min(w, _DialogText.MAXBOX - x - pad - m.right())     # nejvýš tak široký jako Kontrola před vypálením
+            h = m.top()
+            for lb in labs:
+                lb.setContentsMargins(0, 0, pad, 0); lb.setMinimumWidth(w + pad)
+                h += lb.heightForWidth(w + pad) + sp
+            if icon is not None and icon.isVisible():
+                h = max(h, m.top() + icon.sizeHint().height() + sp)
+            cb = box.checkBox()
+            if cb is not None and cb.isVisible():
+                h += cb.sizeHint().height() + sp
+            bb = box.findChild(QWidget, "qt_msgbox_buttonbox")
+            h += sp + (bb.sizeHint().height() if bb is not None else 0) + m.bottom()   # nad tlačítky trochu víc místa
+            width = x + w + pad + m.right()
+            box.setMinimumSize(0, 0); box.setMaximumSize(16777215, 16777215)
+            box.setFixedSize(width, h)
+            box.setProperty("wantSize", box.size())
+        except RuntimeError:
+            pass                                        # dialog už je zavřený
+
+    def eventFilter(self, obj, e):
+        from PySide6.QtCore import QEvent
+        if e.type() == QEvent.Resize and isinstance(obj, QMessageBox):
+            want = obj.property("wantSize")             # Qt dialog občas zmenší zpět – vrátíme správnou velikost
+            if want is not None and e.size() != want:
+                QTimer.singleShot(0, lambda o=obj, s=want: o.setFixedSize(s) if o.size() != s else None)
+            return False
+        if e.type() == QEvent.Show and isinstance(obj, QMessageBox) and not obj.property("textFixed"):
+            obj.setProperty("textFixed", True)
+            labs = [obj.findChild(QLabel, n) for n in ("qt_msgbox_label", "qt_msgbox_informativelabel")]
+            labs = [lb for lb in labs if lb is not None and lb.text()]
+            w = self.MIN
+            for lb in labs:
+                lb.setText(self.fix(lb.text()))
+                f = lb.font()
+                if lb.objectName() == "qt_msgbox_label" and "<b>" in lb.text()[:4]:
+                    f.setBold(True)
+                fm = QFontMetrics(f)
+                w = max(w, fm.horizontalAdvance(self.first_line(lb.text())) + 6)
+                fn = QFont(lb.font()); fn.setBold("<b>" in lb.text())    # tučné části měřit tučně (raději širší)
+                for par in self.paragraphs(lb.text()):     # odstavec na jeden řádek, nebo rovnoměrně do více řádků
+                    pw = QFontMetrics(fn).horizontalAdvance(par) + 6
+                    rows = -(-pw // self.MAX)
+                    w = max(w, pw if rows == 1 else pw // rows + 40)
+            w = min(w, self.MAX)
+            for lb in labs:
+                lb.setWordWrap(True); lb.setMinimumWidth(w)
+            QTimer.singleShot(0, lambda o=obj, w=w: self._size(o, w))
+        return False
 
 
 class _NoTips(QObject):
@@ -388,12 +554,76 @@ def path_key(p):
     return os.path.normcase(os.path.normpath(p)) if p else p
 
 
+def _tag_ext():
+    from core import tags
+    return tags.TAG_EXT
+
+
+def space_ok(parent, folder, need, title, kind):
+    """Kontrola volného místa před záznamem / Remasteringem. Když místa nestačí, upozorní
+    a nechá uživatele rozhodnout. Vrací True = pokračovat."""
+    import shutil
+    from core.backup import fmt_size
+    d = os.path.abspath(folder or ".")
+    while d and not os.path.isdir(d):
+        up = os.path.dirname(d)
+        if up == d:
+            return True
+        d = up
+    try:
+        free = shutil.disk_usage(d).free
+    except OSError:
+        return True
+    if free >= need:
+        return True
+    drive = os.path.splitdrive(d)[0] or d
+    if kind == "rec":
+        text = tr("Na disku {d} zbývá jen {f} volného místa.\nZáznam se nemusí celý uložit. Uvolněte místo nebo zvolte jinou výstupní složku.",
+                  d=drive, f=fmt_size(free))
+    else:
+        text = tr("Na disku {d} zbývá jen {f} volného místa.\nRemastering potřebuje asi {n}. Uvolněte místo nebo zvolte jinou výstupní složku.",
+                  d=drive, f=fmt_size(free), n=fmt_size(need))
+    box = QMessageBox(QMessageBox.NoIcon, title, tr("Málo místa na disku"), QMessageBox.NoButton, parent)
+    box.setIconPixmap(glyph_icon(WARN_COLOR, "!").pixmap(40, 40))      # upozornění oranžově
+    box.setInformativeText(text)
+    go = box.addButton(tr("Přesto pokračovat"), QMessageBox.AcceptRole)
+    box.setDefaultButton(box.addButton(tr("Zrušit"), QMessageBox.RejectRole))
+    box.exec()
+    return box.clickedButton() is go
+
+
+def add_checked(page, paths, adder, existing, exts=AUDIO_EXT):
+    """Přidání skladeb uživatelem: skladby, které už v seznamu jsou, se znovu nepřidají
+    a ukáže se jedno souhrnné upozornění (ne okno za každý soubor)."""
+    have = {path_key(p) for p in existing()}
+    dup, new, seen = [], [], set()
+    for p in paths:
+        k = path_key(p)
+        if p.lower().endswith(exts) and k in have:
+            if k not in seen:
+                dup.append(p)
+        else:
+            new.append(p)
+        seen.add(k)
+    adder(new)
+    main = page.window()
+    if new and hasattr(main, "sync_add"):
+        main.sync_add(page, [p for p in new if p.lower().endswith(exts)])     # Synchronizovat záložky
+    if dup:
+        names = [os.path.basename(p) for p in dup]
+        more = len(names) - 8
+        lst = "\n".join(names[:8]) + (("\n" + tr("… a další ({n})", n=more)) if more > 0 else "")
+        txt = (tr("Skladba {name} už v seznamu je, znovu se nepřidala.", name=names[0]) if len(names) == 1
+               else tr("Tyto skladby už v seznamu jsou, znovu se nepřidaly ({n}):", n=len(names)) + "\n" + lst)
+        QMessageBox.information(page, tr("Skladba už v seznamu je") if len(names) == 1 else tr("Skladby už v seznamu jsou"), txt)
+
+
 def trash_files(parent, paths):
     """Po potvrzení přesune soubory do Koše. Vrátí (smazané, nesmazané názvy), nebo None při zrušení."""
     from PySide6.QtCore import QFile
     if not paths:
         return None
-    q = (tr("Smazat skladbu z disku?") + "\n\n" + os.path.splitext(os.path.basename(paths[0]))[0]
+    q = (tr("Smazat skladbu z disku?") + "\n" + os.path.splitext(os.path.basename(paths[0]))[0]
          if len(paths) == 1 else tr("Smazat {n} skladeb z disku?", n=len(paths)))
     box = QMessageBox(QMessageBox.Question, tr("Smazat z disku"), q, QMessageBox.Yes | QMessageBox.No, parent)
     box.setInformativeText(tr("Soubory se přesunou do Koše, odkud je lze obnovit."))
@@ -411,7 +641,7 @@ def trash_files(parent, paths):
         (gone.append(p) if ok else failed.append(os.path.basename(p)))
     if failed:
         QMessageBox.warning(parent, tr("Smazat z disku"),
-                            tr("Některé soubory nelze smazat:\n{files}", files="\n".join(failed)))
+                            tr("Tyto soubory nelze smazat:\n{files}", files="\n".join(failed)))
     return gone, failed
 
 
@@ -426,6 +656,9 @@ class ShutdownDialog(QMessageBox):
             if on_cancel:
                 on_cancel()
             return False
+        main = getattr(QApplication.instance(), "_main", None)
+        if main is not None:
+            main.save_state()          # před vypnutím uložit seznamy skladeb a protokoly
         power_off()
         return True
 
@@ -436,7 +669,7 @@ class ShutdownDialog(QMessageBox):
         self.button(QMessageBox.Ok).setText(tr("Vypnout hned"))
         self.button(QMessageBox.Cancel).setText(tr("Zrušit vypnutí"))
         self.setDefaultButton(QMessageBox.Cancel)
-        self.setStyleSheet("QLabel#qt_msgbox_label, QLabel#qt_msgbox_informativelabel { min-width: 320px; }")
+        self.setIconPixmap(glyph_icon(WARN_COLOR, "!").pixmap(40, 40))     # upozornění oranžově
         self.timer = QTimer(self); self.timer.timeout.connect(self._tick); self.timer.start(1000)
         self._text()
 
@@ -461,9 +694,13 @@ def power_off():
 HOT_DB = -6          # od této úrovně ukazatel plynule světlá až po 0 dBFS
 
 
-def hot_color(db):
-    """Barva ukazatele na dané úrovni: pod HOT_DB barva motivu, k 0 dBFS plynule světlejší."""
-    c = QColor(accent()); hi = c.lighter(175)
+RED_HOT = "#D93B2B"   # červená přebuzení (stejná jako vykřičník Přerušit zápis)
+
+
+def hot_color(db, red=False):
+    """Barva ukazatele na dané úrovni: pod HOT_DB barva motivu, k 0 dBFS plynule světlejší –
+    s indikací přebuzení (red=True) plynule do červené."""
+    c = QColor(accent()); hi = QColor(RED_HOT) if red else c.lighter(175)
     t = max(0.0, min(1.0, (db - HOT_DB) / -HOT_DB))
     return QColor.fromRgbF(c.redF() + (hi.redF() - c.redF()) * t, c.greenF() + (hi.greenF() - c.greenF()) * t,
                            c.blueF() + (hi.blueF() - c.blueF()) * t)
@@ -512,7 +749,7 @@ class StereoMeter(QWidget):
         for i, (name, db) in enumerate(chans):
             x = r.left() + i * (bw + gap)
             bar = QRectF(x, r.top() + top_h, bw, r.height() - top_h - bot_h)
-            paint_level(p, bar, db, True, pal)
+            paint_level(p, bar, db, True, pal, over=self.clip)
             if self.wide:
                 p.setPen(text)
                 p.drawText(QRectF(x, r.top(), bw, top_h), Qt.AlignCenter, f"{round(db)}")
@@ -631,6 +868,30 @@ class WaveView(QWidget):
 COMPARE = {}      # path_key(původní i remasterované) -> dvojice pro porovnání před/po
 
 
+class Eta:
+    """Odhad zbývajícího času podle dosavadního průběhu (0..1)."""
+
+    def __init__(self):
+        import time
+        self.t0 = time.monotonic()
+
+    def left(self, frac):
+        import time
+        el = time.monotonic() - self.t0
+        if frac is None or frac < 0.03 or el < 3:
+            return None                  # na začátku by byl odhad nespolehlivý
+        return max(0.0, el * (1 - frac) / frac)
+
+
+def eta_text(sec):
+    """„zbývá asi 4 min“ / „zbývá méně než minuta“ (nebo "" bez odhadu)."""
+    if sec is None:
+        return ""
+    if sec < 60:
+        return tr("zbývá méně než minuta")
+    return tr("zbývá asi {m} min", m=int(round(sec / 60)))
+
+
 def remember_pair(src, dst, r):
     """Po remasteringu: přehrávač pak umí přepínat mezi původní a remasterovanou skladbou."""
     pair = dict(src=src, dst=dst, lead=r.get("lead_trim") or 0.0,
@@ -686,19 +947,63 @@ def dbl_play(path, w):
     PlayerDialog.open(path, w)
 
 
+def clip_text(text, n=None):
+    """Texty s délkou úseku přehrávače (výchozí 6 s) podle Nastavení → Přehrávač."""
+    import re
+    n = PlayerDialog.clip_s() if n is None else n
+    text = re.sub(r"(?<![\d,.])6 (sekund|seconds|Sekunden|sekúnd)\b", f"{n} s", text)
+    return re.sub(r"(?<![\d,.])6 s\b", f"{n} s", text)
+
+
 class PlayerDialog(QWidget):
     """Malý přehrávač: posuvník, přehrát/pozastavit a poslech prvních / posledních 6 sekund
     (kontrola ticha na začátku a konci skladby). Jedno okno pro celou aplikaci."""
     _inst = None
-    CLIP = 6000          # ms
+
+    @property
+    def CLIP(self):
+        """Délka úseku začátku / konce v ms (Nastavení → Vzhled a chování → Přehrávač, 1–10 s)."""
+        return self.clip_s() * 1000
+
+    @staticmethod
+    def clip_s():
+        try:
+            return max(1, min(10, int(QSettings("Hudebnik", "Hudebnik").value("player/clip_s", 6))))
+        except (TypeError, ValueError):
+            return 6
 
     @classmethod
     def open(cls, path, parent=None):
-        if cls._inst is None:
+        first = cls._inst is None
+        if first:
             cls._inst = cls(parent.window() if parent else None)
         cls._inst.load(path)
+        if first:
+            cls._inst._restore_pos()
         cls._inst.show(); cls._inst.raise_(); cls._inst.activateWindow()
         return cls._inst
+
+    def _restore_pos(self):
+        """Přehrávač se otevře tam, kde byl naposledy (jen když je to místo na některé obrazovce vidět)."""
+        try:
+            x, y = (int(v) for v in str(QSettings("Hudebnik", "Hudebnik").value("player/pos", "")).split(","))
+        except ValueError:
+            return
+        from PySide6.QtCore import QRect
+        r = QRect(x, y, max(self.width(), 200), 60)
+        if any(sc.availableGeometry().intersects(r) for sc in QApplication.screens()):
+            self.move(x, y)
+
+    def moveEvent(self, e):
+        super().moveEvent(e)
+        if self.isVisible():
+            QSettings("Hudebnik", "Hudebnik").setValue("player/pos", f"{self.x()},{self.y()}")
+
+    def clip_changed(self):
+        """Nová délka úseku z Nastavení: popisky tlačítek a nápověda."""
+        n = self.clip_s()
+        self.bfirst.setText(tr("Prvních {n} s", n=n)); self.blast.setText(tr("Posledních {n} s", n=n))
+        self.keys_changed()
 
     def __init__(self, parent=None):
         from PySide6.QtMultimedia import QMediaPlayer, QAudioOutput
@@ -736,8 +1041,9 @@ class PlayerDialog(QWidget):
         row = QHBoxLayout(); row.addWidget(self.slider, 1); row.addWidget(self.time)
         lay.addLayout(row)
         self.bplay = QPushButton(); self.bplay.clicked.connect(self.toggle)
-        self.bfirst = QPushButton(tr("Prvních 6 s")); self.bfirst.clicked.connect(self.play_first)
-        self.blast = QPushButton(tr("Posledních 6 s")); self.blast.clicked.connect(self.play_last)
+        n = self.clip_s()
+        self.bfirst = QPushButton(tr("Prvních {n} s", n=n)); self.bfirst.clicked.connect(self.play_first)
+        self.blast = QPushButton(tr("Posledních {n} s", n=n)); self.blast.clicked.connect(self.play_last)
         # se zapnutým Opakovat zůstane tlačítko začátku / konce svítit a úsek se přehrává dokola
         self.loop = None
         self.last_clip = None       # naposledy pouštěný úsek – Opakovat zapnuté až potom ho také roztočí dokola
@@ -773,7 +1079,10 @@ class PlayerDialog(QWidget):
         # stejné šířky tlačítek v každém stavu: rozsvícené tlačítko smyčky má jiný vnitřní okraj,
         # proto se šířky neřídí obsahem tlačítek, ale jen poměrem 1 : 2 : 1 (s pevnou nejmenší šířkou)
         from PySide6.QtWidgets import QSizePolicy
-        side = max(self.bfirst.sizeHint().width(), self.blast.sizeHint().width())
+        # šířka i pro nejdelší možný popisek (10 s), aby se tlačítka po změně v Nastavení nerozšiřovala
+        fm0 = self.bfirst.fontMetrics()
+        pad = self.blast.sizeHint().width() - fm0.horizontalAdvance(self.blast.text())
+        side = max(fm0.horizontalAdvance(tr("Prvních {n} s", n=10)), fm0.horizontalAdvance(tr("Posledních {n} s", n=10))) + pad
         extra = self.bplay.sizeHint().width() - self.bplay.fontMetrics().horizontalAdvance(self.bplay.text())
         play = max(self.bplay.fontMetrics().horizontalAdvance(t) for t in (tr("Přehrát"), tr("Pozastavit"))) + extra
         for b, w in ((self.bfirst, side), (self.blast, side), (self.bplay, play)):
@@ -992,10 +1301,10 @@ class PlayerDialog(QWidget):
     def keys_changed(self):
         """Po změně kláves v Nastavení: nápověda a popisky tlačítek ukazují aktuální klávesy."""
         from core import shortcuts as sc
-        self.keys_help.setToolTip(bubble("*" + tr("Klávesové zkratky přehrávače") + "*\n" + sc.help_lines(sc.PLAYER)
+        self.keys_help.setToolTip(bubble(no_orphans(clip_text("*" + tr("Klávesové zkratky přehrávače") + "*\n" + sc.help_lines(sc.PLAYER)
                                          + "\n\n" + tr("Začátek nebo konec skladby se přehrává dokola, když zapnete *Opakovat* a stisknete *Prvních 6 s* nebo *Posledních 6 s*. Na pořadí nezáleží, *Opakovat* můžete zapnout i až během přehrávání úseku. Tlačítko úseku pak svítí, dokud ho znovu nestisknete nebo nevypnete *Opakovat*.")
-                                         + "\n\n" + tr("*Hlasitost* a *Opakovat* si přehrávač pamatuje i po zavření.")
-                                         + "\n" + tr("Klávesy si můžete změnit v Nastavení → Klávesové zkratky.")))
+                                         + "\n\n" + tr("*Hlasitost*, *Opakovat* a umístění okna si přehrávač pamatuje i po zavření.")
+                                         + " " + tr("Klávesy si můžete změnit v Nastavení → Klávesové zkratky.")))))
         self.bplay.setToolTip(tr("Přehrát / pozastavit") + f" ({sc.pretty(sc.key('play'))})")
         self.bfirst.setToolTip(tr("Přehraje začátek skladby – kontrola ticha na začátku") + f" ({sc.pretty(sc.key('first'))})")
         self.blast.setToolTip(tr("Přehraje konec skladby – kontrola ticha na konci") + f" ({sc.pretty(sc.key('last'))})")
@@ -1053,12 +1362,13 @@ def files_menu(parent, view, pos, paths, remove, delete, play=None, extra=()):
     menu.addAction(tr("Otevřít složku"), lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(os.path.dirname(paths[0]))))
     menu.addSeparator()
     from core import shortcuts as sc
-    menu.addAction(tr("Odebrat ze seznamu") + "\t" + sc.pretty(sc.key("remove")), remove)
-    menu.addAction(tr("Smazat z disku…") + "\t" + sc.pretty(sc.key("delete")), delete)
+    locked = getattr(view, "_locked", False)        # během práce na záložce se seznam nemění
+    menu.addAction(tr("Odebrat ze seznamu") + "\t" + sc.pretty(sc.key("remove")), remove).setEnabled(not locked)
+    menu.addAction(tr("Smazat z disku…") + "\t" + sc.pretty(sc.key("delete")), delete).setEnabled(not locked)
     undo = getattr(view, "_undo", None)
     if undo is not None:
         a = menu.addAction(tr("Vrátit zpět") + "\t" + sc.pretty(sc.key("undo")), undo.undo)
-        a.setEnabled(bool(undo.stack))
+        a.setEnabled(bool(undo.stack) and not locked)
     parent._menu = menu
     menu.popup(view.viewport().mapToGlobal(pos))
     return menu
@@ -1086,6 +1396,9 @@ def order_tip(w, before=""):
 
 def refresh_key_tips(root):
     _NoTips.apply()
+    _DialogText.apply()
+    if isinstance(root, QMainWindow):
+        _InsertKey.bind(root)            # nová klávesa pro přidání skladeb i jako zkratka okna
     for w in root.findChildren(QWidget):
         a = w.property("keyAction")
         if a:
@@ -1147,9 +1460,13 @@ class RecordTab(QWidget):
         self.nodupes = QCheckBox(tr("Přeskočit už nahrané skladby"))
         self.nodupes.setChecked(self.s.value("rec/nodupes", "true") == "true")
         self.nodupes.toggled.connect(lambda on: self.s.setValue("rec/nodupes", "true" if on else "false"))
-        gap = QWidget(); gap.setFixedWidth(18)
+        gap = QWidget(); gap.setFixedWidth(18); gap2 = QWidget(); gap2.setFixedWidth(18)
+        # zastavit, když začne hrát skladba jiného interpreta (např. doporučené skladby po dohrání alba)
+        self.other_artist = QCheckBox(tr("Zastavit záznam jiného interpreta"))
+        self.other_artist.setChecked(self.s.value("rec/other_artist", "false") == "true")
+        self.other_artist.toggled.connect(lambda on: self.s.setValue("rec/other_artist", "true" if on else "false"))
         stop_row = hrow(self.autostop, self.autostop_s, QLabel(tr("ticha")), help_button("autostop"),
-                        gap, self.nodupes, help_button("nodupes"))
+                        gap, self.nodupes, help_button("nodupes"), gap2, self.other_artist, help_button("other_artist"))
         stop_row.addStretch(1)
         form.addRow("", stop_row)
         lay.addLayout(form)
@@ -1204,6 +1521,12 @@ class RecordTab(QWidget):
         h.addWidget(side_w)
         bus.saved.connect(self._add_saved)
         self.rec_row = RecordingRow(self.files)          # řádek právě nahrávané skladby s pulzující tečkou
+        # prázdný seznam: jak začít; po zahájení záznamu text zmizí a přibývají nahrané skladby
+        self.files._empty_hint = _EmptyHint(
+            self.files, False, "Zahajte záznam tlačítkem výše.\nPoté spusťte přehrávání v aplikaci, ze které chcete "
+            "nahrávat zvuk. Nahrávka začne až s prvním tónem, ticho nahráno nebude.\n\nPokud nahráváte jen z aplikace Spotify, "
+            "je potřeba nejprve Spotify otevřít, zde zahájit záznam a pak spustit přehrávání ve Spotify.",
+            lambda: getattr(self, "rec", None) is not None or not self.bstart.isEnabled())
         bus.recording.connect(self.rec_row.set_title)
         self.log = LogBox("rec")
         # ukazatel úrovně svisle vlevo nebo vpravo podél seznamu i protokolu, tloušťkou jako dřív vodorovný
@@ -1220,9 +1543,20 @@ class RecordTab(QWidget):
         self._lr_in, self._lr_shown = [-60.0, -60.0], [-60.0, -60.0]
         bus.levels.connect(self._levels_in)
         self._lvl_timer = QTimer(self); self._lvl_timer.timeout.connect(self._level_tick); self._lvl_timer.start(40)
-        bus.now.connect(self.now.setText)
+        bus.now.connect(self._set_now)
         bus.silence_stop.connect(lambda: self.stop(complete=True))
+        bus.artist_stop.connect(lambda: self.stop())          # rozehraná skladba jiného interpreta se neuloží
+        # celkový čas v záhlaví běží každou sekundu (uložené skladby + právě nahrávaná)
+        self._time_timer = QTimer(self); self._time_timer.setInterval(1000); self._time_timer.timeout.connect(self._banner)
         self.set_meter_mode()
+
+    def _set_now(self, text):
+        """Právě hrající skladba nad tlačítky; ikonka přehrávání v barvě vzhledu."""
+        from html import escape
+        if text.startswith("▶ "):
+            self.now.setText(f"<span style='color:{accent()};'>▶</span> {escape(text[2:])}")
+        else:
+            self.now.setText(escape(text))
 
     def _level_in(self, d):
         if d > 0.0:
@@ -1270,6 +1604,8 @@ class RecordTab(QWidget):
         # přebuzení: barva ukazatele zůstává (světlejší je jen konec kolem 0 dBFS), jen popisek
         self.hmeter.setFormat(tr("%v dBFS – přebuzení") if on else "%v dBFS")
         self.side_meter.set_clip(on)
+        self.hmeter.over = self.meter.over = on          # s indikací přebuzení konec ukazatele svítí červeně
+        self.hmeter.update(); self.meter.update()
 
     def set_meter_mode(self, under_tabs=None):
         """Ukazatel úrovně vodorovně nad seznamem, nebo svisle vlevo / vpravo podél seznamu (Nastavení);
@@ -1328,10 +1664,22 @@ class RecordTab(QWidget):
     def _add_saved(self, path):
         if path and os.path.exists(path):
             self.files.addItem(path)
-            self.files.scrollToBottom()
+            self._follow()
+            QTimer.singleShot(0, self._follow)        # i po dokončení rozvržení (posuvník se ukáže hned)
+
+    def _follow(self):
+        """Seznam vždy ukáže nově nahrávanou skladbu – i když byl odrolovaný jinam; posuvník se hned přepočítá."""
+        self.files.updateGeometries()
+        self.files.scrollToBottom()
+        self.rec_row._place()
 
     def start(self):
         from core.recorder import Recorder
+        from core import sounds
+        # zvuk zahájení záznamu dohraje ještě před spuštěním nahrávání – do záznamu se nedostane
+        if not space_ok(self, self.out.text(), 1_000_000_000, tr("Záznam"), "rec"):
+            return
+        sounds.play(sounds.resolve(self.s.value("notify/rec_start", sounds.DEFAULTS["rec_start"])), wait=True)
         self.s.setValue("rec/out", self.out.text())
         say = lambda t: self.bus.log.emit("rec", t)
         self.rec = Recorder(self.out.text(), self.album.text(), self.year.text(), self.genre.text(),
@@ -1349,7 +1697,9 @@ class RecordTab(QWidget):
                             skip_dupes=self.nodupes.isChecked(),
                             skip_ads=self.s.value("rec/skip_ads", "false") == "true",
                             stop_after_silence=self.autostop_s.value() if self.autostop.isChecked() else 0,
-                            on_silence_stop=self.bus.silence_stop.emit)
+                            on_silence_stop=self.bus.silence_stop.emit,
+                            stop_other_artist=self.other_artist.isChecked(),
+                            on_artist_stop=self.bus.artist_stop.emit)
         self.saved = 0
         self.frac = None
         try:
@@ -1358,10 +1708,31 @@ class RecordTab(QWidget):
             self.rec = None
             self.bus.status.emit("rec", "", None, "normal")     # Recorder už stihl ohlásit „Nahrávám…“
             self.bus.now.emit(tr("Nehraje"))
-            QMessageBox.critical(self, tr("Záznam"), tr("Záznam nelze spustit:\n{e}", e=e))
+            msg = str(e)
+            if not msg.startswith(tr("Záznam nelze spustit")):          # neznámá chyba – s úvodní větou
+                msg = tr("Záznam nelze spustit:\n{e}", e=e)
+            def rich(t):                                     # tučné názvy voleb → formátovaný text, odstavce s mezerou
+                if "<b>" not in t:
+                    return t
+                pars = [q.replace("\n", "<br>") for q in t.split("\n\n")]
+                return "".join(f"<p style='margin:0 0 {0 if i == len(pars) - 1 else 8}px 0'>{q}</p>"
+                               for i, q in enumerate(pars))
+            head, _, rest = msg.partition("\n\n")
+            if "\n" in head and "<b>" in msg:              # „Záznam nelze spustit.“ zvlášť, vysvětlení odsazené pod ním
+                head, _, first = head.partition("\n")
+                rest = first + ("\n\n" + rest if rest else "")
+            box = QMessageBox(QMessageBox.Critical, tr("Záznam"), rich(head), QMessageBox.Ok, self)
+            if rest:
+                box.setInformativeText(rich(rest))           # doplňující text pod hlavním
+            box.exec()
             return
         self.bstart.setEnabled(False); self.bstop.setEnabled(True)
+        if self.s.value("rec/auto_quiet", "false") == "true":
+            say(tr("Přebuzené skladby budou automaticky ztišené. Ztišení je povolené v nastavení záznamu."))
+        self.saved_secs = 0.0
+        self._time_timer.start()
         self.bus.busy.emit("rec", True)
+        self.files._empty_hint.refresh()
         self._banner()
 
     def source(self):
@@ -1377,6 +1748,7 @@ class RecordTab(QWidget):
 
     def _saved(self, path):
         self.saved += 1
+        self.saved_secs = getattr(self, "saved_secs", 0.0) + (track_seconds(path) or 0.0)
         self.bus.saved.emit(path)
         self._banner()
 
@@ -1385,14 +1757,27 @@ class RecordTab(QWidget):
             self.frac = frac
             self._banner()
 
+    def total_time(self):
+        """Celkový čas: uložené skladby + právě nahrávaná skladba (běží v reálném čase)."""
+        import time
+        t = getattr(self, "saved_secs", 0.0)
+        if self.rec_row.title:
+            t += time.monotonic() - getattr(self.rec_row, "since", time.monotonic())
+        t = int(t)
+        return f"{t // 3600}:{t // 60 % 60:02d}:{t % 60:02d}" if t >= 3600 else f"{t // 60}:{t % 60:02d}"
+
     def _banner(self):
+        if self.rec is None:
+            return
         self.bus.status.emit("rec", tr("Nahrávám: {now}   ·   uloženo skladeb: {n}",
-                                       now=getattr(self, 'now_text', ''), n=self.saved), getattr(self, "frac", None), "normal")
+                                       now=getattr(self, 'now_text', ''), n=self.saved)
+                             + "   ·   " + tr("Celkový čas: {t}", t=self.total_time()), getattr(self, "frac", None), "normal")
 
     def stop(self, complete=False):
         """complete=True: zastaveno samo po tichu – poslední skladba dohrála celá."""
         self.bstop.setEnabled(False)
         rec, self.rec = self.rec, None
+        self._time_timer.stop()
         self.bus.recording.emit("")          # rozpracovaná skladba se ukládá – řádek „Nahrává se…“ zmizí
         if rec:
             self._stopped = rec       # číslo další skladby se převezme až po uložení poslední (viz finished)
@@ -1406,6 +1791,7 @@ class RecordTab(QWidget):
             self.start_no.setValue(rec.number)
         self.bstart.setEnabled(True)
         self.bus.busy.emit("rec", False)
+        self.files._empty_hint.refresh()
         self.bus.status.emit("rec", tr("Záznam ukončen – uloženo skladeb: {n}", n=self.saved), None, "done")
         self.bus.notify.emit("rec")
         if self.shutdown.isChecked():
@@ -1498,12 +1884,52 @@ class RemasterTab(QWidget):
         self.log = LogBox("rm")
         lay.addWidget(self.log, 1)
         bus.progress.connect(self.on_progress)
+        bus.rm_track.connect(self._track_state)
 
     def add_paths(self, paths):
+        """Přidá skladby; vrátí ty, které už byly remasterované: [(cesta, "remastered" / "earlier", popis)]."""
+        from core import backup
         have = {self.files.item(i).text() for i in range(self.files.count())}
+        flagged = []
         for p in sorted(paths):
             if p.lower().endswith(AUDIO_EXT) and p not in have:
                 self.files.addItem(p)
+                it = self.files.item(self.files.count() - 1)
+                mark = backup.read_mark(p)
+                if mark:
+                    can = backup.original_of(mark) is not None
+                    tip = (tr("Remasterováno {d}. Do původní podoby ji vrátíte pravým tlačítkem myši → Vrátit do původní podoby.",
+                              d=fmt_date(mark["date"])) if can
+                           else tr("Remasterováno {d}. Záloha původní skladby není k dispozici.", d=fmt_date(mark["date"])))
+                    apply_mark(it, "remastered", tip); it.setData(ICON_KIND, "restore")
+                    flagged.append((p, "remastered", can))
+                    continue
+                h = backup.history_of(self.s, p)
+                if h:
+                    apply_mark(it, "earlier", tr("Už byla remasterována {d} do {path}.", d=fmt_date(h[0]), path=h[1]))
+                    flagged.append((p, "earlier", False))
+        return flagged
+
+    def backup_dir(self):
+        return self.s.value("rm/backup_dir", "") or os.path.join(os.path.expanduser("~"), "Music", "Re-Master zálohy")
+
+    def _user_add(self, paths):
+        """Přidání skladeb uživatelem: upozorní na skladby, které už byly remasterované."""
+        flagged = self.add_paths(paths)
+        if not flagged:
+            return
+        rem = [p for p, k, _ in flagged if k == "remastered"]
+        ear = [p for p, k, _ in flagged if k == "earlier"]
+        parts = []
+        if rem:
+            parts.append((tr("Skladba {name} už byla remasterována.", name=os.path.basename(rem[0])) if len(rem) == 1
+                          else tr("{n} z přidaných skladeb už byly remasterované.", n=len(rem)))
+                         + "\n" + tr("Jsou v seznamu označené ikonou ↺. Do původní podoby je vrátíte pravým tlačítkem myši → Vrátit do původní podoby."))
+        if ear:
+            parts.append(tr("Skladba {name} už byla dříve remasterována – je označená zelenou fajfkou.", name=os.path.basename(ear[0]))
+                         if len(ear) == 1 else
+                         tr("{n} z přidaných skladeb už byly dříve remasterované – jsou označené zelenou fajfkou.", n=len(ear)))
+        QMessageBox.information(self, tr("Remastering"), "\n\n".join(parts))
 
     def forget(self, paths):
         """Skladby odebrané nebo smazané na záložce Záznam zmizí i odsud."""
@@ -1522,8 +1948,64 @@ class RemasterTab(QWidget):
         return [it.text() for it in self.files.selectedItems()]
 
     def _files_menu(self, pos):
+        from core import backup
         paths = self._sel_paths()
-        files_menu(self, self.files, pos, paths, self.remove, self.delete_files)
+        can = [p for p in paths if backup.original_of(backup.read_mark(p))]
+        extra = [(tr("Vrátit do původní podoby"), lambda: self.revert(can), bool(can) and not getattr(self.files, "_locked", False))]
+        files_menu(self, self.files, pos, paths, self.remove, self.delete_files, extra=extra)
+
+    def revert(self, paths):
+        """Vrátí remasterované skladby do původní podoby ze zálohy (nebo z původního souboru, pokud ještě existuje)."""
+        import shutil
+        from core import backup
+        from PySide6.QtCore import QFile
+        if not paths:
+            return
+        q = (tr("Vrátit skladbu {name} do původní podoby?", name=os.path.basename(paths[0])) if len(paths) == 1
+             else tr("Vrátit {n} skladeb do původní podoby?", n=len(paths)))
+        box = QMessageBox(QMessageBox.Question, tr("Vrátit do původní podoby"), q, QMessageBox.Yes | QMessageBox.No, self)
+        box.setInformativeText(tr("Remasterovaná verze se nahradí původní skladbou."))
+        if box.exec() != QMessageBox.Yes:
+            return
+        PlayerDialog.forget(paths)
+        ok = 0
+        for p in paths:
+            mark = backup.read_mark(p)
+            orig = backup.original_of(mark)
+            if not orig:
+                continue
+            try:
+                ext_o, ext_p = os.path.splitext(orig)[1].lower(), os.path.splitext(p)[1].lower()
+                new = p
+                if ext_o != ext_p:                      # jiný formát: původní skladba vedle, remasterovaná do Koše
+                    stem = os.path.splitext(p)[0]; new, i = stem + ext_o, 2
+                    while os.path.exists(new):
+                        new = f"{stem} ({i}){ext_o}"; i += 1
+                shutil.copyfile(orig, new)
+                backup.clear_mark(new)
+                if new != p:
+                    QFile.moveToTrash(p)
+                for r in range(self.files.count()):
+                    it = self.files.item(r)
+                    if path_key(it.text()) == path_key(p):
+                        if isinstance(it, _PathItem):
+                            it.path = new
+                            QTableWidgetItem.setText(it, os.path.splitext(os.path.basename(new))[0])
+                        it.setIcon(QIcon()); it.setToolTip(new); it.setData(MARK, None); it.setData(ICON_KIND, None)
+                        if self.files.item(r, 4) is not None:
+                            self.files.item(r, 4).setText(new)
+                        for c in (2, 3):
+                            x = self.files.item(r, c)
+                            if x is not None:
+                                x.setData(KEEP_LEVELS, None); x.setText("…"); x.setToolTip("")
+                        Levels.get().measure(new)
+                ok += 1
+                self.bus.log.emit("rm", tr("{name}: vráceno do původní podoby.", name=os.path.basename(new)))
+            except OSError as e:
+                self.bus.log.emit("rm", tr("{name}: CHYBA – {e}", name=os.path.basename(p), e=e))
+        if ok < len(paths):
+            QMessageBox.warning(self, tr("Vrátit do původní podoby"),
+                                tr("Některé skladby nešly vrátit – záloha ani původní soubor už neexistují."))
 
     def delete_files(self):
         res = trash_files(self, self._sel_paths())
@@ -1532,9 +2014,12 @@ class RemasterTab(QWidget):
             self.bus.log.emit("rm", tr("Smazáno do Koše: {n} skladeb", n=len(res[0])))
             self.bus.deleted.emit(res[0])
 
+    def _rm_paths(self):
+        return [self.files.item(i).text() for i in range(self.files.count())]
+
     def _drop_paths(self, paths):
         """Přetažené skladby; výstupní složka jako u Přidat složku… (pokud ještě není zvolená)."""
-        self.add_paths(paths)
+        add_checked(self, paths, self._user_add, self._rm_paths)
         if paths and not self.out.text():
             self.out.setText(os.path.join(os.path.dirname(paths[0]), "remastered"))
 
@@ -1548,13 +2033,13 @@ class RemasterTab(QWidget):
         fs, _ = QFileDialog.getOpenFileNames(self, tr("Skladby"), last_dir("rm_src", last_dir("rm_files")), tr("Zvuk (*.flac *.wav *.mp3 *.ogg *.m4a *.aiff)"))
         if fs:
             remember_dir("rm_src", fs[0])
-        self.add_paths(fs)
+        add_checked(self, fs, self._user_add, self._rm_paths)
 
     def add_folder(self):
         d = QFileDialog.getExistingDirectory(self, tr("Složka se skladbami"), folder_start("rm"))
         if d:
             remember_dir("rm_src", d)
-            self.add_paths([os.path.join(d, f) for f in os.listdir(d)])
+            add_checked(self, [os.path.join(d, f) for f in os.listdir(d)], self._user_add, self._rm_paths)
             if not self.out.text():
                 self.out.setText(os.path.join(d, "remastered"))
 
@@ -1625,11 +2110,12 @@ class RemasterTab(QWidget):
                 if tail > TAIL:
                     parts.append(tr("na konci {s} s", s=num1(tail)))
                 txt = tr("Ticho {where}", where=" · ".join(parts))
-                it.setIcon(icon); it.setToolTip(txt); it.setData(ICON_KIND, None)
+                it.setIcon(icon); it.setToolTip(txt); it.setData(ICON_KIND, None); it.setData(MARK, "silence_warn")
                 self.bus.log.emit("rm", f"{name}: {txt}")
             else:
                 it.setIcon(ok_icon()); it.setToolTip(tr("Začátek i konec bez zbytečného ticha."))
                 it.setData(ICON_KIND, "ok")          # po změně vzhledu se fajfka přebarví
+                it.setData(MARK, "silence_ok")
         n = len(self.silence)
         self.bar.setRange(0, max(1, n)); self.bar.setValue(max(1, n))
         txt = (tr("Kontrola ticha: {bad} z {n} skladeb má delší ticho – při remasteringu ho odstraní volba Automaticky oříznout ticho.", bad=bad, n=n)
@@ -1654,10 +2140,76 @@ class RemasterTab(QWidget):
             return
         self.bar.setRange(0, n); self.bar.setValue(i - 1 if name else i)
         if name:
-            txt = (tr("Kontroluji ticho {i}/{n}: {name}", i=i, n=n, name=name) if self.checking
-                   else tr("Zpracovávám {i}/{n}: {name} (zbývá {left})", i=i, n=n, name=name, left=n - i))
+            if self.checking:
+                txt = tr("Kontroluji ticho {i}/{n}: {name}", i=i, n=n, name=name)
+            else:
+                txt = tr("Remasteruji {i}/{n}: {name}", i=i, n=n, name=name)
+                e = getattr(self, "_eta", None)
+                left = eta_text(e["eta"].left(e["done"] / e["total"])) if e else ""
+                if left:
+                    txt += " · " + left
             self.status.setText(txt)
             self.bus.status.emit("rm", txt, (i - 1) / n, "normal")
+
+    def _track_state(self, src, state, r):
+        """Průběžně v seznamu: právě zpracovávaná skladba tučně s ikonou průběhu, hotové se zelenou fajfkou
+        a s novou hlasitostí a špičkou (původní hodnoty v bublině)."""
+        e = getattr(self, "_eta", None)
+        key = path_key(src)
+        row = next((i for i in range(self.files.count()) if path_key(self.files.item(i).text()) == key), None)
+        if state == "working" and e is not None:
+            e["cur"] = key
+            if not getattr(self, "_work_timer", None):
+                self._work_timer = QTimer(self); self._work_timer.setInterval(500)
+                self._work_timer.timeout.connect(self._work_tick)
+            e["t_cur"] = __import__("time").monotonic()
+            self._work_timer.start()
+        elif e is not None:
+            e["done"] += e["secs"].get(key, 180)
+            e["cur"] = None
+            if getattr(self, "_work_timer", None):
+                self._work_timer.stop()
+        if row is None:
+            return
+        it = self.files.item(row)
+        f = it.font(); f.setBold(state == "working")
+        for c in range(self.files.columnCount()):
+            x = self.files.item(row, c)
+            if x is not None:
+                x.setFont(f)
+        if state == "working":
+            it.setIcon(work_icon(0.0)); it.setData(ICON_KIND, None)
+        elif state == "done" and r:
+            from core import backup
+            backup.history_add(self.s, r.get("src") or src, r["dst"])      # při dalším přidání upozorní
+            it.setIcon(done_icon()); it.setData(ICON_KIND, None); it.setData(MARK, "done")
+            it.setToolTip(tr("Hotovo – remasterováno do {path}.", path=r["dst"]))
+            num = lambda v: f"{0.0 if abs(v) < 0.05 else v:.1f}".replace("-", "−").replace(".", ",")
+            for c, v, unit in ((2, r.get("lufs"), "LUFS"), (3, r.get("peak"), "dBFS")):
+                x = self.files.item(row, c)
+                if x is None or v is None:
+                    continue
+                old = x.text()
+                x.setText(num(v)); x.setForeground(self.files.palette().color(QPalette.Text)); x.setData(KEEP_LEVELS, True)
+                if old and old != "…":
+                    x.setToolTip(bubble(tr("Před remasteringem: {v} {u}", v=old, u=unit)))
+        else:
+            it.setIcon(QIcon())
+
+    def _work_tick(self):
+        """Ikona právě zpracovávané skladby se plní podle odhadu průběhu."""
+        e = getattr(self, "_eta", None)
+        if not e or not e.get("cur"):
+            return
+        import time
+        el = time.monotonic() - e["t_cur"]
+        rate = e["done"] / max(1e-6, time.monotonic() - e["eta"].t0 - el) if e["done"] else None
+        need = e["secs"].get(e["cur"], 180) / rate if rate else 60.0
+        frac = min(0.95, el / max(1.0, need))
+        for i in range(self.files.count()):
+            if path_key(self.files.item(i).text()) == e["cur"]:
+                self.files.item(i).setIcon(work_icon(frac))
+                break
 
     def stop(self):
         self.cancel.set()
@@ -1682,6 +2234,13 @@ class RemasterTab(QWidget):
         if self.match.isChecked() and not os.path.isfile(ref):
             QMessageBox.warning(self, tr("Remastering"), tr("Vyberte referenční skladbu (nebo vypněte úpravu zvuku)."))
             return
+        fmt_i = self.bits.currentIndex()
+        size = sum(os.path.getsize(f) for f in files if os.path.isfile(f))
+        need = size * (1.0, 1.5, 0.3, 1.3)[fmt_i]         # odhad podle velikosti zdrojových skladeb
+        if self.s.value("rm/backup", "false") == "true":
+            need += size                        # zálohy původních skladeb
+        if not space_ok(self, out, int(need) + 50_000_000, tr("Remastering"), "rm"):
+            return
         self.s.setValue("rm/out", out); self.s.setValue("rm/lufs", self.lufs.value())
         self.s.setValue("rm/norm", "true" if self.norm.isChecked() else "false")
         self.s.setValue("rm/ceiling", self.ceiling.value())
@@ -1700,6 +2259,12 @@ class RemasterTab(QWidget):
         self.produced = []
         self.gone = set()
         gone = self.gone
+        # odhad zbývajícího času podle délky skladeb (dlouhé skladby trvají déle)
+        secs = {}
+        for r_ in range(self.files.count()):
+            secs[path_key(self.files.item(r_).text())] = parse_time(self.files.item(r_, 1).text()) or 180
+        self._eta = dict(eta=Eta(), total=sum(secs.get(path_key(f), 180) for f in files) or 1, done=0.0, secs=secs,
+                         cur=None)
 
         norm = lambda p: os.path.normcase(os.path.abspath(p))
         sources = {norm(f) for f in files}
@@ -1716,8 +2281,11 @@ class RemasterTab(QWidget):
             used.update(norm(cand + e) for e in exts)
             return cand
 
+        bk_dir = self.backup_dir() if self.s.value("rm/backup", "false") == "true" else None
+
         def job():
             from core.remaster import remaster_file
+            from core import backup
             os.makedirs(out, exist_ok=True)
             done = 0
             for i, f in enumerate(files, 1):
@@ -1726,11 +2294,25 @@ class RemasterTab(QWidget):
                 if path_key(f) in gone:
                     continue        # mezitím odebraná ze seznamu
                 name = os.path.basename(f)
+                bus.rm_track.emit(f, "working", None)
                 bus.progress.emit("rm", i, len(files), name)
                 base = target(name)
                 dst = base + (".mp3" if fmt == "mp3" else ".flac")
                 try:
+                    bk = None
+                    if bk_dir:
+                        try:
+                            bk = backup.make_backup(f, bk_dir)           # záloha původní skladby
+                        except OSError as e:
+                            bus.log.emit("rm", tr("{name}: zálohu se nepodařilo vytvořit – {e}", name=name, e=e))
+                    mark = backup.read_mark(f)                            # opakovaný remastering: původní zdroj zůstane
+                    orig_src = (mark or {}).get("source") or f
+                    if mark and not bk:
+                        bk = mark.get("backup") or None
                     r = remaster_file(f, dst, mp3_dst=base + ".mp3" if fmt == "flac+mp3" else None, **opts)
+                    for out_p in (dst, base + ".mp3" if fmt == "flac+mp3" else None):
+                        if out_p:
+                            backup.write_mark(out_p, orig_src, bk)       # značka v souboru – pozná se i po přesunu
                     msg = tr("{name}: {lufs} LUFS, špička {peak} dBFS, ticho −{lead} s / −{tail} s",
                              name=name, lufs=r['lufs'], peak=r['peak'], lead=r['lead_trim'], tail=r['tail_trim'])
                     if r["quieter_by"]:
@@ -1739,8 +2321,10 @@ class RemasterTab(QWidget):
                     remember_pair(f, dst, r)
                     self.produced.append((f, dst))
                     done += 1
+                    bus.rm_track.emit(f, "done", dict(r, dst=dst, src=orig_src))
                 except Exception as e:
                     bus.log.emit("rm", tr("{name}: CHYBA – {e}", name=name, e=e))
+                    bus.rm_track.emit(f, "error", None)
             self.result = (done, len(files), cancel.is_set())
         run_bg(job, bus, "rm")
 
@@ -1765,7 +2349,7 @@ class RemasterTab(QWidget):
             it = self.files.item(r)
             dst = next((d for s_, d in getattr(self, "produced", []) if s_ == it.text() and os.path.isfile(d)), None)
             if dst:
-                it.setIcon(done_icon())
+                it.setIcon(done_icon()); it.setData(MARK, "done")
                 it.setToolTip(tr("Hotovo – remasterováno do {path}.", path=dst))
         if out:
             self.bus.remastered.emit(out)
@@ -1838,6 +2422,9 @@ class _FileDrops(QObject):
     def eventFilter(self, obj, e):
         from PySide6.QtCore import QEvent
         t = e.type()
+        if t in (QEvent.DragEnter, QEvent.DragMove, QEvent.Drop) and getattr(self.page, "_locked", False) \
+                and e.source() is None:
+            e.ignore(); return True              # během práce na záložce se nic nepřidává
         if t in (QEvent.DragEnter, QEvent.DragMove):
             if e.source() is not None:           # přetahování uvnitř aplikace (pořadí v seznamu) neřešíme
                 return False
@@ -1871,10 +2458,11 @@ class _FileDrops(QObject):
 class _EmptyHint(QObject):
     """Šedý popisek uprostřed prázdného seznamu: jak do něj skladby dostat."""
 
-    def __init__(self, view, cover):
+    def __init__(self, view, cover, text=None, hide_when=None):
         super().__init__(view)
         from PySide6.QtWidgets import QLabel
         self.view, self.cover = view, cover
+        self.text, self.hide_when = text, hide_when     # vlastní text (Záznam) a kdy ho schovat (během nahrávání)
         self.movable = isinstance(view, MovableTable)      # Tagy a Vypalování: pořadí jde měnit
         self.lbl = QLabel(view.viewport()); self.lbl.setAlignment(Qt.AlignCenter); self.lbl.setWordWrap(True)
         self.lbl.setAttribute(Qt.WA_TransparentForMouseEvents)
@@ -1893,6 +2481,11 @@ class _EmptyHint(QObject):
 
     def _refresh(self):
         from core import shortcuts as sc
+        if self.text:
+            self.lbl.setText(tr(self.text))
+            self.lbl.setGeometry(self.view.viewport().rect().adjusted(20, 0, -20, 0))
+            self.lbl.setVisible(self.view.model().rowCount() == 0 and not (self.hide_when and self.hide_when()))
+            return
         text = tr("Přetáhněte sem skladby nebo celou složku z Průzkumníka.")
         if self.cover:
             text += "\n" + tr("Přetažený obrázek se použije jako obal alba.")
@@ -1969,6 +2562,8 @@ class _ListKeys(QObject):
         if e.type() != QEvent.KeyPress:
             return False
         a = shortcuts.action(e, shortcuts.LISTS)
+        if a in ("remove", "delete", "up", "down") and getattr(obj, "_locked", False):
+            return True                  # během práce se seznam nemění
         fn = {"remove": self.fns["remove"], "delete": self.shift_delete,
               "up": self.on_move and (lambda: self.on_move(-1)),
               "down": self.on_move and (lambda: self.on_move(1))}.get(a)
@@ -2043,6 +2638,43 @@ class _InsertKey(QObject):
             QApplication.instance().installEventFilter(cls._inst)
         cls._inst.pages.append((page, fn, action))
 
+    def run(self, act, fw=None):
+        """Spustí akci na viditelné záložce, které patří prvek s fokusem (nebo hlavní okno)."""
+        fw = fw or QApplication.focusWidget()
+        for page, fn, a in self.pages:
+            if a != act:
+                continue
+            try:
+                if not page.isVisible():
+                    continue
+                if fw is None or fw is page or page.isAncestorOf(fw) or fw.window() is page.window():
+                    if not getattr(page, "_locked", False):        # během práce se nepřidává ani nevrací
+                        QTimer.singleShot(0, fn)
+                    return True
+            except RuntimeError:          # záložka už neexistuje (např. po změně jazyka)
+                continue
+        return False
+
+    @classmethod
+    def bind(cls, window):
+        """Klávesa pro přidání skladeb i jako zkratka hlavního okna (QShortcut). Ve Windows se klávesa Insert
+        nemusí do filtru událostí vůbec dostat – zkratka okna zachytí stisk dřív než jakýkoli prvek."""
+        from PySide6.QtGui import QShortcut, QKeySequence
+        from core import shortcuts
+        if cls._inst is None:
+            return
+        old = getattr(window, "_add_shortcut", None)
+        if old is not None:
+            old.setParent(None); old.deleteLater()
+        k = shortcuts.key("add")
+        if not k:
+            window._add_shortcut = None
+            return
+        sc = QShortcut(QKeySequence(k), window)
+        sc.setContext(Qt.WindowShortcut)
+        sc.activated.connect(lambda: cls._inst.run("add"))
+        window._add_shortcut = sc
+
     def eventFilter(self, obj, e):
         from PySide6.QtCore import QEvent
         from core import shortcuts
@@ -2056,18 +2688,7 @@ class _InsertKey(QObject):
         fw = QApplication.focusWidget()
         if act == "undo" and isinstance(fw, (QLineEdit, QTextEdit, QPlainTextEdit, QAbstractSpinBox)):
             return False                  # v textovém poli vrací Ctrl + Z psaní, ne seznam
-        for page, fn, a in self.pages:
-            if a != act:
-                continue
-            try:
-                if not page.isVisible():
-                    continue
-                if fw is None or fw is page or page.isAncestorOf(fw) or fw.window() is page.window():
-                    QTimer.singleShot(0, fn)
-                    return True
-            except RuntimeError:          # záložka už neexistuje (např. po změně jazyka)
-                continue
-        return False
+        return self.run(act, fw)
 
 
 def _plain(t):
@@ -2493,6 +3114,9 @@ class RecordingRow(QWidget):
         else:
             self.timer.stop()
         self._place()
+        if self.title:          # nová nahrávaná skladba: seznam se posune na ni (pod poslední uloženou)
+            from PySide6.QtCore import QTimer as _T
+            _T.singleShot(0, lambda: (self.t.updateGeometries(), self.t.scrollToBottom(), self._place()))
 
     def _tick(self):
         self.phase = (self.phase + 0.06) % 1.0
@@ -2502,15 +3126,22 @@ class RecordingRow(QWidget):
         return self.t.verticalHeader().defaultSectionSize()
 
     def _place(self):
+        """Řádek leží u spodního okraje seznamu (pod poslední skladbou). Místo pro něj vytvoří delší posuvník
+        (FileTable.extra_bottom) – okraje plochy seznamu si tabulka při každé změně (např. po 10. skladbě,
+        kdy se rozšíří sloupec čísel) nastavuje sama, proto se už nepoužívají."""
         t = self.t
         if not self.title:
-            t.setViewportMargins(0, 0, 0, 0); self.hide(); return
+            if t.extra_bottom:
+                t.extra_bottom = 0; t.updateGeometries()
+            self.hide(); return
         rh = self._rh()
-        t.setViewportMargins(0, 0, 0, rh)          # místo pro řádek – seznam se nad ním dá posouvat
+        if t.extra_bottom != rh:
+            t.extra_bottom = rh
+            t.updateGeometries()                   # posuvník hned podle místa, které řádek zabere
         vp = t.viewport().geometry()
         n = t.rowCount()
         y = vp.top() + (t.rowViewportPosition(n - 1) + t.rowHeight(n - 1) if n else 0)
-        y = min(y, vp.bottom() + 1)
+        y = min(y, vp.bottom() + 1 - rh)
         self.setGeometry(t.frameWidth(), y, t.width() - 2 * t.frameWidth(), rh)
         self.show(); self.raise_(); self.update()
 
@@ -2556,6 +3187,19 @@ class FileTable(QTableWidget):
     """Seznam souborů vzhledem stejný jako tabulky na záložkách Tagy a Vypalování
     (záhlaví sloupců, mřížka, nízké řádky). Navenek se chová jako dřívější QListWidget."""
     itemDoubleClicked2 = Signal(object)
+
+    extra_bottom = 0          # místo pod poslední skladbou (řádek právě nahrávané skladby na záložce Záznam)
+
+    def updateGeometries(self):
+        super().updateGeometries()
+        if self.extra_bottom:
+            # posuvník o řádek delší: poslední skladba se dá odrolovat nad řádek nahrávané skladby
+            if self.verticalScrollMode() != QAbstractItemView.ScrollPerPixel:
+                self.setVerticalScrollMode(QAbstractItemView.ScrollPerPixel)
+            need = self.verticalHeader().length() + self.extra_bottom - self.viewport().height()
+            sb = self.verticalScrollBar()
+            if sb.maximum() != max(0, need):
+                sb.setRange(0, max(0, need))
 
     def __init__(self, name_tip=""):
         super().__init__(0, 5)
@@ -2609,11 +3253,11 @@ class FileTable(QTableWidget):
         key = path_key(path)
         num = lambda v: "" if v is None else f"{0.0 if abs(v) < 0.05 else v:.1f}".replace("-", "−").replace(".", ",")
         for r in range(self.rowCount()):
-            if path_key(self.item(r).text()) != key:
+            if path_key(self.item(r).text()) != key or self.item(r, 2).data(KEEP_LEVELS):
                 continue
             self.item(r, 2).setText(num(lufs)); self.item(r, 3).setText(num(peak))
             hot = peak is not None and peak > -0.05
-            self.item(r, 3).setForeground(QColor(WARN_COLOR) if hot else self.palette().color(QPalette.Text))
+            self.item(r, 3).setForeground(QColor(ABORT_RED) if hot else self.palette().color(QPalette.Text))   # přebuzená špička červeně
             self.item(r, 3).setToolTip(tr("Skladba naráží na maximum – může být přebuzená.") if hot else "")
 
     def currentItem(self):
@@ -2652,7 +3296,7 @@ class MovableTable(QTableWidget):
         super().dragEnterEvent(e)
 
     def dropEvent(self, e):
-        if e.source() is not self:
+        if e.source() is not self or getattr(self, "_locked", False):
             return e.ignore()
         rows = sorted({i.row() for i in self.selectedIndexes()})
         if not rows:
@@ -2779,15 +3423,13 @@ class ListUndo:
 
     def save_removed(self, rows):
         """Volat před odebráním řádků `rows` ze seznamu."""
-        from core import shortcuts as sc
         rows = sorted(set(rows))
         if not rows:
             return
         cols = self.t.columnCount()
         cl = lambda it: it.clone() if it is not None else None
         self._push(("remove", [(r, [cl(QTableWidget.item(self.t, r, c)) for c in range(cols)]) for r in rows]))
-        self._log(tr("Odebráno ze seznamu – skladby: {n}. Vrátit zpět můžete klávesou {k}.",
-                     n=len(rows), k=sc.pretty(sc.key("undo"))))
+        self._log(tr("Odebráno ze seznamu – skladby: {n}.", n=len(rows)))   # o vrácení zpět protokol nepíše (mátlo)
 
     def save_order(self, burst=False):
         """Volat před změnou pořadí. burst=True: držená klávesa posunu = jeden krok zpět."""
@@ -2799,7 +3441,7 @@ class ListUndo:
             self._push(("order", [self._key(r) for r in range(self.t.rowCount())]))
 
     def undo(self):
-        if not self.stack:
+        if not self.stack or getattr(self.t, "_locked", False):
             return
         from PySide6.QtCore import QItemSelectionModel
         kind, data = self.stack.pop()
@@ -2846,15 +3488,10 @@ class ListUndo:
                     Levels.get().measure(self.path_of(r))
         if self.after:
             self.after(kind, [self.path_of(r) for r in back] if kind == "remove" else [])
-        if kind == "order":
-            self._log(tr("Vráceno zpět původní pořadí skladeb."))
-        elif back:
-            self._log(tr("Vráceno zpět do seznamu – skladby: {n}.", n=len(back)))
-        else:
-            self._log(tr("Skladby už nejde vrátit zpět – mezitím byly smazány z disku nebo jsou v seznamu."))
         t.setFocus()
 
 
+LIST_SEP = "─" * 12          # oddělovací čára v protokolu po vyprázdnění seznamu
 WARN_COLOR = "#F0A04B"     # oranžová pro varování (špička 0,0 v seznamu, zprávy v protokolu)
 ERROR_COLOR = "#D85A30"    # červená pro chyby (Nevejde se na CD, vypálit nejde)
 
@@ -2872,8 +3509,13 @@ class LogBox(QPlainTextEdit):
         self.setMinimumHeight(self.fontMetrics().lineSpacing() * 3 + 2 * margin + 2 * self.frameWidth())
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
 
+    MAX_KEPT = 300                       # kolik posledních zpráv se pamatuje po zavření programu
+
     def appendPlainText(self, text):
         from html import escape
+        if not hasattr(self, "raw"):
+            self.raw = []
+        self.raw.append(text); del self.raw[:-self.MAX_KEPT]
         warn = text.startswith(WARN)       # varování (přebuzení, už nahraná skladba) – oranžově jako špička 0,0 v seznamu
         body = escape(text[len(WARN):] if warn else text).replace("\n", "<br>")
         color = f"color:{WARN_COLOR};" if warn else ""
@@ -2905,12 +3547,23 @@ class LogBox(QPlainTextEdit):
         remember_dir("log", path)
         lines = self.toPlainText().splitlines()
         with open(path, "w", encoding="utf-8") as f:
-            f.write(f"# {tr('Protokol')} – {name}\n\n" + "".join(line + "  \n" for line in lines))
+            # titulek jen tučně (bez nadpisu, který mění velikost písma); řádky se escapují, aby z nich Markdown
+            # neudělal nadpis (řádek z pomlček nebo „=“ pod textem), odrážku ani číslovaný seznam
+            f.write(f"**{tr('Protokol')} – {name}**\n\n" + "".join(md_line(line) + "  \n" for line in lines))
 
     def clear_all(self):
-        self.clear()
+        self.clear(); self.raw = []
         if callable(self.cleared):
             self.cleared(self.key)
+
+
+def md_line(line):
+    """Řádek protokolu jako obyčejný text v Markdownu: na začátku řádku se escapují znaky, ze kterých by
+    Markdown udělal nadpis (i řádek z pomlček nebo „=“ pod textem), citaci, odrážku nebo číslovaný seznam –
+    všechny řádky pak mají stejnou velikost písma. Jinak text zůstává beze změny."""
+    import re
+    line = re.sub(r"^(\s*)([#>+*=-])", r"\1\\\2", line)
+    return re.sub(r"^(\s*\d+)([.)])(\s|$)", r"\1\\\2\3", line)
 
 
 def change_case(text, mode):
@@ -2937,11 +3590,24 @@ def num1(x):
 
 
 ICON_KIND = Qt.UserRole + 40      # druh ikony v seznamu, která je v barvě motivu (přebarví se po změně vzhledu)
+MARK = Qt.UserRole + 41           # značka skladby v seznamu Remasteringu (done / silence_ok / silence_warn) – pamatuje se
+KEEP_LEVELS = Qt.UserRole + 42    # LUFS a špička po remasteringu – měření původní skladby je nepřepíše
+
+
+def apply_mark(it, mark, tip=""):
+    """Ikona a bublina skladby podle uložené značky."""
+    icons = {"done": done_icon, "silence_ok": ok_icon, "silence_warn": warn_icon, "remastered": restore_icon,
+             "earlier": done_icon}
+    if mark not in icons:
+        return
+    it.setIcon(icons[mark]()); it.setToolTip(tip or "")
+    it.setData(ICON_KIND, "ok" if mark == "silence_ok" else None)
+    it.setData(MARK, mark)
 
 
 def recolor_list_icons(root):
     """Po změně vzhledu nebo barvy: ikony v seznamech v barvě motivu se vykreslí znovu v nové barvě."""
-    makers = {"ok": ok_icon}
+    makers = {"ok": ok_icon, "restore": restore_icon}
     for t in root.findChildren(QTableWidget):
         for r in range(t.rowCount()):
             for c in range(t.columnCount()):
@@ -2981,11 +3647,92 @@ def glyph_icon(color, glyph):
         pm = QPixmap(size, size); pm.fill(Qt.transparent)
         p = QPainter(pm); p.setRenderHint(QPainter.Antialiasing)
         p.setPen(Qt.NoPen); p.setBrush(QColor(color)); p.drawEllipse(3 * k, 3 * k, 26 * k, 26 * k)
-        f = QFont(); f.setPixelSize(int(20 * k)); f.setBold(True); p.setFont(f); p.setPen(QColor("#FFFFFF"))
-        p.drawText(pm.rect(), Qt.AlignCenter, glyph)
+        if glyph in ("×", "x"):
+            # křížek kreslený čarami – přesně uprostřed kolečka (znak písma seděl níž)
+            from PySide6.QtGui import QPen
+            from PySide6.QtCore import QPointF
+            pen = QPen(QColor("#FFFFFF"), 3.2 * k); pen.setCapStyle(Qt.RoundCap); p.setPen(pen)
+            a = 5.2 * k
+            p.drawLine(QPointF(16 * k - a, 16 * k - a), QPointF(16 * k + a, 16 * k + a))
+            p.drawLine(QPointF(16 * k - a, 16 * k + a), QPointF(16 * k + a, 16 * k - a))
+        else:
+            # znak (!, ?, i) jako obrys písma, vystředěný podle skutečného tvaru znaku – ne podle řádku písma,
+            # který má nahoře a dole jinak velké okraje (znak pak seděl mimo střed kolečka)
+            from PySide6.QtGui import QPainterPath
+            from PySide6.QtCore import QPointF
+            f = QFont(); f.setPixelSize(int(20 * k)); f.setBold(True)
+            path = QPainterPath(); path.addText(QPointF(0, 0), f, glyph)
+            b = path.boundingRect()
+            path.translate(16 * k - b.center().x(), 16 * k - b.center().y())
+            p.setPen(Qt.NoPen); p.setBrush(QColor("#FFFFFF")); p.drawPath(path)
         p.end()
         icon.addPixmap(pm)
     return icon
+
+
+def work_icon(frac):
+    """Právě zpracovávaná skladba: kroužek v barvě motivu, výseč se plní podle průběhu."""
+    from PySide6.QtGui import QPixmap, QPainter, QPen
+    from PySide6.QtCore import QPointF, QRectF
+    icon = QIcon()
+    for size in (32, 96):
+        k = size / 32
+        pm = QPixmap(size, size); pm.fill(Qt.transparent)
+        p = QPainter(pm); p.setRenderHint(QPainter.Antialiasing)
+        col = QColor(accent())
+        p.setPen(QPen(col, 2.4 * k)); p.setBrush(Qt.NoBrush); p.drawEllipse(QPointF(16 * k, 16 * k), 12 * k, 12 * k)
+        p.setPen(Qt.NoPen); p.setBrush(col)
+        p.drawPie(QRectF(7.5 * k, 7.5 * k, 17 * k, 17 * k), 90 * 16, int(-360 * 16 * max(0.04, min(1.0, frac))))
+        p.end()
+        icon.addPixmap(pm)
+    return icon
+
+
+def restore_icon():
+    """Skladba už byla remasterována a jde vrátit do původní podoby: kolečko v barvě motivu s šipkou zpět."""
+    import math
+    from PySide6.QtGui import QPixmap, QPainter, QPen, QPolygonF
+    from PySide6.QtCore import QPointF, QRectF
+    icon = QIcon()
+    for size in (32, 96):
+        k = size / 32
+        pm = QPixmap(size, size); pm.fill(Qt.transparent)
+        p = QPainter(pm); p.setRenderHint(QPainter.Antialiasing)
+        p.setPen(Qt.NoPen); p.setBrush(QColor(accent())); p.drawEllipse(QPointF(16 * k, 16 * k), 13.5 * k, 13.5 * k)
+        R, c, a0, span = 6.5 * k, 16 * k, -60, 250
+        pen = QPen(QColor("white"), 2.8 * k); pen.setCapStyle(Qt.RoundCap); p.setPen(pen); p.setBrush(Qt.NoBrush)
+        p.drawArc(QRectF(c - R, c - R, 2 * R, 2 * R), a0 * 16, span * 16)
+        e = math.radians(a0 + span); ex, ey = c + R * math.cos(e), c - R * math.sin(e)
+        tx, ty = -math.sin(e), -math.cos(e); nx, ny = -ty, tx; L = 5.2 * k
+        p.setPen(Qt.NoPen); p.setBrush(QColor("white"))
+        p.drawPolygon(QPolygonF([QPointF(ex + tx * L * 0.9, ey + ty * L * 0.9), QPointF(ex + nx * L * 0.7, ey + ny * L * 0.7),
+                                 QPointF(ex - nx * L * 0.7, ey - ny * L * 0.7)]))
+        p.end()
+        icon.addPixmap(pm)
+    return icon
+
+
+def fmt_date(iso):
+    """2026-12-19 → 19.12.2026"""
+    try:
+        y, m, d = str(iso)[:10].split("-")
+        return f"{int(d)}.{int(m)}.{y}"
+    except ValueError:
+        return str(iso)
+
+
+def parse_time(t):
+    """„3:42“ nebo „1:02:03“ → sekundy (None, když to není čas)."""
+    try:
+        parts = [int(x) for x in str(t).strip().split(":")]
+    except ValueError:
+        return None
+    if not parts or len(parts) > 3:
+        return None
+    s_ = 0
+    for x in parts:
+        s_ = s_ * 60 + x
+    return s_
 
 
 def done_icon():
@@ -3156,7 +3903,7 @@ class CoverSearchDialog(QWidget):
         finally:
             QApplication.restoreOverrideCursor()
         if not self.data:
-            QMessageBox.warning(self.dlg, tr("Obal alba"), tr("Obal se nepodařilo stáhnout. Zkuste to znovu."))
+            QMessageBox.warning(self.dlg, tr("Obal alba"), tr("Obal se nepodařilo stáhnout. Zkuste to prosím znovu."))
             return
         self.dlg.accept()
 
@@ -3190,8 +3937,11 @@ class TagTab(QWidget):
         grp, g = group(tr("Hromadné úpravy"))
         self.album = QLineEdit(); self.artist = QLineEdit(); self.track_artist = QLineEdit()
         self.year = QLineEdit(); self.year.setMaximumWidth(80)
+        self.track_no = QLineEdit(); self.track_no.setMaximumWidth(110)      # pořadí (číslo skladby)
+        from PySide6.QtGui import QIntValidator
+        self.track_no.setValidator(QIntValidator(1, 999, self.track_no))
         self.genre = QLineEdit()
-        for e in (self.album, self.artist, self.track_artist, self.genre, self.year):
+        for e in (self.album, self.artist, self.track_artist, self.genre, self.year, self.track_no):
             e.setPlaceholderText(tr("beze změny"))
         from PySide6.QtWidgets import QGridLayout
         grid = QGridLayout(); grid.setHorizontalSpacing(8); grid.setVerticalSpacing(8)
@@ -3199,7 +3949,10 @@ class TagTab(QWidget):
         grid.addWidget(QLabel(tr("Interpret alba:")), 0, 2); grid.addWidget(self.artist, 0, 3)
         grid.addWidget(QLabel(tr("Interpret:")), 1, 0); grid.addWidget(self.track_artist, 1, 1)
         grid.addWidget(QLabel(tr("Žánr:")), 1, 2); grid.addWidget(self.genre, 1, 3)
-        grid.addWidget(QLabel(tr("Rok:")), 2, 0); grid.addWidget(self.year, 2, 1, Qt.AlignLeft)
+        grid.addWidget(QLabel(tr("Rok:")), 2, 0)
+        yr = QHBoxLayout(); yr.setSpacing(8); yr.addWidget(self.year); yr.addSpacing(10)
+        yr.addWidget(QLabel(tr("Pořadí:"))); yr.addWidget(self.track_no); yr.addStretch(1)
+        grid.addLayout(yr, 2, 1)
         self.case = QComboBox()
         for text, key in ((tr("neměnit"), ""), (tr("Velké první písmeno"), "sentence"),
                           (tr("Velká Písmena Slov"), "title"), (tr("malá písmena"), "lower"), (tr("VELKÁ PÍSMENA"), "upper")):
@@ -3247,7 +4000,8 @@ class TagTab(QWidget):
         self.table.cellDoubleClicked.connect(
             lambda r, c: dbl_play(self._path(r), self) if c == self.C_FILE and self.table.item(r, c) else None)
         from core import tags as _t
-        enable_file_drops(self, self.add_paths, self.table, _t.TAG_EXT, self.set_cover_file)
+        enable_file_drops(self, lambda ps: add_checked(self, ps, self.add_paths, self.paths, _t.TAG_EXT),
+                          self.table, _t.TAG_EXT, self.set_cover_file)
         enable_header_sort(self.table, {self.C_NO: "num", self.C_TITLE: "text", self.C_ARTIST: "text", self.C_ALBUM: "text",
                                         self.C_YEAR: "num", self.C_GENRE: "text", self.C_COVER: "text", self.C_FILE: "text"})
         enable_files_menu(self.table, self._files_menu, self.delete_files)
@@ -3307,6 +4061,9 @@ class TagTab(QWidget):
         self.table.itemSelectionChanged.connect(self.show_selected)
         btns = QHBoxLayout()
         self.bsave = QPushButton(tr("Uložit tagy")); self.bsave.clicked.connect(self.run)
+        # se zapnutým přejmenováním tlačítko rovnou říká, že se soubory i přejmenují
+        self.rename.toggled.connect(lambda on: self.bsave.setText(tr("Uložit tagy a přejmenovat") if on else tr("Uložit tagy")))
+        self.rename.toggled.emit(self.rename.isChecked())
         self.bclear = QPushButton(tr("Smazat tagy…")); self.bclear.clicked.connect(self.clear_tags)
         btns.addWidget(self.bsave, 1); btns.addWidget(self.bclear, 1)   # obě stejně široká jako na záložce Záznam
         lay.addLayout(btns)
@@ -3390,7 +4147,7 @@ class TagTab(QWidget):
 
     def cover_source(self):
         """Tlačítko Obal…: zeptá se, odkud obal vzít – z disku, nebo z internetu."""
-        box = QMessageBox(QMessageBox.NoIcon, tr("Obal alba"), f"<b>{tr('Odkud chcete obal alba vybrat?')}</b>", parent=self)
+        box = QMessageBox(QMessageBox.NoIcon, tr("Obal alba"), tr('Odkud chcete obal alba vybrat?'), parent=self)
         box.setIconPixmap(glyph_icon(accent(), "?").pixmap(40, 40))
         disk = box.addButton(tr("Z disku…"), QMessageBox.AcceptRole)
         web = box.addButton(tr("Z internetu…"), QMessageBox.AcceptRole)
@@ -3434,7 +4191,7 @@ class TagTab(QWidget):
 
     def _fields(self):
         return {"album": self.album, "albumartist": self.artist, "artist": self.track_artist,
-                "genre": self.genre, "year": self.year}
+                "genre": self.genre, "year": self.year, "no": self.track_no}
 
     def show_selected(self):
         """Jedna vybraná skladba: pole a obal ukážou její tagy. Víc skladeb: pole prázdná (beze změny)."""
@@ -3444,7 +4201,7 @@ class TagTab(QWidget):
             r = rows[0]; p = self._path(r); m = self.meta.get(p, {})
             vals = dict(album=self.table.item(r, self.C_ALBUM).text(), albumartist=m.get("albumartist", ""),
                         artist=self.table.item(r, self.C_ARTIST).text(), genre=self.table.item(r, self.C_GENRE).text(),
-                        year=self.table.item(r, self.C_YEAR).text())
+                        year=self.table.item(r, self.C_YEAR).text(), no=self.table.item(r, self.C_NO).text())
             for k, w in self._fields().items():
                 w.setText(vals[k])
             self._shown = vals
@@ -3473,8 +4230,11 @@ class TagTab(QWidget):
         vals = {self.C_ALBUM: changed("album", self.album), self.C_ARTIST: changed("artist", self.track_artist),
                 self.C_YEAR: changed("year", self.year), self.C_GENRE: changed("genre", self.genre)}
         aa = changed("albumartist", self.artist)
+        no = changed("no", self.track_no)
         case = self.case.currentData()
-        for r in rows:
+        for k, r in enumerate(rows):
+            if no:
+                self.table.item(r, self.C_NO).setText(str(int(no) + k))    # více skladeb: číslování od zadaného čísla
             for c, v in vals.items():
                 if v:
                     self.table.item(r, c).setText(v)
@@ -3501,13 +4261,13 @@ class TagTab(QWidget):
         fs, _ = QFileDialog.getOpenFileNames(self, tr("Skladby"), last_dir("tag_src", last_dir("tag_files")), tr("Zvuk (*.flac *.mp3 *.m4a *.ogg)"))
         if fs:
             remember_dir("tag_src", fs[0])
-        self.add_paths(fs)
+        add_checked(self, fs, self.add_paths, self.paths, _tag_ext())
 
     def add_folder(self):
         d = QFileDialog.getExistingDirectory(self, tr("Složka se skladbami"), folder_start("tag"))
         if d:
             remember_dir("tag_src", d)
-            self.add_paths(sorted(os.path.join(d, f) for f in os.listdir(d)))
+            add_checked(self, sorted(os.path.join(d, f) for f in os.listdir(d)), self.add_paths, self.paths, _tag_ext())
 
     def _path(self, r):
         return self.table.item(r, self.C_FILE).data(Qt.UserRole)
@@ -3652,6 +4412,8 @@ class TagTab(QWidget):
             a = self.table.item(r, self.C_ALBUM).text().strip()
             count[a] = count.get(a, 0) + 1
             self.table.item(r, self.C_NO).setText(str(count[a]))
+        if self.table.rowCount():
+            QMessageBox.information(self, tr("Tagy"), tr("Skladby byly úspěšně očíslované dle pořadí."))
 
     def clear_tags(self):
         """Smaže tagy i obal z vybraných skladeb (bez výběru ze všech)."""
@@ -3660,8 +4422,8 @@ class TagTab(QWidget):
         if not rows:
             return
         allrows = len(rows) == self.table.rowCount()
-        q = (tr("Smazat všechny tagy a obal ze všech {n} skladeb v seznamu?", n=len(rows)) if allrows
-             else tr("Smazat všechny tagy a obal z {n} vybraných skladeb?", n=len(rows)))
+        q = (tr("Smazat tagy a obrázky obalů ze všech {n} skladeb v seznamu?", n=len(rows)) if allrows
+             else tr("Smazat tagy a obrázky obalů z {n} vybraných skladeb?", n=len(rows)))
         if QMessageBox.question(self, tr("Smazat tagy"), q) != QMessageBox.Yes:
             return
         ok = 0
@@ -3669,9 +4431,14 @@ class TagTab(QWidget):
             p = self._path(r)
             try:
                 tags.clear(p)
-                self._set_row(r, [str(r + 1), os.path.splitext(os.path.basename(p))[0], "", "", "", "", "", p])
+                # smaže se i číslo (pořadí) skladby; název jen pro přehled z názvu souboru bez čísla –
+                # nic nečeká na uložení, takže další přejmenování nepřidá do názvu číslo podruhé
+                title = tags.title_from_name(p)
+                self._set_row(r, ["", title, "", "", "", "", "", p])
                 self.meta[p] = dict(albumartist="", cover=None, has_cover=False)
+                self.orig[p] = dict(row=["", title, "", "", "", ""], albumartist="")
                 self._cover_cell(r)
+                self._mark_pending(r)
                 ok += 1
             except ValueError:
                 self.log.appendPlainText(tr("{name}: formát WAV tagy nepodporuje – přeskočeno", name=os.path.basename(p)))
@@ -3807,9 +4574,14 @@ class CdTab(QWidget):
         self.cdtext_grp = grp
         self.album = QLineEdit(); self.performer = QLineEdit()
         g.addRow(tr("Album:"), hrow((self.album, 3), tr("Interpret:"), (self.performer, 2)))
+        # Zapsat CD-TEXT: vypnuté = disk bez CD-TEXTu (starší přehrávače); pamatuje se
+        self.cdtext = QCheckBox(tr("Zapsat CD-TEXT"))
+        self.cdtext.setChecked(self.s.value("cd/cdtext", "true") == "true")
         self.ascii = QCheckBox(tr("Zapsat bez diakritiky"))
         self.ascii.setChecked(True)
-        g.addRow("", with_help(self.ascii, "ascii"))
+        gap = QWidget(); gap.setFixedWidth(18)
+        crow = hrow(self.cdtext, help_button("cdtext"), gap, self.ascii, help_button("ascii")); crow.addStretch(1)
+        g.addRow("", crow)
         lay.addWidget(grp)
         mgrp, mg = group(tr("MP3 disk"))
         self.mp3_grp = mgrp
@@ -3835,7 +4607,7 @@ class CdTab(QWidget):
         # dvojklik na Délku nebo Soubor přehraje skladbu ve vestavěném přehrávači (Název a Interpret se upravují)
         self.table.cellDoubleClicked.connect(
             lambda r, c: dbl_play(self.table.item(r, 4).text(), self) if c in (2, 4) and self.table.item(r, 4) else None)
-        enable_file_drops(self, self.add_paths, self.table)
+        enable_file_drops(self, lambda ps: add_checked(self, ps, self.add_paths, self._cd_paths), self.table)
         enable_header_sort(self.table, {0: "text", 1: "text", 2: "time", 3: "num", 4: "text"}, self.update_total)
         enable_files_menu(self.table, self._files_menu, self.delete_files)
         h.addWidget(with_search(self.table, self), 1)
@@ -3853,8 +4625,10 @@ class CdTab(QWidget):
             side.addWidget(b)
         side.addSpacing(10)
         self.gap_all = QDoubleSpinBox(); self.gap_all.setRange(0, 10); self.gap_all.setValue(2); self.gap_all.setSuffix(" s")
-        gl = QLabel(tr("Mezera pro všechny:")); side.addWidget(gl); side.addWidget(self.gap_all)
-        b = QPushButton(tr("Nastavit všem")); b.clicked.connect(self.set_all_gaps); side.addWidget(b)
+        gl = QLabel(tr("Mezera pro všechny:")); side.addWidget(gl)
+        b = QPushButton(tr("Nastavit")); b.clicked.connect(self.set_all_gaps)
+        grow = QHBoxLayout(); grow.setSpacing(6); grow.addWidget(self.gap_all, 1); grow.addWidget(b, 1)   # pole a tlačítko na jednom řádku
+        side.addLayout(grow)
         self.gap_widgets = (gl, self.gap_all, b)
         side.addSpacing(10)
         self.bm3u = QPushButton(tr("Uložit seznam…")); self.bm3u.clicked.connect(self.save_m3u)
@@ -3870,7 +4644,12 @@ class CdTab(QWidget):
         # mechaniku vybírá Nastavení → Vypalování; tady se jen ukazuje – na stejném řádku jako souhrn skladeb
         self.drive = QComboBox(self); self.drive.hide()
         self.drive_lbl = QLabel()
-        drow = hrow(QLabel(tr("Mechanika:")), self.drive_lbl, help_button("drive"), (QWidget(), 1), self.total)
+        from PySide6.QtWidgets import QToolButton
+        self.drive_refresh = QToolButton(); self.drive_refresh.setText("⟳"); self.drive_refresh.setObjectName("refreshBtn")
+        self.drive_refresh.setFixedSize(28, 26)
+        self.drive_refresh.setToolTip(bubble(tr("Znovu načte mechaniky a stav vloženého média (např. po připojení externí vypalovačky).")))
+        self.drive_refresh.clicked.connect(self.load_drives)
+        drow = hrow(QLabel(tr("Mechanika:")), self.drive_lbl, self.drive_refresh, help_button("drive"), (QWidget(), 1), self.total)
         g2.addRow(drow)
         self.speed = QComboBox(); self.speed.addItems(["4x", "8x", "16x", "24x", "MAX"]); self.speed.setCurrentText("16x")
         self.speed.setFixedWidth(90)
@@ -3896,6 +4675,8 @@ class CdTab(QWidget):
         bus.media.connect(self.on_media)
         self.drive.currentIndexChanged.connect(lambda *_: self.request_media())
         self.disc.currentIndexChanged.connect(self._disc_changed)
+        self.cdtext.toggled.connect(self._cdtext_changed)
+        self._cdtext_changed()
         self.mp3q.currentIndexChanged.connect(lambda *_: self.update_total())
         self.load_drives()
         self._disc_changed()
@@ -3936,9 +4717,34 @@ class CdTab(QWidget):
         if self.burning:
             self.abort()
             return
-        go = self.check_before_burn()
-        if go == "burn" or (go and self.confirm_burn()):
+        say = lambda t: self.bus.log.emit("cd", t)
+        self.checking = True
+        self.bus.capacity.emit(None)          # zaplnění média se během kontroly neukazuje
+        try:
+            go = self.check_before_burn()
+        finally:
+            self.checking = False
+        if go == "remaster":
+            say(tr("Skladby přidány na záložku Remastering: {n}", n=len(self._hot)))
+        if go == "burn" or (go is True and self.confirm_burn()):
+            say(tr("Zahajuji vypalování…"))
+            self.bus.status.emit("cd", tr("Zahajuji vypalování…"), None, "normal")
+            QApplication.processEvents()
             self.run(True)
+            if not self.burning:            # vypalování se nespustilo (chybí disk ap.) – lišta zpět na stav mechaniky
+                self._media_text()
+        else:
+            self._media_text()
+
+    def _media_text(self):
+        """Text lišty podle média v mechanice (po zrušené kontrole nebo vypalování)."""
+        self.bar.setValue(0)
+        st = self.media_state
+        if st:
+            self.media_state = None
+            self.on_media(st)
+        else:
+            self.bus.status.emit("cd", tr("Vložte prázdné médium CD-R."), None, "normal")
 
     def burn_problems(self):
         """Kontrola skladeb před vypálením: [(úroveň, text)]. 2 = chyba (vypálit nejde), 1 = upozornění, 0 = informace."""
@@ -3953,7 +4759,7 @@ class CdTab(QWidget):
             (f"<br>&nbsp;&nbsp;• {tr('a další: {n}', n=len(xs) - 6)}" if len(xs) > 6 else "")
         missing = [x for x in tracks if not os.path.exists(x["path"])]
         if missing:
-            out.append((2, tr("Soubor už na disku není (smazaný nebo přesunutý):") + listing(missing)))
+            out.append((2, tr("Soubor už na disku není, je smazaný nebo přesunutý:") + listing(missing)))
         if not self.is_mp3():
             t, cap = total_seconds(tracks), self.capacity()
             if t > cap:
@@ -3964,32 +4770,51 @@ class CdTab(QWidget):
                 out.append((1, tr("Skladba kratší než 4 sekundy – některé přehrávače ji přeskočí:") + listing(short)))
         QApplication.setOverrideCursor(Qt.WaitCursor)
         try:
-            peaks = {x["path"]: Levels.get().now(x["path"])[1] for x in tracks if x not in missing}
+            # měření špiček trvá – průběh je vidět v liště (skladba x z n)
+            peaks, todo = {}, [x for x in tracks if x not in missing]
+            for i, x in enumerate(todo, 1):
+                self.bus.status.emit("cd", tr("Kontroluji skladby před vypálením – {i} z {n}…", i=i, n=len(todo)),
+                                     (i - 1) / max(len(todo), 1), "normal")
+                QApplication.processEvents()
+                peaks[x["path"]] = Levels.get().now(x["path"])[1]
+            if todo:
+                self.bus.status.emit("cd", tr("Kontroluji skladby před vypálením – {i} z {n}…", i=len(todo), n=len(todo)), 1.0, "normal")
+                QApplication.processEvents()
             hot = [x for x in tracks if peaks.get(x["path"]) is not None and peaks[x["path"]] > -0.05]
         finally:
             QApplication.restoreOverrideCursor()
+        self._hot = [x["path"] for x in hot]
         if hot:
             out.append((1, tr("Skladba naráží na maximum (špička 0,0 dBFS) a může znít přebuzeně – "
                                   "pomůže ji nejdřív remasterovat:") + listing(hot)))
-        if not self.is_mp3() and not self.album.text().strip() and not self.performer.text().strip():
-            out.append((0, tr("CD-TEXT není vyplněný (Album, Interpret) – přehrávač ukáže jen čísla stop.")))
+        if not self.is_mp3() and self.cdtext.isChecked() and not self.album.text().strip() and not self.performer.text().strip():
+            out.append((0, tr("CD-TEXT není vyplněný (Album, Interpret). Přehrávač tak ukáže jen čísla a čas jednotlivých stop.")))
         return out
 
     def check_before_burn(self):
         """Vrátí "burn" (vypálit hned – uživatel potvrdil v kontrole), True (pokračovat k potvrzení), nebo False."""
         if self.s.value("cd/check", "true") != "true":
             return True
+        say = lambda t: self.bus.log.emit("cd", t)
+        say(tr("Kontroluji skladby před vypálením…"))
+        self.bus.status.emit("cd", tr("Kontroluji skladby před vypálením…"), None, "normal")
+        QApplication.processEvents()
+        self._hot = []
         problems = self.burn_problems()
         if not problems:
+            say(tr("Kontrola skladeb: vše v pořádku."))
             return True
         top = max(lv for lv, _ in problems)
+        say(tr("Kontrola skladeb: některé skladby vyžadují pozornost."))
+        top = max(lv for lv, _ in problems)
         errors = top == 2
-        color = {2: ERROR_COLOR, 1: WARN_COLOR, 0: accent()}
+        color = {2: ABORT_RED, 1: WARN_COLOR, 0: accent()}      # chyba červeně, upozornění oranžově, informace barvou vzhledu
         mark = {2: "✕", 1: "⚠", 0: "ⓘ"}
         items = ""
-        for title, lvls, hc in ((tr("Tohle vypálit nejde:"), (2,), ERROR_COLOR), (tr("Tohle vypálit jde:"), (1, 0), accent())):
+        for title, lvls in ((tr("Tohle vypálit nepůjde:"), (2,)), (tr("Tohle vypálit půjde:"), (1, 0))):
             part = [(v, t) for v, t in problems if v in lvls]
             if part:
+                hc = color[max(v for v, _ in part)]          # nadpis v barvě nejvážnější položky (jako ikona)
                 gap = "margin-top:14px" if items else "margin-top:0"
                 items += f"<p style='{gap}'><b style='color:{hc}'>{title}</b></p>" + "".join(
                     f"<p style='margin-top:6px'><span style='color:{color[v]}'>{mark[v]}</span>&nbsp; {t}</p>" for v, t in part)
@@ -4008,12 +4833,23 @@ class CdTab(QWidget):
         col.addWidget(lab)
         bb = QDialogButtonBox()
         go = None if errors else bb.addButton(tr("Vypálit"), QDialogButtonBox.AcceptRole)
-        back = bb.addButton(tr("Zpět k úpravám"), QDialogButtonBox.RejectRole)
+        # Remasterovat: jen když je co doporučit – skladby přidá na záložku Remastering
+        rm = bb.addButton(tr("Remasterovat"), QDialogButtonBox.ActionRole) if self._hot else None
+        back = bb.addButton(tr("Zavřít"), QDialogButtonBox.RejectRole)
         back.setDefault(True); back.setFocus()
         bb.accepted.connect(box.accept); bb.rejected.connect(box.reject)
+        if rm is not None:
+            rm.clicked.connect(lambda: box.done(2))
         col.addSpacing(6); col.addWidget(bb)
         self._check_box = box
-        return "burn" if box.exec() == QDialog.Accepted and go is not None else False
+        res = box.exec()
+        if res == 2:
+            self.bus.to_remaster.emit(list(self._hot))
+            return "remaster"
+        if res == QDialog.Accepted and go is not None:
+            return "burn"
+        say(tr("Vypalování zrušeno."))
+        return False
 
     def confirm_burn(self):
         """Potvrzení před vypálením (vypnout jde v Nastavení → Vypalování)."""
@@ -4051,9 +4887,10 @@ class CdTab(QWidget):
         """Přerušení zápisu (i zkušebního) – po potvrzení."""
         sim = self.simulate.isChecked() and self.burner() == "cdrdao" and not self.is_mp3()
         msg = (tr("Přerušit zkušební zápis?") if sim else
-               tr("Přerušit zápis? Rozpracované médium CD-R/DVD±R bude nejspíš nepoužitelné."))
+               tr("Opravdu chcete přerušit zápis?\nNedokončené médium CD-R/DVD±R bude nejspíš nepoužitelné."))
         box = QMessageBox(QMessageBox.NoIcon, tr("Přerušit zápis"), msg, QMessageBox.Yes | QMessageBox.No, self)
-        box.setIconPixmap(warn_icon(accent()).pixmap(48, 48))      # vykřičník v barvě vzhledu jako ostatní dialogy
+        box.setIconPixmap(glyph_icon(WARN_COLOR, "!").pixmap(40, 40))      # upozornění oranžově
+        box.button(QMessageBox.Yes).setText(tr("Přerušit")); box.button(QMessageBox.No).setText(tr("Pokračovat"))
         box.setDefaultButton(QMessageBox.No)
         if box.exec() != QMessageBox.Yes:
             return
@@ -4088,6 +4925,8 @@ class CdTab(QWidget):
         if bool(st.get("data")) != self.is_mp3():
             return
         self.media_state = st
+        if getattr(self, "checking", False):
+            return          # během kontroly před vypálením lišta ukazuje jen kontrolu; stav média se ukáže potom
         d = st.get("letter", "")
         state = st["state"]
         self.bus.loading.emit(state == "loading")
@@ -4136,13 +4975,18 @@ class CdTab(QWidget):
         self.update_total()
 
     # --- seznam skladeb
+    def _cd_paths(self):
+        return [self.table.item(r, 4).text() for r in range(self.table.rowCount()) if self.table.item(r, 4)]
+
     def add_paths(self, paths):
         import soundfile as sf
         from mutagen import File
         rows = []
+        have = {path_key(p) for p in self._cd_paths()}       # skladba, která už v seznamu je, se nepřidá podruhé
         for p in paths:
-            if not p.lower().endswith(AUDIO_EXT):
+            if not p.lower().endswith(AUDIO_EXT) or path_key(p) in have:
                 continue
+            have.add(path_key(p))
             try:
                 dur = sf.info(p).duration
             except Exception:
@@ -4189,13 +5033,13 @@ class CdTab(QWidget):
         fs, _ = QFileDialog.getOpenFileNames(self, tr("Skladby"), last_dir("cd_src", last_dir("cd_files")), tr("Zvuk (*.flac *.wav *.mp3 *.ogg *.m4a *.aiff)"))
         if fs:
             remember_dir("cd_src", fs[0])
-        self.add_paths(fs)
+        add_checked(self, fs, self.add_paths, self._cd_paths)
 
     def add_folder(self):
         d = QFileDialog.getExistingDirectory(self, tr("Složka se skladbami"), folder_start("cd"))
         if d:
             remember_dir("cd_src", d)
-            self.add_paths([os.path.join(d, f) for f in os.listdir(d)])
+            add_checked(self, [os.path.join(d, f) for f in os.listdir(d)], self.add_paths, self._cd_paths)
 
     def move(self, step):
         self.table._sort_reset()          # ruční posun: seznam už není seřazený podle sloupce
@@ -4224,7 +5068,7 @@ class CdTab(QWidget):
         """Seznam skladeb v aktuálním pořadí jako playlist M3U (UTF-8) – přehraje ho běžný přehrávač i autorádio."""
         rows = [r for r in range(self.table.rowCount()) if self.table.item(r, 4)]
         if not rows:
-            QMessageBox.information(self, tr("Playlist"), tr("Seznam je prázdný – nejprve přidejte skladby."))
+            QMessageBox.information(self, tr("Playlist"), tr("Seznam je prázdný. Nejprve přidejte nějaké skladby."))
             return
         first = self.table.item(rows[0], 4).text()
         from core.audio_utils import safe_filename
@@ -4295,11 +5139,23 @@ class CdTab(QWidget):
     def is_mp3(self):
         return self.disc.currentData() == "mp3"
 
+    def _cdtext_changed(self, *_):
+        """Bez CD-TEXTu: Album, Interpret a Bez diakritiky nejsou aktivní a názvy skladeb (Název, Interpret)
+        se v seznamu skryjí – na disk se nezapíší."""
+        on = self.cdtext.isChecked()
+        self.s.setValue("cd/cdtext", "true" if on else "false")
+        for w in (self.album, self.performer, self.ascii):
+            w.setEnabled(on)
+        mp3 = self.is_mp3() if hasattr(self, "disc") else False
+        for c in (0, 1):
+            self.table.setColumnHidden(c, not on and not mp3)
+
     def _disc_changed(self, *_):
         """Přepnutí Audio CD / MP3 disk: skryje, co pro daný typ nedává smysl."""
         mp3 = self.is_mp3()
         self.cdtext_grp.setVisible(not mp3)
         self.mp3_grp.setVisible(mp3)
+        self._cdtext_changed()
         self.table.setColumnHidden(3, mp3)
         for w in self.gap_widgets:
             w.setVisible(not mp3)
@@ -4314,6 +5170,11 @@ class CdTab(QWidget):
         self._burn_ui(False)
         self._drive_text()
         self.update_total()
+
+    def _cap(self, cap):
+        """Zaplnění média do záhlaví – ne během kontroly před vypálením (lišta ukazuje průběh kontroly)."""
+        if not getattr(self, "checking", False):
+            self.bus.capacity.emit(cap)
 
     def update_total(self):
         from core.cdburn import total_seconds
@@ -4331,11 +5192,11 @@ class CdTab(QWidget):
             ok = mb <= cap_mb
             if st.get("state") == "blank" and cap_mb:
                 parts = [(tr_["duration"] * kbps / 8 / 1000 + 0.2) / cap_mb for tr_ in tracks]
-                self.bus.capacity.emit(dict(parts=parts, over=not ok, label=tr(
+                self._cap(dict(parts=parts, over=not ok, label=tr(
                     "Skladby zaberou {mb} MB z {cap} MB volného místa na {name} ({pct} %)", name=st.get("media", name),
                     mb=f"{mb:,.0f}".replace(",", " "), cap=f"{cap_mb:,}".replace(",", " "), pct=int(round(mb / cap_mb * 100)))))
             else:
-                self.bus.capacity.emit(None)
+                self._cap(None)
             self.total.setText(tr("Skladeb: {n}   Celkem: {t} · {mb} MB z {cap} MB ({name})", n=len(tracks), t=fmt_time(t),
                                   mb=f"{mb:,.0f}".replace(",", " "), cap=f"{cap_mb:,}".replace(",", " "), name=name)
                                + ("" if ok else tr("   ⚠ Nevejde se na disk!")))
@@ -4347,11 +5208,17 @@ class CdTab(QWidget):
         st = self.media_state or {}
         if st.get("state") == "blank" and st.get("seconds"):
             parts = [(x["duration"] + x["gap"]) / cap for x in tracks]
-            self.bus.capacity.emit(dict(parts=parts, over=not ok, label=tr(
+            self._cap(dict(parts=parts, over=not ok, label=tr(
                 "Skladby zaberou {t} z {cap} volného místa na {name} ({pct} %)", name=st.get("media", "CD-R"), t=fmt_time(t), cap=fmt_time(cap),
                 pct=int(round(t / cap * 100)))))
+        elif tracks and cap:
+            # bez vloženého disku: zaplnění podle zvoleného typu média už při skládání seznamu
+            parts = [(x["duration"] + x["gap"]) / cap for x in tracks]
+            lab = (tr("Seznam zabere {t} z {cap} ({pct} %) – vejde se na CD", t=fmt_time(t), cap=fmt_time(cap), pct=int(round(t / cap * 100)))
+                   if ok else tr("Seznam zabere {t} z {cap} – nevejde se na CD o {over}", t=fmt_time(t), cap=fmt_time(cap), over=fmt_time(t - cap)))
+            self._cap(dict(parts=parts, over=not ok, label=lab))
         else:
-            self.bus.capacity.emit(None)
+            self._cap(None)
         self.total.setText(tr("Skladeb: {n}   Celkem: {t} z {cap}", n=len(tracks), t=fmt_time(t), cap=fmt_time(cap))
                            + ("" if ok else tr("   ⚠ Nevejde se na CD!")))
         self.total.setStyleSheet("" if ok else "color: #D85A30; font-weight: bold;")
@@ -4368,13 +5235,13 @@ class CdTab(QWidget):
         st["letter"] = drive
         state = st["state"]
         if state == "none":
-            return tr("Chybí disk."), tr("V mechanice {d} není disk. Vložte prázdné médium CD-R a spusťte vypalování znovu.", d=drive)
+            return tr("Chybí disk."), tr("V mechanice {d} není disk.\nVložte prázdné médium CD-R a spusťte vypalování znovu.", d=drive)
         if state == "notblank":
-            return tr("Disk není prázdný."), tr("Disk v mechanice {d} už obsahuje data. Vložte prázdné médium CD-R, nebo smazané CD-RW.", d=drive)
+            return tr("Disk není prázdný."), tr("Disk v mechanice {d} už obsahuje data.\nVložte prázdné médium CD-R nebo smazané CD-RW.", d=drive)
         if state == "unsupported":
-            return tr("Nevhodný disk"), tr("V mechanice {d} je {m}. Audio CD lze vypálit jen na médium CD-R nebo CD-RW.", d=drive, m=st["media"])
+            return tr("Nevhodný disk"), tr("V mechanice {d} je médium {m}.\nAudio CD lze vypálit jen na disk CD-R nebo CD-RW.", d=drive, m=st["media"])
         if state == "blank" and st.get("seconds") and need > st["seconds"]:
-            return tr("Nedostatek místa na disku."), tr("Skladby trvají {t}, ale na vložený disk se vejde jen {cap}. Odeberte některé skladby, nebo použijte 80minutové médium.",
+            return tr("Nedostatek místa na disku."), tr("Celkový čas skladeb je {t}. Na vložený disk se však vejde jen {cap}. Odeberte některé skladby, nebo použijte 80minutové médium.",
                                               t=fmt_time(need), cap=fmt_time(st["seconds"]))
         return None
 
@@ -4382,24 +5249,26 @@ class CdTab(QWidget):
         from core.cdburn import build_image, burn, total_seconds, CD_MAX_SECONDS, find_imgburn, find_cdrdao
         tracks = self.tracks()
         if not tracks:
-            QMessageBox.information(self, tr("Vypalování"), tr("Nejdřív přidejte skladby."))
+            QMessageBox.information(self, tr("Vypalování"), tr("Seznam je prázdný. Nejprve přidejte nějaké skladby."))
             return
         if self.is_mp3():
             return self.run_mp3(tracks, do_burn)
         need = total_seconds(tracks)
         if need > CD_MAX_SECONDS:
-            QMessageBox.warning(self, tr("Nedostatek místa na disku."), tr("Skladby se nevejdou na CD (max. 79:57)."))
+            QMessageBox.warning(self, tr("Nedostatek místa na disku."), tr("Skladby nelze na CD vypálit, jelikož přesahují kapacitu média.\nKlasické CD má celkový čas 79:57."))
             return
         drive = self.drive.currentData() or ""
         burner = self.burner()
         ok_burner = find_cdrdao() if burner == "cdrdao" else find_imgburn()
         if do_burn:
             if not drive:
-                QMessageBox.warning(self, tr("Mechanika nebyla nalezena."), tr("Nebyla nalezena žádná vypalovací mechanika. Připojte ji a v Nastavení → Vypalování klikněte na tlačítko ⟳ vedle výběru mechaniky."))
+                QMessageBox.warning(self, tr("Mechanika nebyla nalezena."), tr("Nebyla nalezena žádná vypalovací mechanika.\nPřipojte ji a v nastavení programu klikněte na tlačítko ⟳ vedle výběru mechaniky pro její načtení."))
                 return
             if not ok_burner:
-                QMessageBox.warning(self, tr("Vypalování"), tr("Vybraná vypalovací aplikace není k dispozici."))
+                QMessageBox.warning(self, tr("Vypalování"), tr("Vybraný vypalovací modul nebo aplikace není k dispozici."))
                 return
+            self.bus.status.emit("cd", tr("Kontroluji disk v mechanice {d}…", d=drive), None, "normal")
+            QApplication.processEvents()
             problem = self._precheck(drive, need)
             if problem:
                 QMessageBox.warning(self, *problem)
@@ -4412,6 +5281,7 @@ class CdTab(QWidget):
             if not work:
                 return
         album, perf, asc = self.album.text(), self.performer.text(), self.ascii.isChecked()
+        cdtext = self.cdtext.isChecked()
         speed = self.speed.currentText()
         cdr = burner == "cdrdao"
         verify, simulate = self.verify.isChecked() and cdr, self.simulate.isChecked() and cdr
@@ -4429,7 +5299,11 @@ class CdTab(QWidget):
                 for f in os.listdir(work):
                     if (f.startswith("track") and f.endswith(".wav")) or f in ("disc.cue", "disc.toc", "verify.toc"):
                         os.remove(os.path.join(work, f))
-            cue = build_image(tracks, album, perf, work, ascii_only=asc, log=say,
+            say(tr("Připravuji skladby k vypálení…"))
+            bus.status.emit("cd", tr("Připravuji skladby k vypálení…"), 0.0, "normal")
+            if not cdtext:
+                say(tr("CD-TEXT je vypnutý – disk bude vypálen bez CD-TEXTu."))
+            cue = build_image(tracks, album, perf, work, ascii_only=asc, log=say, cdtext=cdtext,
                               progress=lambda i, n, t: bus.progress.emit("cd", i, n, t))
             if not do_burn:
                 self.result = ("done", tr("Obraz CD připraven: {cue}", cue=work))
@@ -4437,10 +5311,21 @@ class CdTab(QWidget):
             try:
                 if cdr:
                     bus.status.emit("cd", tr("Zkušební zápis…") if simulate else tr("Vypaluji CD…"), 0.15, "normal")
+                    eta_w, eta_v = Eta(), []          # odhad zbývajícího času zápisu a kontroly
+                    with_eta = lambda txt, e, f: txt + (" · " + eta_text(e.left(f)) if e.left(f) is not None else "")
+
+                    def ver(f):
+                        if not eta_v:
+                            eta_v.append(Eta())
+                        bus.status.emit("cd", with_eta(tr("Kontroluji vypálené CD – {p} %").format(p=int(f * 100)), eta_v[0], f),
+                                        f, "verify")
                     burn_cdrdao(work, drive, speed=speed, simulate=simulate, verify=verify, log=say,
                                 progress=lambda f, line: bus.status.emit(
-                                    "cd", (tr("Zkušební zápis – {p} %") if simulate else tr("Vypaluji CD – {p} %")).format(p=int(f * 100)),
-                                    0.15 + 0.85 * f, "normal"))
+                                    "cd", with_eta((tr("Zkušební zápis – {p} %") if simulate else tr("Vypaluji CD – {p} %")).format(p=int(f * 100)),
+                                                   eta_w, f),
+                                    0.15 + 0.85 * f, "normal"),
+                                # kontrola po vypálení: v záhlaví vlastní text a zelený laser
+                                verify_progress=ver)
                     self.result = ("done", tr("Zkušební zápis proběhl bez chyb") if simulate
                                    else tr("Vypáleno bez chyb – vložte další prázdné CD-R"))
                 else:
@@ -4462,6 +5347,11 @@ class CdTab(QWidget):
         """Během práce: tlačítko Vypálit se změní na Přerušit zápis (s vykřičníkem)."""
         from banner import tab_icon
         self.bimg.setEnabled(not busy)
+        # během vypalování nejde měnit test zápisu ani kontrolu po vypálení (na běžící zápis by neměly vliv)
+        cdr = self.burner() == "cdrdao"
+        self.simulate.setEnabled(cdr and not busy); self.verify.setEnabled(cdr and not busy)
+        self.cdtext.setEnabled(not busy)
+        self.ascii.setEnabled(not busy and self.cdtext.isChecked())      # ani Bez diakritiky během vypalování
         if busy:
             self.bar.setRange(0, 1000); self.bar.setValue(0)
         if busy and getattr(self, "_burning_disc", False):
@@ -4486,19 +5376,19 @@ class CdTab(QWidget):
         need = total_seconds(tracks) * kbps / 8 + len(tracks) * 200_000
         if do_burn:
             if not drive:
-                QMessageBox.warning(self, tr("Mechanika nebyla nalezena."), tr("Nebyla nalezena žádná vypalovací mechanika. Připojte ji a v Nastavení → Vypalování klikněte na tlačítko ⟳ vedle výběru mechaniky."))
+                QMessageBox.warning(self, tr("Mechanika nebyla nalezena."), tr("Nebyla nalezena žádná vypalovací mechanika.\nPřipojte ji a v nastavení programu klikněte na tlačítko ⟳ vedle výběru mechaniky pro její načtení."))
                 return
             from core.drives import media_status
             st = media_status(drive, data=True)
             problem = None
             if st["state"] == "none":
-                problem = (tr("Chybí disk."), tr("V mechanice {d} není disk. Vložte prázdné CD-R nebo DVD±R a spusťte vypalování znovu.", d=drive))
+                problem = (tr("Chybí disk."), tr("V mechanice {d} není disk.\nVložte prázdné médium CD-R nebo DVD±R a spusťte vypalování znovu.", d=drive))
             elif st["state"] == "notblank":
-                problem = (tr("Disk není prázdný."), tr("Disk v mechanice {d} už obsahuje data. Vložte prázdné CD-R nebo DVD±R.", d=drive))
+                problem = (tr("Disk není prázdný."), tr("Disk v mechanice {d} už obsahuje data.\nVložte prázdné médium CD-R nebo DVD±R a spusťte vypalování znovu.", d=drive))
             elif st["state"] == "unsupported":
-                problem = (tr("Nevhodný disk"), tr("V mechanice {d} je {m}. MP3 disk lze vypálit na CD-R/RW, DVD±R/RW nebo BD-R/RE.", d=drive, m=st["media"]))
+                problem = (tr("Nevhodný disk"), tr("V mechanice {d} je médium {m}.\nMP3 disk lze vypálit na disk CD-R/RW, DVD±R/RW nebo BD-R/RE.", d=drive, m=st["media"]))
             elif st["state"] == "blank" and st.get("bytes") and need > st["bytes"]:
-                problem = (tr("Nedostatek místa na disku."), tr("Skladby zaberou asi {mb} MB, ale na vložený disk se vejde jen {cap} MB. Odeberte některé skladby, snižte kvalitu MP3, nebo použijte DVD.",
+                problem = (tr("Nedostatek místa na disku."), tr("Skladby zaberou asi {mb} MB, ale na vložený disk se vejde jen {cap} MB. Odeberte některé skladby, snižte kvalitu MP3, nebo použijte médium DVD.",
                                                                mb=int(need / 1e6), cap=int(st["bytes"] / 1e6)))
             if problem:
                 QMessageBox.warning(self, *problem)
@@ -4570,6 +5460,7 @@ class MediaWatcher(threading.Thread):
         self.cd, self.bus = cd_tab, bus
         self.active = False
         self.shown = None           # naposledy ukázaný stav mechaniky
+        self.IDLE_STOP = 30         # po kolika sekundách bez práce zastavit otáčení disku
         self.stop_evt = threading.Event()
 
     def run(self):
@@ -4578,12 +5469,25 @@ class MediaWatcher(threading.Thread):
             comtypes.CoInitializeEx(comtypes.COINIT_MULTITHREADED)
         except Exception:
             pass
-        from core.drives import media_status
+        from core.drives import media_status, parked, spin_down
+        import time as _t
         last = None
+        steady = None           # (písmeno, stav, od kdy) – disk ve stejném stavu bez práce s mechanikou
+        stopped = False         # mechanice byl poslán pokyn k zastavení otáčení
         while not self.stop_evt.wait(0.3):
             letter = getattr(self.cd, "_media_wanted", "")
             if not self.active or self.cd.burning:
+                steady, stopped = None, False
                 continue
+            if stopped:
+                # zastavený disk se nesmí dotazem přes Windows znovu roztočit – stačí rychlá kontrola,
+                # jestli je disk pořád vložený
+                if int(_t.time()) == (last or (0, 0, 0))[2]:
+                    continue
+                last = (letter, self.cd.is_mp3(), int(_t.time()))
+                if letter == steady[0] and parked(letter) is not False:
+                    continue
+                steady, stopped = None, False
             data = self.cd.is_mp3()
             key = (letter, data, int(__import__("time").time()))     # každou sekundu
             if key == last:
@@ -4604,6 +5508,15 @@ class MediaWatcher(threading.Thread):
                     q.join(0.5)
             if box:
                 self._emit(box[0], letter, data)
+                st = box[0]["state"]
+                if st in ("blank", "notblank", "unsupported"):
+                    if not steady or steady[:2] != (letter, st):
+                        steady = (letter, st, _t.monotonic())
+                    elif _t.monotonic() - steady[2] >= self.IDLE_STOP:
+                        stopped = True                  # 30 s žádná operace – disk se přestane točit
+                        spin_down(letter)
+                else:
+                    steady = None
 
     def _emit(self, st, letter, data):
         st = dict(st); st["letter"] = letter; st["data"] = data
@@ -4658,7 +5571,9 @@ def dialog_style():
 
         def standardIcon(self, sp, opt=None, widget=None):
             if sp in self.GLYPHS:
-                return glyph_icon(accent(), self.GLYPHS[sp])
+                # chyby (×) a věci, které nejdou (!), červeně; informace a otázky v barvě vzhledu
+                red = sp in (QStyle.SP_MessageBoxCritical, QStyle.SP_MessageBoxWarning)
+                return glyph_icon(ABORT_RED if red else accent(), self.GLYPHS[sp])
             return super().standardIcon(sp, opt, widget)
     return DialogIconStyle("Fusion")
 
@@ -4842,6 +5757,7 @@ class Main(QMainWindow):
     def __init__(self):
         super().__init__()
         _NoTips.apply()
+        _DialogText.apply()
         from banner import Banner, Header
         self.setWindowTitle("Re-Master")
         self.resize(920, 780)
@@ -4855,6 +5771,7 @@ class Main(QMainWindow):
         install_qt_translation(self.lang)
         self.accent_name = self.settings.value("ui/accent", "green")
         apply_theme(QApplication.instance(), self.theme, self.accent_name)
+        load_meter_prefs(self.settings)
         self.bus = Bus()
         self.header = Header(self.show_settings, lambda: self.check_updates(manual=True), self.show_about, self.show_widget)
         self.header.set_icons_only(self.settings.value("ui/icons_only", "false") == "true")
@@ -4865,11 +5782,18 @@ class Main(QMainWindow):
         self.rec, self.rm, self.cd = RecordTab(self.bus, self.settings), RemasterTab(self.bus, self.settings), CdTab(self.bus, self.settings)
         self.tag = TagTab(self.bus, self.settings)
         self.tag.to_cd = self.send_to_cd
-        self.tag.chain = self.chain_on
+        self.tag.chain = lambda: self.chain_on() or self.sync_on()
         tabs.addTab(self.rec, tr("Záznam"))
         tabs.addTab(self.rm, tr("Remastering"))
         tabs.addTab(self.tag, tr("Tagy"))
         tabs.addTab(self.cd, tr("Vypalování"))
+        _InsertKey.bind(self)        # klávesa Insert (přidat skladby) jako zkratka hlavního okna
+        self.bus.busy.connect(self._lock_tab)
+        for tab, view in ((self.rec, self.rec.files), (self.rm, self.rm.files), (self.tag, self.tag.table), (self.cd, self.cd.table)):
+            view.model().rowsAboutToBeRemoved.connect(lambda _p, a, b, t=tab, v=view: self._sync_removing(t, v, a, b))
+        for key, tab in (("rec", self.rec), ("rm", self.rm), ("tag", self.tag), ("cd", self.cd)):
+            view = getattr(tab, "files", None) or tab.table
+            view.model().rowsRemoved.connect(lambda *_a, k=key, v=view, t=tab: self._list_emptied(k, v, t))
         tabs.currentChanged.connect(self.tab_changed)
         tabs.setIconSize(QSize(18, 18))
         self._tab_busy = {"rec": False, "rm": False, "tag": False, "cd": False}
@@ -4902,6 +5826,7 @@ class Main(QMainWindow):
             t.log.cleared = self._log_cleared
         self.bus.capacity.connect(self.banner.set_capacity)
         self.bus.loading.connect(self.banner.set_loading)
+        self.bus.to_remaster.connect(self._to_remaster)
         self.setup_tray()
         self.bus.busy.connect(lambda *_: self.update_tray())
         self.bus.busy.connect(lambda *_: self.update_pulse())
@@ -4924,10 +5849,72 @@ class Main(QMainWindow):
         self.bus.update.connect(self.on_update)
         from PySide6.QtCore import QTimer
         QTimer.singleShot(3000, self.check_updates)
+        self.register_hotkeys()
         self.watcher = MediaWatcher(self.cd, self.bus)
         self.watcher.start()
         self.restore_files()
+        if self.settings.value("rm/backup_auto", "true") == "true":
+            # staré zálohy původních skladeb smazat na pozadí (jen ty, které vytvořila aplikace)
+            from core import backup as _bk
+            folder, days = self.rm.backup_dir(), int(self.settings.value("rm/backup_days", 30))
+            threading.Thread(target=lambda: _bk.delete_backups(folder, days), daemon=True).start()
         self.tab_changed(self.tabs.currentIndex())
+        # stav (seznamy skladeb a protokoly) se ukládá průběžně i při vypnutí Windows – ne až při zavření okna,
+        # které při vypnutí počítače nemusí proběhnout
+        self._autosave = QTimer(self); self._autosave.setSingleShot(True); self._autosave.setInterval(1500)
+        self._autosave.timeout.connect(self.save_state)
+        for t in (self.rec.files, self.rm.files, self.tag.table, self.cd.table):
+            for sig in (t.model().rowsInserted, t.model().rowsRemoved, t.model().layoutChanged):
+                sig.connect(lambda *_: self._autosave.start())
+        self.bus.log.connect(lambda *_: self._autosave.start())
+        QApplication.instance().commitDataRequest.connect(lambda *_: self.save_state())
+        QApplication.instance().aboutToQuit.connect(self.save_state)
+
+    LOCK_KEEP = {"rec": ("bstop", "bplay", "shutdown"), "rm": ("bstop", "bplay"), "tag": (), "cd": ("bburn", "bm3u")}
+
+    def _lock_tab(self, key, busy):
+        """Během záznamu, remasteringu, ukládání tagů a vypalování jsou ovládací prvky záložky neaktivní –
+        zůstane jen zastavení / přerušení, Přehrát (a na Vypalování Uložit seznam). Seznam jde dál prohlížet,
+        ale nejde měnit (přidat, odebrat, přesunout, upravit)."""
+        from PySide6.QtWidgets import QToolButton, QAbstractButton
+        tab = {"rec": self.rec, "rm": self.rm, "tag": self.tag, "cd": self.cd}.get(key)
+        if tab is None or bool(getattr(tab, "_locked", False)) == bool(busy):
+            return
+        view = getattr(tab, "files", None) or tab.table
+        keep = {id(getattr(tab, n)) for n in self.LOCK_KEEP[key] if getattr(tab, n, None) is not None}
+        if busy:
+            saved = {}
+            for w in [y for T in (QAbstractButton, QLineEdit, QComboBox, QAbstractSpinBox, QToolButton) for y in tab.findChildren(T)]:
+                if id(w) in keep or id(w) in saved or w.objectName() == "helpBtn" or view.isAncestorOf(w):
+                    continue                     # otazníky a hledání v seznamu zůstanou
+                saved[id(w)] = (w, w.isEnabled())
+                w.setEnabled(False)
+            tab._lock_saved = saved
+            tab._lock_edit = view.editTriggers()
+            view.setEditTriggers(QAbstractItemView.NoEditTriggers)
+            tab._locked = view._locked = True
+        else:
+            tab._locked = view._locked = False
+            for w, en in getattr(tab, "_lock_saved", {}).values():
+                try:
+                    w.setEnabled(en)
+                except RuntimeError:
+                    pass
+            tab._lock_saved = {}
+            view.setEditTriggers(getattr(tab, "_lock_edit", view.editTriggers()))
+
+    def _list_emptied(self, key, view, tab):
+        """Seznam skladeb se vyprázdnil: protokol se nemaže, jen dostane oddělovací čáru s časem,
+        aby bylo vidět, kde začíná nová práce."""
+        if view.rowCount() or getattr(self, "_restoring", False):
+            return
+        log = getattr(tab, "log", None)
+        raw = getattr(log, "raw", None) if log is not None else None
+        if not raw or raw[-1].startswith(LIST_SEP):
+            return                       # prázdný protokol nebo čára už je
+        import time
+        self.bus.log.emit(key, f"{LIST_SEP}  " + tr("Seznam skladeb smazán · {d}", d=time.strftime("%d.%m.%Y %H:%M"))
+                          + f"  {LIST_SEP}")
 
     def tab_changed(self, i):
         from banner import Banner
@@ -5051,7 +6038,7 @@ class Main(QMainWindow):
             box = QMessageBox(self)
             box.setIconPixmap(self.new_badge_pixmap())
             box.setWindowTitle(tr("Aktualizace"))
-            box.setText(tr("Je k dispozici nová verze Re-Master {v}. Nainstalovaná verze je {cur}.", v=r["latest"], cur=VERSION))
+            box.setText(tr("Ke stažení je k dispozici nová verze aplikace Re-Master {v}.\nVaše nainstalovaná verze je {cur}.", v=r["latest"], cur=VERSION))
             dl = box.addButton(tr("Stáhnout"), QMessageBox.AcceptRole)
             box.addButton(tr("Později"), QMessageBox.RejectRole)
             box.exec()
@@ -5061,13 +6048,35 @@ class Main(QMainWindow):
             box = QMessageBox(self)
             box.setIconPixmap(self.ok_badge_pixmap())
             box.setWindowTitle(tr("Aktualizace"))
-            box.setText(tr("Máte nejnovější verzi Re-Master {v}.", v=VERSION))
+            box.setText(tr("Máte aktuální verzi aplikace Re-Master {v}.", v=VERSION))
             box.addButton("OK", QMessageBox.AcceptRole)
             box.exec()
 
     def show_settings(self):
         from settings_dialog import SettingsDialog
         SettingsDialog(self).exec()
+        self.register_hotkeys()
+
+    def register_hotkeys(self):
+        """Globální zkratky záznamu (Nastavení → Klávesové zkratky → Záznam) – fungují i mimo okno aplikace."""
+        from core import shortcuts as sc
+        from core.hotkeys import GlobalHotkeys
+        if not hasattr(self, "hotkeys"):
+            self.hotkeys = GlobalHotkeys(self)
+            self.hotkeys.pressed.connect(self._hotkey)
+        keys = {a: sc.key(a) for a, g, _, _ in sc.ACTIONS if g == sc.REC}
+        if keys == getattr(self, "_hotkeys_set", None):
+            return
+        self._hotkeys_set = keys
+        for a, k in self.hotkeys.set(keys):
+            self.bus.log.emit("rec", tr("Klávesovou zkratku {k} ({a}) nejde použít – nejspíš ji už používá jiná aplikace. "
+                                        "Nastavte jinou v Nastavení → Klávesové zkratky.", k=sc.pretty(k), a=sc.label(a)))
+
+    def _hotkey(self, action):
+        if action == "rec_start" and self.rec.bstart.isEnabled():
+            self.rec.start()
+        elif action == "rec_stop" and self.rec.bstop.isEnabled():
+            self.rec.stop()
 
     def show_about(self):
         about_dialog(self, self.theme)
@@ -5095,11 +6104,42 @@ class Main(QMainWindow):
             return
         rm = [self.rm.files.item(i).text() for i in range(self.rm.files.count())]
         cd = [dict(path=t["path"], gap=t["gap"]) for t in self.cd.tracks()]
+        rec = [self.rec.files.item(i).text() for i in range(self.rec.files.count())]
+        self.settings.setValue("files/rec", json.dumps(rec))
+        for key, tab in (("rec", self.rec), ("rm", self.rm), ("tag", self.tag), ("cd", self.cd)):
+            self.settings.setValue(f"logs/{key}", json.dumps(getattr(tab.log, "raw", [])))
         self.settings.setValue("files/rm", json.dumps(rm))
+        # značky (remasterováno, kontrola ticha) a nové hodnoty LUFS / špičky – zůstanou i po zavření nebo pádu
+        marks = {}
+        for i in range(self.rm.files.count()):
+            it = self.rm.files.item(i)
+            m = it.data(MARK)
+            if m:
+                lu, pk = self.rm.files.item(i, 2), self.rm.files.item(i, 3)
+                marks[it.text()] = dict(mark=m, tip=it.toolTip(),
+                                        lufs=lu.text() if lu is not None and lu.data(KEEP_LEVELS) else None,
+                                        peak=pk.text() if pk is not None and pk.data(KEEP_LEVELS) else None,
+                                        lufs_tip=lu.toolTip() if lu is not None else "", peak_tip=pk.toolTip() if pk is not None else "")
+        self.settings.setValue("marks/rm", json.dumps(marks))
+        self.settings.setValue("marks/tag", json.dumps(sorted(p for p in self.tag.saved if p in set(self.tag.paths()))))
         self.settings.setValue("files/tag", json.dumps(self.tag.paths()))
         self.settings.setValue("files/cd", json.dumps(cd))
 
+    def save_state(self):
+        """Uloží seznamy a protokoly hned na disk (i před vypnutím počítače)."""
+        try:
+            self.save_files(); self.settings.sync()
+        except Exception:
+            pass
+
     def restore_files(self):
+        self._restoring = True
+        try:
+            self._restore_files()
+        finally:
+            self._restoring = False
+
+    def _restore_files(self):
         import json
         if not self.remember_on():
             return
@@ -5108,12 +6148,43 @@ class Main(QMainWindow):
                 return json.loads(self.settings.value(f"files/{key}", "[]") or "[]")
             except Exception:
                 return []
+        for p in load("rec"):
+            if os.path.isfile(p):
+                self.rec.files.addItem(p)
+        for key, tab in (("rec", self.rec), ("rm", self.rm), ("tag", self.tag), ("cd", self.cd)):
+            try:
+                lines = json.loads(self.settings.value(f"logs/{key}", "[]") or "[]")
+            except Exception:
+                lines = []
+            for t in lines:
+                tab.log.appendPlainText(t)
         rm = [p for p in load("rm") if os.path.isfile(p)]
         if rm:
             self.rm.add_paths(rm)
+        try:
+            marks = json.loads(self.settings.value("marks/rm", "{}") or "{}")
+        except Exception:
+            marks = {}
+        for i in range(self.rm.files.count()):
+            it = self.rm.files.item(i)
+            m = marks.get(it.text())
+            if not isinstance(m, dict):
+                continue
+            apply_mark(it, m.get("mark"), m.get("tip", ""))
+            for c, k in ((2, "lufs"), (3, "peak")):
+                x = self.rm.files.item(i, c)
+                if x is not None and m.get(k):
+                    x.setText(m[k]); x.setData(KEEP_LEVELS, True); x.setToolTip(m.get(k + "_tip", ""))
         tg = [p for p in load("tag") if os.path.isfile(p)]
         if tg:
             self.tag.add_paths(tg)
+            try:
+                saved = set(json.loads(self.settings.value("marks/tag", "[]") or "[]"))
+            except Exception:
+                saved = set()
+            self.tag.saved.update(p for p in tg if p in saved)
+            for r in range(self.tag.table.rowCount()):
+                self.tag._mark_pending(r)
         for t in load("cd"):
             if isinstance(t, dict) and os.path.isfile(t.get("path", "")):
                 self.cd.add_paths([t["path"]])          # po jedné, aby zůstalo pořadí
@@ -5122,21 +6193,112 @@ class Main(QMainWindow):
                     self.cd.table.item(r, 3).setText(f"{t.get('gap', 2.0):g}")
         self.cd.update_total()
 
+    def _to_remaster(self, paths):
+        """Tlačítko Remasterovat v kontrole před vypálením: skladby na záložku Remastering."""
+        self.rm._drop_paths(paths)
+        self.tabs.setCurrentWidget(self.rm)
+
     def _recorded(self, path):
         """Nově nahraná skladba: podle Nastavení hned do všech záložek, nebo jen do Remasteringu."""
-        if self.settings.value("flow/rec_all", "false") == "true":
-            self.rm.add_recorded(path)
-            self.tag.add_paths([path])
-            self.cd.add_paths([path])
+        if self.settings.value("flow/rec_all", "false") == "true" or self.sync_on():
+            self._syncing = True
+            try:
+                self.rm.add_recorded(path)
+                self.tag.add_paths([path])
+                self.cd.add_paths([path])
+            finally:
+                self._syncing = False
+            if self.sync_on():
+                self.sync_order()
         elif self.chain_on():
             self.rm.add_recorded(path)
+
+    # --- Synchronizovat záložky (Nastavení → Vzhled a chování → Záložky)
+    def sync_on(self):
+        return self.settings.value("flow/sync", "false") == "true"
+
+    def sync_add(self, src, paths):
+        """Skladby přidané uživatelem na jedné záložce se přidají i na ostatní (Remastering, Tagy, Vypalování)."""
+        if not paths or not self.sync_on() or getattr(self, "_syncing", False):
+            return
+        self._syncing = True
+        try:
+            for t in (self.rm, self.tag, self.cd):
+                if t is not src:
+                    t.add_paths(paths)
+        finally:
+            self._syncing = False
+        self.sync_order()
+
+    def _sync_removing(self, tab, view, first, last):
+        """Řádky se odebírají: zapamatovat cesty; po odebrání zmizí i z ostatních záložek
+        (jen ty, které v seznamu opravdu nezůstaly – přesun řádku přetažením se nepočítá)."""
+        if not self.sync_on() or getattr(self, "_syncing", False) or getattr(self, "_restoring", False):
+            return
+        paths = []
+        for r in range(first, last + 1):
+            p = self._view_path(tab, view, r)
+            if p:
+                paths.append(p)
+        if paths:
+            QTimer.singleShot(0, lambda: self._sync_removed(tab, view, paths))
+
+    def _view_path(self, tab, view, r):
+        if tab is self.tag:
+            it = view.item(r, tab.C_FILE)
+            return it.data(Qt.UserRole) if it is not None else None
+        if tab is self.cd:
+            it = view.item(r, 4)
+            return it.text() if it is not None else None
+        it = view.item(r)
+        return it.text() if it is not None else None
+
+    def _sync_removed(self, tab, view, paths):
+        have = {path_key(self._view_path(tab, view, r)) for r in range(view.rowCount())}
+        gone = [p for p in paths if path_key(p) not in have]
+        if not gone or getattr(self, "_syncing", False):
+            return
+        self._syncing = True
+        try:
+            for t in (self.rec, self.rm, self.tag, self.cd):
+                if t is not tab:
+                    t.forget(gone)
+        finally:
+            self._syncing = False
+
+    def sync_order(self):
+        """Pořadí na Vypalování podle čísel skladeb na záložce Tagy – jen když jsou všechny skladby očíslované."""
+        if not self.sync_on():
+            return
+        nums = {}
+        for r in range(self.tag.table.rowCount()):
+            t = self.tag.table.item(r, self.tag.C_NO).text().strip()
+            nums[path_key(self.tag._path(r))] = (self.tag.table.item(r, self.tag.C_ALBUM).text().strip(), int(t)) if t.isdigit() else None
+        cd = self.cd.table
+        rows = [self.cd._row(r) for r in range(cd.rowCount())]
+        keys = [nums.get(path_key(vals[4])) for vals, _ in rows]
+        if not rows or any(k is None for k in keys):
+            return                       # skladby nejsou očíslované – pořadí zůstane podle seznamu
+        order = sorted(range(len(rows)), key=lambda i: keys[i])
+        if order == list(range(len(rows))):
+            return
+        blocked = cd.blockSignals(True)
+        for new, old in enumerate(order):
+            self.cd._set_row(new, *rows[old])
+        cd.blockSignals(blocked)
+        self.cd.update_total()
 
     def chain_on(self):
         """Mají se hotové soubory samy přidávat do další záložky?"""
         return self.settings.value("flow/chain", "true") == "true"
 
     def apply_settings(self, theme, lang, accent_name=None):
+        load_meter_prefs(self.settings)
         self.rec.set_meter_mode()
+        for m in (self.rec.meter, self.rec.hmeter, self.rec.side_meter):
+            m.update()
+        if PlayerDialog._inst is not None:
+            PlayerDialog._inst.clip_changed()
         self.update_tray()
         self.update_pulse()
         self.update_bars()
@@ -5203,16 +6365,32 @@ class Main(QMainWindow):
 
     def send_to_cd(self, pairs, album, artist):
         """Skladby s uloženými tagy na záložku Vypalování; přejmenované soubory nahradí své původní řádky."""
-        gone = {os.path.normcase(p) for pair in pairs for p in pair}
-        for r in reversed(range(self.cd.table.rowCount())):
-            it = self.cd.table.item(r, 4)
-            if it and os.path.normcase(it.text()) in gone:
-                self.cd.table.removeRow(r)
-        if album:
-            self.cd.album.setText(album)
-        if artist:
-            self.cd.performer.setText(artist)
-        self.cd.add_paths([new for _, new in pairs])
+        self._syncing = True             # přejmenované soubory jen nahradí své řádky, nikde se nic neodebírá
+        try:
+            gone = {os.path.normcase(p) for pair in pairs for p in pair}
+            for r in reversed(range(self.cd.table.rowCount())):
+                it = self.cd.table.item(r, 4)
+                if it and os.path.normcase(it.text()) in gone:
+                    self.cd.table.removeRow(r)
+            if album:
+                self.cd.album.setText(album)
+            if artist:
+                self.cd.performer.setText(artist)
+            self.cd.add_paths([new for _, new in pairs])
+            if self.sync_on():
+                # Remastering: přejmenovaná skladba zůstane na svém místě s novou cestou
+                ren = {path_key(o): n for o, n in pairs if path_key(o) != path_key(n)}
+                for r in range(self.rm.files.count()):
+                    it = self.rm.files.item(r)
+                    n = ren.get(path_key(it.text()))
+                    if n and isinstance(it, _PathItem):
+                        it.path = n
+                        QTableWidgetItem.setText(it, os.path.splitext(os.path.basename(n))[0]); it.setToolTip(n)
+                        if self.rm.files.item(r, 4) is not None:
+                            self.rm.files.item(r, 4).setText(n)
+        finally:
+            self._syncing = False
+        self.sync_order()
 
     # --- ikona v oznamovací oblasti (vedle hodin)
     def tray_on(self):
@@ -5407,17 +6585,25 @@ class Main(QMainWindow):
             e.ignore()
             self.settings.setValue("ui/geometry", self.saveGeometry())
             self.hide()
+            if self.settings.value("widget/on_close", "false") == "true":
+                QTimer.singleShot(0, self.show_widget)        # na ploše zůstane miniaplikace
             if self.settings.value("ui/tray_told", "false") != "true":   # upozornění jen poprvé, ne při každém zavření
                 self.settings.setValue("ui/tray_told", "true")
                 self.tray.showMessage("Re-Master", tr("Program běží dál v oznamovací oblasti. Ukončíte ho pravým tlačítkem na ikoně."),
                                       QIcon_from(self.tray_pixmap(False)), 4000)
             return
         burning = self.cd.burning and getattr(self.cd, "_burning_disc", False)
-        if burning and QMessageBox.question(self, tr("Vypalování"), tr(
-                "Právě se vypaluje disk. Po ukončení programu bude médium nejspíš nepoužitelné. Přesto ukončit?")) != QMessageBox.Yes:
-            e.ignore(); return
+        if burning:
+            box = QMessageBox(QMessageBox.NoIcon, tr("Vypalování"), tr(
+                "Program nelze ukončit, jelikož vypalování stále běží.\nChcete vypalování přerušit? Po přerušení vypalování "
+                "a zavření programu bude médium nejspíš nepoužitelné."), QMessageBox.Yes | QMessageBox.No, self)
+            box.setIconPixmap(glyph_icon(WARN_COLOR, "!").pixmap(40, 40))      # upozornění oranžově
+            box.button(QMessageBox.Yes).setText(tr("Přerušit")); box.button(QMessageBox.No).setText(tr("Pokračovat"))
+            box.setDefaultButton(QMessageBox.No)
+            if box.exec() != QMessageBox.Yes:
+                e.ignore(); return
         if self.rec.rec:
-            if QMessageBox.question(self, tr("Záznam"), tr("Záznam stále běží. Zastavit a uložit?")) != QMessageBox.Yes:
+            if QMessageBox.question(self, tr("Záznam"), tr("Program nelze ukončit, jelikož záznam stále běží.\nChcete nahrávání zastavit a uložit nahrané skladby?")) != QMessageBox.Yes:
                 e.ignore(); return
             self.rec.rec.stop()
         if burning:
@@ -5502,6 +6688,20 @@ if __name__ == "__main__":
     if not single_instance(app):
         sys.exit(0)
     app.setQuitOnLastWindowClosed(False)
+    from core import crashlog          # při pádu záznam do složky logs (podrobnosti pro hledání chyby)
+
+    def _ctx():
+        m = getattr(app, "_main", None)
+        if m is None:
+            return ""
+        out = []
+        for key, tab in (("rec", m.rec), ("rm", m.rm), ("tag", m.tag), ("cd", m.cd)):
+            raw = getattr(tab.log, "raw", [])[-15:]
+            if raw:
+                out.append(f"[{key}]\n" + "\n".join(raw))
+        return "\n\n".join(out)
+    crashlog.install(VERSION, _ctx)
+    app.aboutToQuit.connect(crashlog.shutdown)
     for base in (getattr(sys, "_MEIPASS", ""), os.path.dirname(os.path.abspath(__file__))):
         for ico in (os.path.join(base, "remaster.ico"), os.path.join(base, "packaging", "remaster.ico")):
             if base and os.path.exists(ico):

@@ -1,5 +1,6 @@
 """Hlavička aplikace Re-Master s animovaným pruhem (záznam / mastering / vypalování)."""
 import math
+import time
 import random
 
 from PySide6.QtCore import QRectF, Qt, QTimer, QPointF
@@ -43,6 +44,9 @@ def ui_accent(theme, accent):
 
 
 TEXT_H = 22  # řádek se stavovým textem nad animací
+LASER_RED = "#E24B4A"      # laser při vypalování (stejná červená jako tečka nahrávání)
+LASER_GREEN = "#2EA44F"    # laser při kontrole vypáleného média (stejná zelená jako fajfka hotových skladeb)
+MIN_ANIM = {"tag": 1.0}    # minimální délka animace v sekundách (ukládání tagů je tak rychlé, že by animace nebyla vidět)
 
 
 class Banner(QWidget):
@@ -62,6 +66,8 @@ class Banner(QWidget):
         self.frac = {m: None for m in self.MODES}
         self.loading = False     # médium v mechanice se načítá: disk se točí a obdélníčky postupně pulzují
         self.cap = None          # obsazení vloženého média: dict(parts=[podíly skladeb], label=text, over=bool)
+        self.started = {}        # začátek práce (time.monotonic) u záložek s minimální délkou animace
+        self.hold = {}           # záložka dobíhá animaci: odložený konečný stav (text, frac, state) nebo None
         self.set_theme(theme)
         self.t = 0.0
         self.burn_p = 0.0
@@ -85,7 +91,21 @@ class Banner(QWidget):
         self._update_timer()
         self.update()
 
+    def _elapsed(self, mode):
+        return time.monotonic() - self.started.get(mode, 0.0)
+
     def set_busy(self, mode, busy):
+        if mode in MIN_ANIM:
+            if busy:
+                self.started[mode] = time.monotonic()
+                self.hold.pop(mode, None)
+            elif self.busy[mode] and self._elapsed(mode) < MIN_ANIM[mode]:
+                # práce skončila dřív – animace ještě doběhne, konečný stav se ukáže až potom
+                self.busy[mode] = False   # aplikace už je volná, jen záhlaví ještě dokreslí animaci
+                self.hold[mode] = None
+                QTimer.singleShot(int((MIN_ANIM[mode] - self._elapsed(mode)) * 1000) + 1,
+                                  lambda m=mode: self._release(m))
+                return
         self.busy[mode] = busy
         if busy:
             self.state[mode] = "normal"
@@ -113,14 +133,31 @@ class Banner(QWidget):
         if not self.busy.get(mode):
             self.set_status(mode, self.ready[mode])
 
+    def _release(self, mode):
+        """Konec minimální doby animace: teprve teď se záložka uvolní a ukáže konečný stav."""
+        if mode not in self.hold:
+            return
+        last = self.hold.pop(mode)
+        if self.busy[mode]:
+            return               # mezitím začala nová práce
+        self.frac[mode] = None
+        self.parts.clear()
+        if last:
+            self.text[mode], self.frac[mode], self.state[mode] = last
+        self._update_timer()
+        self.update()
+
     def set_status(self, mode, text, frac=None, state="normal"):
+        if mode in self.hold:
+            self.hold[mode] = (text, frac, state)
+            return
         self.text[mode] = text
         self.frac[mode] = frac
         self.state[mode] = state
         self.update()
 
     def _update_timer(self):
-        if self.busy[self.mode] or (self.mode == "cd" and self.loading):
+        if self.busy[self.mode] or self.mode in self.hold or (self.mode == "cd" and self.loading):
             if not self.timer.isActive():
                 self.timer.start(16)
         else:
@@ -143,7 +180,7 @@ class Banner(QWidget):
         frame = QPainterPath(); frame.addRoundedRect(QRectF(self.rect()), 8, 8)
         p.fillPath(frame, self.c["bg"])
         p.setClipPath(frame)
-        busy = self.busy[self.mode]
+        busy = self.busy[self.mode] or self.mode in self.hold
         {"rec": self._rec, "rm": self._eq, "tag": self._tag, "cd": self._cd}[self.mode](p, busy)
         self._status(p)
         p.end()
@@ -229,6 +266,10 @@ class Banner(QWidget):
         rnd = random.Random(11)
         n = 10
         frac = self.frac["tag"] if busy else None
+        if busy and "tag" in self.hold:
+            frac = 1.0     # práce je hotová, animace jen dobíhá
+        if frac is not None:
+            frac = min(frac, self._elapsed("tag") / MIN_ANIM["tag"])   # cedulky se vybarvují plynule aspoň 1 s
         lit = 0 if frac is None else frac * n
         cw = (W - 40) / n
         for i in range(n):
@@ -258,12 +299,17 @@ class Banner(QWidget):
         cy = TEXT_H + (self.height() - TEXT_H) / 2
         cx, R, r0 = 44, 26, 7
         frac = self.frac["cd"]
-        if busy:
+        verify = busy and self.state["cd"] == "verify"        # kontrola po vypálení: disk je celý vypálený
+        if verify:
+            self.burn_p = 1.0
+        elif busy:
             self.burn_p = frac if frac is not None else (self.burn_p + 0.0036) % 1
         done = (not busy) and self.state["cd"] == "done"
         prog = self.burn_p if busy else (1.0 if done else 0.0)
-        cap = self.cap if not busy and not done else None
+        # kontrola skladeb před vypálením (ještě se nevypaluje): průběh vyplňuje obdélníčky barvou motivu
+        check = frac if not busy and not done and frac is not None else None
         loading = self.loading and not busy
+        cap = self.cap if not busy and not done and check is None and not loading else None
         used = min(1.0, sum(cap["parts"])) if cap else 0.0
         rb = r0 + (R - r0) * prog
         p.setPen(Qt.NoPen)
@@ -274,7 +320,7 @@ class Banner(QWidget):
             p.setBrush(c["err"] if cap.get("over") else c["teal"]); p.drawEllipse(QPointF(cx, cy), ru, ru)
         if prog > 0:
             # šedý disk se od středu zaplňuje barvou podle průběhu vypalování
-            p.setBrush(c["coral"]); p.drawEllipse(QPointF(cx, cy), rb, rb)
+            p.setBrush(c["teal"]); p.drawEllipse(QPointF(cx, cy), rb, rb)
         p.save(); p.translate(cx, cy); p.rotate(math.degrees(t * 8) if busy or loading else 25)
         p.setPen(QPen(c["sheen"], 3)); p.setBrush(Qt.NoBrush)
         for rad, a0, a1 in ((R - 6, -0.4, 0.4), (R - 12, 2.7, 3.4)):
@@ -283,13 +329,15 @@ class Banner(QWidget):
         p.setPen(Qt.NoPen); p.setBrush(c["bg"]); p.drawEllipse(QPointF(cx, cy), r0, r0)
         p.setPen(QPen(c["dim"], 1)); p.setBrush(Qt.NoBrush); p.drawEllipse(QPointF(cx, cy), R, R)
         # krátký laser: paprsek + hlavička, v krajní poloze nezasahuje do ukazatele
-        lx = cx + max(rb, r0 + 3)
-        lc = c["coral"] if busy else c["dim"]
+        # při kontrole po vypálení laser čte disk od středu k okraji podle průběhu
+        lx = cx + (r0 + 3 + (R - r0 - 3) * (frac or 0.0) if verify else max(rb, r0 + 3))
+        lc = c["dim"]   # hlavička a paprsek laseru vždy šedé, barvu mění jen kolečko
         p.setPen(QPen(lc, 2 if busy else 1)); p.drawLine(QPointF(lx, cy), QPointF(lx + 9, cy - 8))
         p.setPen(Qt.NoPen); p.setBrush(lc)
-        rad = (3 + math.sin(t * 20)) if busy else 2
-        p.drawEllipse(QPointF(lx, cy), rad, rad)
         p.drawRoundedRect(QRectF(lx + 7, cy - 13, 10, 6), 1.5, 1.5)
+        # kolečko laseru bez animace, stejnou barvou jako hlavička
+        p.setBrush(lc)
+        p.drawEllipse(QPointF(lx, cy), 2.5 if busy else 2, 2.5 if busy else 2)
         bx, trk = 110, 10
         bw = W - bx - 16
         if cap:
@@ -317,7 +365,19 @@ class Banner(QWidget):
             f = max(0.0, min(1.0, prog * trk - i))
             self._rr(p, x, cy - 5, sw, 10, 3, c["track"])
             if f > 0 and (busy or done):
-                self._rr(p, x, cy - 5, sw * f, 10, 3, c["coral"])
+                if verify:
+                    # kontrola po vypálení: vypálené stopy bledší barvou motivu, přečtené plnou barvou motivu
+                    pale = QColor(c["teal"]); pale.setAlphaF(0.4)
+                    self._rr(p, x, cy - 5, sw * f, 10, 3, pale)
+                    fv = max(0.0, min(1.0, (frac or 0.0) * trk - i))
+                    if fv > 0:
+                        self._rr(p, x, cy - 5, sw * fv, 10, 3, c["teal"])
+                else:
+                    self._rr(p, x, cy - 5, sw * f, 10, 3, c["teal"])
+            elif check is not None:
+                fc = max(0.0, min(1.0, check * trk - i))
+                if fc > 0:
+                    self._rr(p, x, cy - 5, sw * fc, 10, 3, c["teal"])
             elif loading:
                 # načítání média: obdélníčky postupně pulzují od prvního k poslednímu
                 a = max(0.0, math.sin(t * 5 - i * 0.55)) ** 2

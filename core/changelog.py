@@ -5,6 +5,30 @@ protože si je uživatel může změnit.
 """
 
 CHANGES = {
+    "2.06": [
+        "Remastering ukazuje právě zpracovávanou skladbu, nové hodnoty LUFS a špičky a odhad zbývajícího času.",
+        "Zálohy původních skladeb a vrácení remasterované skladby do původní podoby (Nastavení → Remastering).",
+        "Volba Synchronizovat záložky drží stejné seznamy skladeb na všech záložkách.",
+        "Tagy: pole Pořadí, oprava zdvojeného čísla v názvu souboru a funkční klávesa pro vložení skladeb.",
+        "Během práce je ovládání zamčené a skladby, které už v seznamu jsou, se znovu nepřidají.",
+        "Kontrola volného místa na disku, zaplnění CD už při skládání seznamu a zastavení otáčení disku.",
+        "Instalátor má všechno v jednom okně a upozorní na instalaci starší verze.",
+    ],
+    "2.05": [
+        "Ukazatel úrovně záznamu má šest vzhledů a umí barevně ukázat přebuzení.",
+        "Záhlaví Záznamu ukazuje celkový čas a seznam vždy ukáže právě nahrávanou skladbu.",
+        "Záznam se umí zastavit, když začne hrát skladba jiného interpreta.",
+        "Seznamy skladeb a protokoly zůstanou zachované i po vypnutí počítače.",
+        "Přehrávač si pamatuje umístění okna a délku úseku začátku a konce si nastavíte (1–10 s).",
+        "Vypalování: volba Zapsat CD-TEXT pro starší přehrávače a kontrola po vypálení vidět v záhlaví.",
+    ],
+    "2.04": [
+        "Kontrola před vypálením ukazuje průběh v záhlaví a umí poslat skladby rovnou do Remasteringu.",
+        "Záznam jde spustit a zastavit klávesovou zkratkou i mimo okno aplikace.",
+        "Zahájení záznamu může ohlásit zvuk, prázdný seznam Záznam radí, jak začít.",
+        "Přehlednější dialogy: barevné ikony podle závažnosti a srozumitelnější texty.",
+        "Instalátor upozorní, když je spuštěná starší verze aplikace.",
+    ],
     "2.03": [
         "Dvojklik na skladbu v kterémkoli seznamu ji přehraje ve vestavěném přehrávači.",
         "Remastering umí zpracovat všechny skladby nebo jen označené.",

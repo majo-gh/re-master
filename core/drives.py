@@ -235,6 +235,33 @@ def media_status(letter, data=False):
         return dict(state="unknown", media="", seconds=0)
 
 
+def spin_down(letter):
+    """Pošle mechanice pokyn k zastavení otáčení disku (SCSI START STOP UNIT, START=0, bez vysunutí).
+    Disk zůstane v mechanice; při dalším čtení nebo zápisu se sám znovu roztočí.
+    Některé mechaniky pokyn ignorují. Vrací True, když mechanika pokyn přijala."""
+    try:
+        r = _scsi(letter, [0x1B, 0x01, 0, 0, 0x00, 0])       # IMMED=1 – odpověď hned
+    except Exception:
+        return False
+    return bool(r) and r[0] == 0
+
+
+def parked(letter):
+    """Kontrola mechaniky se zastaveným diskem, která disk znovu neroztočí (jen TEST UNIT READY).
+    True = disk je pořád vložený (stojí nebo je připravený), False = něco se změnilo
+    (otevřená mechanika, vyndaný disk…), None = nejde zjistit."""
+    try:
+        r = unit_ready(letter)
+    except Exception:
+        return None
+    if r is None:
+        return None
+    ready, key, asc, ascq = r
+    if ready:
+        return True
+    return key == 2 and asc == 0x04 and ascq == 0x02     # „mechanika potřebuje pokyn ke spuštění“ = disk stojí
+
+
 def eject(letter):
     try:
         rec = _recorder(letter)

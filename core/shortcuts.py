@@ -8,7 +8,7 @@ from PySide6.QtGui import QKeySequence
 
 from .i18n import tr
 
-PLAYER, LISTS = "player", "lists"
+PLAYER, LISTS, REC = "player", "lists", "rec"
 
 # (id, skupina, popis – český zdroj pro tr(), výchozí klávesa)
 ACTIONS = (
@@ -32,8 +32,11 @@ ACTIONS = (
     ("find", LISTS, "Hledat v seznamu", "Ctrl+F"),
     ("up", LISTS, "Posunout označenou skladbu nahoru", "Ctrl+Up"),
     ("down", LISTS, "Posunout označenou skladbu dolů", "Ctrl+Down"),
+    # záznam: fungují všude ve Windows, i když je aktivní jiná aplikace
+    ("rec_start", REC, "Začít nahrávat", "Ctrl+Alt+R"),
+    ("rec_stop", REC, "Zastavit nahrávání", "Ctrl+Alt+S"),
 )
-GROUPS = ((PLAYER, "Přehrávač"), (LISTS, "Seznamy skladeb"))
+GROUPS = ((PLAYER, "Přehrávač"), (LISTS, "Seznamy skladeb"), (REC, "Záznam"))
 DEFAULTS = {a[0]: a[3] for a in ACTIONS}
 _cache = {}
 

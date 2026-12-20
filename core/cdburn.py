@@ -45,13 +45,13 @@ def total_seconds(tracks):
     return t
 
 
-def build_image(tracks, album, performer, out_dir, ascii_only=True, log=print, progress=None):
-    """Vytvoří trackNN.wav a disc.cue. Vrací cestu k CUE."""
+def build_image(tracks, album, performer, out_dir, ascii_only=True, log=print, progress=None, cdtext=True):
+    """Vytvoří trackNN.wav a disc.cue. Vrací cestu k CUE. cdtext=False: disk bez CD-TEXTu (starší přehrávače)."""
     os.makedirs(out_dir, exist_ok=True)
     lines = []
-    if performer:
+    if performer and cdtext:
         lines.append(f'PERFORMER "{cue_escape(performer, ascii_only)}"')
-    if album:
+    if album and cdtext:
         lines.append(f'TITLE "{cue_escape(album, ascii_only)}"')
     for i, tk in enumerate(tracks, 1):
         if progress:
@@ -64,19 +64,24 @@ def build_image(tracks, album, performer, out_dir, ascii_only=True, log=print, p
         write_wav16(os.path.join(out_dir, wav), x)
         lines.append(f'FILE "{wav}" WAVE')
         lines.append(f"  TRACK {i:02d} AUDIO")
-        lines.append(f'    TITLE "{cue_escape(tk["title"], ascii_only)}"')
-        lines.append(f'    PERFORMER "{cue_escape(tk.get("artist") or performer, ascii_only)}"')
+        if cdtext:
+            lines.append(f'    TITLE "{cue_escape(tk["title"], ascii_only)}"')
+            lines.append(f'    PERFORMER "{cue_escape(tk.get("artist") or performer, ascii_only)}"')
         gap = float(tk.get("gap", 2.0))
         if i > 1 and gap > 0:
             lines.append(f"    PREGAP {msf(gap)}")
         lines.append("    INDEX 01 00:00:00")
-    toc = ["CD_DA", "", "CD_TEXT {", "  LANGUAGE_MAP { 0 : EN }", "  LANGUAGE 0 {",
-           f'    TITLE "{cue_escape(album, ascii_only)}"',
-           f'    PERFORMER "{cue_escape(performer, ascii_only)}"', "  }", "}", ""]
+    toc = ["CD_DA", ""]
+    if cdtext:
+        toc += ["CD_TEXT {", "  LANGUAGE_MAP { 0 : EN }", "  LANGUAGE 0 {",
+                f'    TITLE "{cue_escape(album, ascii_only)}"',
+                f'    PERFORMER "{cue_escape(performer, ascii_only)}"', "  }", "}", ""]
     for i, tr_ in enumerate(tracks, 1):
-        toc += ["TRACK AUDIO", "CD_TEXT {", "  LANGUAGE 0 {",
-                f'    TITLE "{cue_escape(tr_["title"], ascii_only)}"',
-                f'    PERFORMER "{cue_escape(tr_.get("artist") or performer, ascii_only)}"', "  }", "}"]
+        toc += ["TRACK AUDIO"]
+        if cdtext:
+            toc += ["CD_TEXT {", "  LANGUAGE 0 {",
+                    f'    TITLE "{cue_escape(tr_["title"], ascii_only)}"',
+                    f'    PERFORMER "{cue_escape(tr_.get("artist") or performer, ascii_only)}"', "  }", "}"]
         gap = float(tr_.get("gap", 2.0))
         if i > 1 and gap > 0:
             fr = int(round(gap * 75))
@@ -180,12 +185,12 @@ def explain_cdrdao(output, drive):
         key = "generic"
     d = drive.rstrip(":") + ":"
     texts = {
-        "nomedia": (tr("Chybí disk."), tr("V mechanice {d} není disk. Vložte prázdné médium CD-R a spusťte vypalování znovu.", d=d)),
-        "notblank": (tr("Disk není prázdný."), tr("Disk v mechanice {d} už obsahuje data. Vložte prázdné médium CD-R, nebo smazané CD-RW.", d=d)),
+        "nomedia": (tr("Chybí disk."), tr("V mechanice {d} není disk.\nVložte prázdné médium CD-R a spusťte vypalování znovu.", d=d)),
+        "notblank": (tr("Disk není prázdný."), tr("Disk v mechanice {d} už obsahuje data.\nVložte prázdné médium CD-R nebo smazané CD-RW.", d=d)),
         "space": (tr("Nedostatek místa na disku."), tr("Skladby se na vložený disk nevejdou. Použijte 80minutové médium, nebo odeberte některé skladby.")),
         "badmedia": (tr("Nevhodný disk"), tr("Do mechaniky {d} je vložený disk, na který nelze zapisovat. Použijte prázdné médium CD-R.", d=d)),
         "write": (tr("Zápis se nezdařil."), tr("Při zápisu došlo k chybě. Zkuste nižší rychlost vypalování (např. 8x) a nové médium. Tento disk už nejspíš nepůjde použít.")),
-        "access": (tr("Mechanika není dostupná."), tr("Mechaniku {d} nelze otevřít. Zavřete ostatní programy, které s mechanikou pracují (přehrávač, jiný vypalovací program), případně spusťte Re-Master jako správce.", d=d)),
+        "access": (tr("Mechanika není dostupná."), tr("Mechaniku {d} nelze otevřít.\nZavřete ostatní programy, které s mechanikou pracují (přehrávač, jiný vypalovací program), případně spusťte aplikaci Re-Master znovu jako správce.", d=d)),
         "generic": (tr("Vypalování se nezdařilo."), tr("Vypalování se nezdařilo. Podrobnosti najdete v protokolu pod tlačítky.")),
     }
     return BurnError(*texts[key])
@@ -258,8 +263,13 @@ def release_drive(drive, log=print, eject=True):
     log(tr("Mechanika byla uvolněna."))
 
 
-def _run_cdrdao(cmd, work_dir, log, progress=None):
+def _run_cdrdao(cmd, work_dir, log, progress=None, position=None):
+    """position(sekundy): průběh čtení disku – řádky s časem „03:23:01“ se do protokolu nepíšou."""
     import re
+    pos_rx = re.compile(r"^(\d{1,3}):(\d{2}):(\d{2})$")
+    # čas v řádcích průběhu je od začátku aktuální stopy – připočítává se začátek stopy z „Analyzing track …: start mm:ss:ff“
+    start_rx = re.compile(r"Analyzing track \d+.*?start (\d{1,3}):(\d{2}):(\d{2})")
+    track_start, best = 0.0, 0.0
     flags = 0x08000000 if sys.platform == "win32" else 0  # CREATE_NO_WINDOW
     p = subprocess.Popen(cmd, cwd=work_dir, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                          creationflags=flags)
@@ -275,6 +285,17 @@ def _run_cdrdao(cmd, work_dir, log, progress=None):
             buf = b""
             if not line:
                 continue
+            pm = pos_rx.match(line)
+            if pm:                       # průběh čtení (mm:ss:ff) – jen do záhlaví, ne do protokolu
+                if position:
+                    mm, ss, ff = map(int, pm.groups())
+                    best = max(best, track_start + mm * 60 + ss + ff / 75)   # průběh celého disku nikdy necouvá
+                    position(best)
+                continue
+            sm = start_rx.search(line)
+            if sm:
+                mm, ss, ff = map(int, sm.groups())
+                track_start = mm * 60 + ss + ff / 75
             m = rx.search(line)
             if m:
                 if progress:
@@ -288,7 +309,7 @@ def _run_cdrdao(cmd, work_dir, log, progress=None):
 
 
 def burn_cdrdao(work_dir, drive, speed="16x", simulate=False, verify=False, log=print,
-                progress=None, cdrdao=None):
+                progress=None, cdrdao=None, verify_progress=None):
     """Vypálí disc.toc z pracovní složky programem cdrdao (Disc-At-Once, CD-TEXT).
 
     Při chybě vyvolá BurnError se srozumitelným vysvětlením."""
@@ -314,7 +335,7 @@ def burn_cdrdao(work_dir, drive, speed="16x", simulate=False, verify=False, log=
     if rc != 0:
         raise explain_cdrdao(out, drive)
     if verify and not simulate:
-        verify_disc(cdrdao, work_dir, drive, log)
+        verify_disc(cdrdao, work_dir, drive, log, verify_progress)
     log(tr("Zkušební zápis proběhl bez chyb.") if simulate else tr("Vypalování proběhlo bez chyb."))
     return 0
 
@@ -339,14 +360,23 @@ def _toc_tracks(text):
     return tracks
 
 
-def verify_disc(cdrdao, work_dir, drive, log):
-    """Kontrola po vypálení: načte z disku obsah (TOC) a CD-TEXT a porovná je s tím, co se mělo zapsat."""
+def verify_disc(cdrdao, work_dir, drive, log, progress=None):
+    """Kontrola po vypálení: načte z disku obsah (TOC) a CD-TEXT a porovná je s tím, co se mělo zapsat.
+    progress(podíl 0–1): průběh čtení disku pro záhlaví."""
     import os
     log(tr("Kontroluji vypálený disk…"))
+    if progress:
+        progress(0.0)
     out_toc = os.path.join(work_dir, "verify.toc")
     if os.path.exists(out_toc):
         os.remove(out_toc)
-    rc, out = _run_cdrdao([cdrdao, "read-toc", "--device", drive.rstrip(":"), "verify.toc"], work_dir, log)
+    # délka disku ze připravených stop (WAV 44,1 kHz, 16 bit, stereo) – pro průběh čtení
+    total = 2.0
+    for f in os.listdir(work_dir):
+        if f.startswith("track") and f.endswith(".wav"):
+            total += max(0, os.path.getsize(os.path.join(work_dir, f)) - 44) / (44100 * 4) + 2.0
+    pos = (lambda sec: progress(min(1.0, sec / total))) if progress else None
+    rc, out = _run_cdrdao([cdrdao, "read-toc", "--device", drive.rstrip(":"), "verify.toc"], work_dir, log, position=pos)
     from .drives import eject
     eject(drive)
     if rc != 0 or not os.path.exists(out_toc):

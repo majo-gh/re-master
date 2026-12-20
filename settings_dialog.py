@@ -103,14 +103,32 @@ class SettingsDialog(QDialog):
         self.rec_all = QCheckBox(tr("Přidávat nahrané soubory do dalších záložek"))
         self.rec_all.setChecked(self.s.value("flow/rec_all", "false") == "true")
         tf.addRow("", ui.with_help(self.rec_all, "rec_all"))
+        self.sync_tabs = QCheckBox(tr("Synchronizovat záložky"))
+        self.sync_tabs.setChecked(self.s.value("flow/sync", "false") == "true")
+        tf.addRow("", ui.with_help(self.sync_tabs, "sync_tabs"))
         # --- samostatná oblast: úroveň záznamu
         lg = QWidget(); lf = QFormLayout(lg); lf.setContentsMargins(12, 12, 12, 12)
         lf.addRow(tr("Pozice:"), mrow)
+        # vzhled ukazatele (náhled v nabídce) a indikace přebuzení
+        self.meter_style = QComboBox(); self.meter_style.setIconSize(QSize(96, 16))
+        for key, name in ui.METER_STYLES:
+            self.meter_style.addItem(ui.meter_preview(key), "  " + tr(name), key)
+        self.meter_style.setCurrentIndex(max(0, self.meter_style.findData(self.s.value("rec/meter_style", "big"))))
+        srow2 = QHBoxLayout(); srow2.addWidget(self.meter_style); srow2.addWidget(ui.help_button("meter_style")); srow2.addStretch(1)
+        lf.addRow(tr("Vzhled:"), srow2)
+        self.meter_clip = QCheckBox(tr("Indikovat přebuzení"))
+        self.meter_clip.setChecked(self.s.value("rec/meter_clip", "false") == "true")
+        lf.addRow("", ui.with_help(self.meter_clip, "meter_clip"))
         # --- samostatná oblast: miniaplikace na ploše
         mg = QWidget(); mf = QFormLayout(mg); mf.setContentsMargins(12, 12, 12, 12)
         self.w_min = QCheckBox(tr("Při minimalizaci zobrazit miniaplikaci"))
         self.w_min.setChecked(self.s.value("widget/on_min", "false") == "true")
         mf.addRow("", ui.with_help(self.w_min, "widget"))
+        self.w_close = QCheckBox(tr("Při zavření zobrazit miniaplikaci"))
+        self.w_close.setChecked(self.s.value("widget/on_close", "false") == "true")
+        mf.addRow("", ui.with_help(self.w_close, "widget_close"))
+        self.w_close.setEnabled(self.tray.isChecked())      # jen se zapnutou minimalizací do oznamovací oblasti
+        self.tray.toggled.connect(self.w_close.setEnabled)
         self.w_full = QRadioButton(tr("S popisem")); self.w_compact = QRadioButton(tr("Kompaktní"))
         (self.w_compact if self.s.value("widget/compact", "false") == "true" else self.w_full).setChecked(True)
         wrow = QHBoxLayout(); wrow.addWidget(self.w_full); wrow.addWidget(self.w_compact); wrow.addStretch(1)
@@ -126,8 +144,15 @@ class SettingsDialog(QDialog):
         self.w_top = QCheckBox(tr("Zobrazit navrchu"))
         self.w_top.setChecked(self.s.value("widget/top", "true") == "true")
         mf.addRow("", ui.with_help(self.w_top, "widget_top"))
-        # Záložky, Úroveň záznamu a Miniaplikace na vlastních podzáložkách – dialog je nižší
-        self.ui_tabs = sub_tabs((tg, tr("Záložky")), (lg, tr("Úroveň záznamu")), (mg, tr("Miniaplikace")))
+        # --- samostatná oblast: přehrávač
+        pg = QWidget(); pf = QFormLayout(pg); pf.setContentsMargins(12, 12, 12, 12)
+        from PySide6.QtWidgets import QSpinBox
+        self.clip_s = QSpinBox(); self.clip_s.setRange(1, 10); self.clip_s.setSuffix(" s"); self.clip_s.setFixedWidth(90)
+        self.clip_s.setValue(int(self.s.value("player/clip_s", 6)))
+        crow = QHBoxLayout(); crow.addWidget(self.clip_s); crow.addWidget(ui.help_button("player_clip")); crow.addStretch(1)
+        pf.addRow(tr("Opakované přehrávání:"), crow)
+        # Záložky, Úroveň záznamu, Miniaplikace a Přehrávač na vlastních podzáložkách – dialog je nižší
+        self.ui_tabs = sub_tabs((tg, tr("Záložky")), (lg, tr("Úroveň záznamu")), (mg, tr("Miniaplikace")), (pg, tr("Přehrávač")))
         sp = QWidget(); sp.setFixedHeight(10); f.addRow(sp)       # malá mezera nad podzáložkami
         f.addRow(self.ui_tabs)
         self._page(g, title)
@@ -209,6 +234,36 @@ class SettingsDialog(QDialog):
         f.addRow(legal)
         self._page(g, title)
 
+        # --- remastering: zálohy původních skladeb
+        from PySide6.QtWidgets import QSpinBox as _Spin
+        from core import backup as _bk
+        g = QWidget(); f = QFormLayout(g); title = tr("Remastering")
+        self.bk_on = QCheckBox(tr("Zálohovat původní skladby"))
+        self.bk_on.setChecked(self.s.value("rm/backup", "false") == "true")
+        f.addRow("", ui.with_help(self.bk_on, "backup"))
+        self.bk_dir = QLineEdit(main.rm.backup_dir())
+        f.addRow(tr("Složka záloh:"), ui.folder_row(self.bk_dir, self, tr("Složka záloh")))
+        self.bk_auto = QCheckBox(tr("Automaticky smazat zálohy starší než"))
+        self.bk_auto.setChecked(self.s.value("rm/backup_auto", "true") == "true")
+        self.bk_days = _Spin(); self.bk_days.setRange(1, 365); self.bk_days.setSuffix(" " + tr("dní")); self.bk_days.setFixedWidth(100)
+        self.bk_days.setValue(int(self.s.value("rm/backup_days", 30)))
+        self.bk_days.setEnabled(self.bk_auto.isChecked()); self.bk_auto.toggled.connect(self.bk_days.setEnabled)
+        brow = QHBoxLayout(); brow.addWidget(self.bk_auto); brow.addWidget(self.bk_days); brow.addStretch(1)
+        f.addRow("", brow)
+        sp = QWidget(); sp.setFixedHeight(8); f.addRow(sp)
+        self.bk_used = QLabel(); self.bk_used.setTextFormat(Qt.RichText)
+        self.bk_del = QPushButton(tr("Smazat nyní")); self.bk_del.clicked.connect(self._delete_backups)
+        urow = QHBoxLayout(); urow.addWidget(self.bk_used); urow.addWidget(self.bk_del); urow.addStretch(1)
+        f.addRow("", urow)
+        self._bk = _bk
+        self._backup_usage()
+        self.bk_dir.textChanged.connect(lambda *_: self._backup_usage())
+        from core.i18n import no_orphans
+        bnote = QLabel(no_orphans(tr("Remasterovanou skladbu vrátíte do původní podoby v seznamu pravým tlačítkem myši → <b>Vrátit do původní podoby</b>. Jde to jen u skladeb, které mají zálohu.")))
+        bnote.setTextFormat(Qt.RichText); bnote.setWordWrap(True); bnote.setStyleSheet("color: #888780;")
+        f.addRow(bnote)
+        self._page(g, title)
+
         # --- vypalování
         from core.cdburn import find_cdrdao, find_imgburn
         g = QWidget(); f = QFormLayout(g); title = tr("Vypalování")
@@ -261,7 +316,7 @@ class SettingsDialog(QDialog):
         # --- zvuková oznámení
         g = QWidget(); f = QFormLayout(g); title = tr("Zvuková oznámení")
         self.snd = {}
-        labels = {"rec": tr("Záznam dokončen:"), "rm": tr("Remastering dokončen:"),
+        labels = {"rec_start": tr("Záznam zahájen:"), "rec": tr("Záznam dokončen:"), "rm": tr("Remastering dokončen:"),
                   "cd": tr("Vypalování dokončeno:"), "error": tr("Chyba:")}
         for ev in sounds.EVENTS:
             combo = QComboBox(); combo.setMinimumWidth(260)
@@ -300,7 +355,7 @@ class SettingsDialog(QDialog):
                 rst.setToolTip(tr("Vrátí výchozí klávesovou zkratku: {k}", k=sc.pretty(default)))
                 rst.clicked.connect(lambda _=False, a=a: self._key_set(a, sc.DEFAULTS[a]))
                 row = QHBoxLayout(); row.addWidget(ed); row.addWidget(rst); row.addStretch(1)
-                f.addRow(QLabel(tr(desc) + ":"), row)
+                f.addRow(QLabel(ui.clip_text(tr(desc)) + ":"), row)
                 self.key_edits[a] = ed
             self.key_tabs.addTab(box, tr(name))
         v.addWidget(self.key_tabs)
@@ -374,7 +429,9 @@ class SettingsDialog(QDialog):
                 l.setAlignment((l.alignment() & Qt.AlignHorizontal_Mask) | Qt.AlignTop)
         # jedna pevná velikost pro všechny záložky (podle nejvyšší), přepínání záložek velikost okna nemění
         self.adjustSize()
-        self.resize(self.size())
+        tb = self.tabs.tabBar()       # záložky se musí vejít vedle sebe (bez šipek na posun)
+        need = sum(tb.tabSizeHint(i).width() for i in range(tb.count())) + 60
+        self.resize(max(self.width(), need), self.height())
 
     def showEvent(self, e):
         import sys as _sys
@@ -394,6 +451,25 @@ class SettingsDialog(QDialog):
         i = self.drive.findData(cur) if cur else -1
         self.drive.setCurrentIndex(max(i, 0))
 
+    def _backup_usage(self):
+        n, size = self._bk.usage(self.bk_dir.text().strip())
+        self.bk_used.setText(tr("Zálohy teď zabírají <b>{size}</b> ({n} skladeb).", size=self._bk.fmt_size(size), n=n) if n
+                             else tr("Zatím nejsou žádné zálohy."))
+        self.bk_del.setEnabled(bool(n))
+
+    def _delete_backups(self):
+        from PySide6.QtWidgets import QMessageBox
+        folder = self.bk_dir.text().strip()
+        n, size = self._bk.usage(folder)
+        if not n:
+            return
+        q = (tr("Smazat všechny zálohy původních skladeb ({size}, {n} skladeb)?", size=self._bk.fmt_size(size), n=n) + "\n"
+             + tr("Remasterované skladby pak už nepůjde vrátit do původní podoby."))
+        if QMessageBox.question(self, tr("Smazat zálohy"), q) != QMessageBox.Yes:
+            return
+        self._bk.delete_backups(folder)
+        self._backup_usage()
+
     def _page(self, w, title):
         """Jedna záložka nastavení: obsah nahoře, zbytek volný."""
         page = QWidget(); v = QVBoxLayout(page); v.setContentsMargins(14, 14, 14, 14)
@@ -407,6 +483,13 @@ class SettingsDialog(QDialog):
         grp = next(g for a, g, _, _ in sc.ACTIONS if a == action)
         other = next((a for a, g, _, _ in sc.ACTIONS
                       if g == grp and a != action and k and self.key_edits[a].key == k), None)
+        if grp == sc.REC and k and not (("Ctrl+" in k or "Alt+" in k or "Meta+" in k)
+                                        or k.split("+")[-1] in {f"F{i}" for i in range(1, 25)}):
+            # globální zkratka záznamu: samotné písmeno by překáželo při psaní v jiných aplikacích
+            self.key_msg.setText(tr("Pro záznam použijte klávesu s Ctrl nebo Alt (nebo F1–F12), aby nepřekážela při psaní v jiných aplikacích."))
+            self.key_msg.show()
+            self.key_edits[action].set_key(self.key_edits[action].key)
+            return
         if other:
             self.key_msg.setText(tr("Klávesu {k} už používá: {a}. Nastavte jinou klávesu.",
                                     k=sc.pretty(k), a=sc.label(other)))
@@ -436,13 +519,18 @@ class SettingsDialog(QDialog):
         saved = self.s.value("rec/app", "Spotify.exe")
         cur = self.app.currentData() or saved
         self.app.clear()
+        from core.audio_apps import pretty
         apps = list_apps()
         for a in apps:
             label = a["name"] + (f"   —   {a['title']}" if a.get("title") else "")
             self.app.addItem(label, a["exe"])
-        if cur and all(a["exe"].lower() != cur.lower() for a in apps):
-            from core.audio_apps import pretty
+        # naposledy zvolená aplikace, která teď nehraje – jen když ji seznam už nemá (i pod jiným názvem programu,
+        # např. Spotify z Microsoft Store), jinak by tam byla dvakrát: „Spotify – skladba“ i „Spotify (právě nehraje)“
+        same = next((a["exe"] for a in apps if a["exe"].lower() == cur.lower() or a["name"] == pretty(cur)), None) if cur else None
+        if cur and same is None:
             self.app.addItem(tr("{name} (právě nehraje)", name=pretty(cur)), cur)
+        elif same:
+            cur = same
         i = self.app.findData(cur)
         self.app.setCurrentIndex(max(0, i))
 
@@ -471,6 +559,12 @@ class SettingsDialog(QDialog):
         self.s.setValue("ui/hide_banner", "true" if self.hide_banner.isChecked() else "false")
         self.s.setValue("flow/chain", "true" if self.chain.isChecked() else "false")
         self.s.setValue("flow/rec_all", "true" if self.rec_all.isChecked() else "false")
+        self.s.setValue("flow/sync", "true" if self.sync_tabs.isChecked() else "false")
+        self.s.setValue("rm/backup", "true" if self.bk_on.isChecked() else "false")
+        if self.bk_dir.text().strip():
+            self.s.setValue("rm/backup_dir", self.bk_dir.text().strip())
+        self.s.setValue("rm/backup_auto", "true" if self.bk_auto.isChecked() else "false")
+        self.s.setValue("rm/backup_days", self.bk_days.value())
         self.s.setValue("ui/tray", "true" if self.tray.isChecked() else "false")
         self.s.setValue("ui/hide_logs", "true" if self.hide_logs.isChecked() else "false")
         self.s.setValue("ui/tabs_pos", "left" if self.tabs_left.isChecked() else "bottom" if self.tabs_bottom.isChecked() else "top")
@@ -479,6 +573,10 @@ class SettingsDialog(QDialog):
         self.s.setValue("widget/compact", "true" if self.w_compact.isChecked() else "false")
         self.s.setValue("widget/transparency", self.w_op.value())
         self.s.setValue("widget/top", "true" if self.w_top.isChecked() else "false")
+        self.s.setValue("widget/on_close", "true" if self.w_close.isChecked() else "false")
+        self.s.setValue("rec/meter_style", self.meter_style.currentData())
+        self.s.setValue("rec/meter_clip", "true" if self.meter_clip.isChecked() else "false")
+        self.s.setValue("player/clip_s", self.clip_s.value())
         self.s.setValue("ui/header_sort", "false" if self.header_sort.isChecked() else "true")
         self.s.setValue("ui/no_help", "true" if self.no_help.isChecked() else "false")
         self.s.setValue("ui/remember_files", "true" if self.remember.isChecked() else "false")
