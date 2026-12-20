@@ -55,13 +55,15 @@ jobs:
           --collect-all matchering --collect-all pyaudiowpatch --collect-all soxr
           --collect-data pyloudnorm --collect-submodules core.lang --collect-submodules comtypes --collect-submodules winrt app.py
 
-      - name: Licence a zdrojové kódy
+      # zdrojové kódy Re-Master jsou v repozitáři (značka verze), zdroje cdrdao se přikládají k vydání
+      - name: Licence
         shell: pwsh
         run: |
-          Invoke-WebRequest https://www.gnu.org/licenses/gpl-3.0.txt -OutFile packaging\LICENSE.txt
-          # Git pro Windows (Cygwin git na PATH odmítá složku kvůli vlastníkovi)
-          & "$env:ProgramFiles\Git\cmd\git.exe" config --global --add safe.directory '*'
-          & "$env:ProgramFiles\Git\cmd\git.exe" archive --format=zip -o packaging\ReMaster-source.zip HEAD
+          # server gnu.org občas spojení přeruší – až 5 pokusů
+          for ($i = 1; $i -le 5; $i++) {
+            try { Invoke-WebRequest https://www.gnu.org/licenses/gpl-3.0.txt -OutFile packaging\LICENSE.txt; break }
+            catch { if ($i -eq 5) { throw }; Write-Host "Pokus $i selhal, zkusím znovu."; Start-Sleep -Seconds (10 * $i) }
+          }
 
       - name: Sestavit instalátor
         shell: pwsh
@@ -73,13 +75,18 @@ jobs:
       - uses: actions/upload-artifact@v6
         with:
           name: ReMaster-Setup
-          path: packaging/Output/*.exe
+          path: |
+            packaging/Output/*.exe
+            build/source/*
 
       - name: Vydání (při značce v*)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: packaging/Output/*.exe
+          files: |
+            packaging/Output/*.exe
+            build/source/cdrdao-1.2.6-source.tar.gz
+            build/source/SOURCES.txt
 
       # Nová verze na main: když značka v<VERSION z app.py> ještě neexistuje, vytvoří ji
       # i s vydáním a instalátorem. Na main se slučuje jen schválená změna verze.
@@ -104,4 +111,7 @@ jobs:
           tag_name: v${{ steps.ver.outputs.version }}
           target_commitish: ${{ github.sha }}
           name: Re-Master audio ${{ steps.ver.outputs.version }}
-          files: packaging/Output/*.exe
+          files: |
+            packaging/Output/*.exe
+            build/source/cdrdao-1.2.6-source.tar.gz
+            build/source/SOURCES.txt
