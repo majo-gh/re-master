@@ -28,26 +28,6 @@ jobs:
       - name: Syntaxe všech souborů
         run: python -m compileall -q app.py banner.py desk_widget.py settings_dialog.py core packaging/tools
 
-  # DOČASNÉ: skutečný záznam jedné aplikace s virtuální zvukovou kartou
-  sound:
-    name: Skutečný záznam zvuku (Windows)
-    runs-on: windows-latest
-    timeout-minutes: 15
-    permissions:
-      contents: read
-    env:
-      PYTHONIOENCODING: utf-8
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          persist-credentials: false
-      - uses: actions/setup-python@v6
-        with:
-          python-version: "3.11"
-      - run: pip install numpy soxr soundfile mutagen psutil comtypes pycaw winrt-runtime winrt-Windows.Media.Control winrt-Windows.Foundation
-      - uses: LABSN/sound-ci-helpers@v1
-      - run: python tests/check_windows_audio.py --need-sound
-
   test:
     name: Zkouška spuštění (Windows)
     runs-on: windows-latest
