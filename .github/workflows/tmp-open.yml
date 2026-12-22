@@ -1,0 +1,19 @@
+name: tmp installer open time
+on:
+  push:
+    branches: [claude/project-thread-568szb]
+permissions: {contents: read, actions: read}
+jobs:
+  t:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env: {PYTHONIOENCODING: utf-8, GH_TOKEN: "${{ github.token }}"}
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          gh release download v2.07 -p "*.exe" -D inst/a
+          gh run download 51141531045 -n ReMaster-Setup -D inst/b
+          gh run download 51148442395 -n ReMaster-zkouska-aktualizace -D inst/c
+          pip install psutil
+          Get-MpComputerStatus | Select-Object RealTimeProtectionEnabled | Out-String
+          python tmp-test/open.py
