@@ -5802,7 +5802,7 @@ class Main(QMainWindow):
         apply_theme(QApplication.instance(), self.theme, self.accent_name)
         load_meter_prefs(self.settings)
         self.bus = Bus()
-        self.header = Header(self.show_settings, lambda: self.check_updates(manual=True), self.show_about, self.show_widget)
+        self.header = Header(self.show_settings, lambda: self.check_updates(manual=True), self.show_about, self.show_widget, self.show_report)
         self.header.set_icons_only(self.settings.value("ui/icons_only", "false") == "true")
         self.header.set_theme(self.theme, self.accent_name)
         self.banner = Banner(self.theme, self.accent_name)
@@ -6085,6 +6085,10 @@ class Main(QMainWindow):
         from settings_dialog import SettingsDialog
         SettingsDialog(self).exec()
         self.register_hotkeys()
+
+    def show_report(self):
+        from report_dialog import ReportDialog
+        ReportDialog(self).exec()
 
     def register_hotkeys(self):
         """Globální zkratky záznamu (Nastavení → Klávesové zkratky → Záznam) – fungují i mimo okno aplikace."""
