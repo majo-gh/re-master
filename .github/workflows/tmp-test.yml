@@ -25,6 +25,9 @@ jobs:
           Copy-Item "$app\LICENSE.txt" packaging
           Copy-Item "$app\_internal\translations\*" qt_tr
           python tmp-test/patch.py $exe
+          Start-Process "$app\unins000.exe" "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART" -Wait
+          Start-Sleep 15
+          if (Test-Path "$app\ReMaster.exe") { throw "2.08 zustala" }
       - run: >
           pyinstaller --noconfirm --windowed --name ReMaster
           --icon packaging\remaster.ico --add-data "packaging\remaster.ico;." --add-data "qt_tr;translations"
