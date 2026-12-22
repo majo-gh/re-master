@@ -136,6 +136,9 @@ var
   Locator, Service, Procs: Variant;
 begin
   Result := False;
+  { aktualizace: zavření programu už se ověřilo, dotaz trvá až několik sekund a okno zatím není vidět }
+  if AppClosed then
+    Exit;
   try
     Locator := CreateOleObject('WbemScripting.SWbemLocator');
     Service := Locator.ConnectServer('.', 'root\CIMV2');
@@ -172,12 +175,13 @@ var
 begin
   SaveStringToFile(ExpandConstant('{srcexe}') + '.started', '1', False);
   I := 0;
-  while AppIsRunning() and (I < 120) do
+  Result := not AppIsRunning();
+  while (not Result) and (I < 120) do
   begin
     Sleep(500);
     I := I + 1;
+    Result := not AppIsRunning();
   end;
-  Result := not AppIsRunning();
 end;
 
 function InitializeSetup(): Boolean;
