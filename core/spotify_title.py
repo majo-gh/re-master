@@ -6,16 +6,27 @@ a „Spotify“ / „Spotify Premium“ / „Spotify Free“, když je pozastave
 """
 import ctypes
 import sys
+import time
 
 IGNORED = {"", "GDI+ Window", "Default IME", "MSCTFIME UI", "Spotify Helper"}
+
+
+_pids, _pids_at = set(), None      # procesy Spotify a kdy byly zjištěny
+
+
+def _spotify_pids():
+    """Titulek se při záznamu čte 10× za sekundu, seznam procesů stačí obnovit jednou za sekundu."""
+    global _pids, _pids_at
+    if _pids_at is None or time.monotonic() - _pids_at > 1.0:
+        from .winproc import app_pids, processes
+        _pids, _pids_at = app_pids("spotify.exe", processes()), time.monotonic()
+    return _pids
 
 
 def _spotify_titles():
     if sys.platform != "win32":
         return []
-    import psutil
-    pids = {p.pid for p in psutil.process_iter(["name"])
-            if (p.info.get("name") or "").lower() == "spotify.exe"}
+    pids = _spotify_pids()
     if not pids:
         return []
     user32 = ctypes.windll.user32

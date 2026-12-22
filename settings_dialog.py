@@ -21,6 +21,8 @@ def sub_tabs(*pages):
 
 
 class SettingsDialog(QDialog):
+    apps_found = Signal(list)            # aplikace, které přehrávají zvuk (zjištěné na pozadí)
+
     def __init__(self, main):
         super().__init__(main)
         self.main, self.s = main, main.settings
@@ -180,7 +182,8 @@ class SettingsDialog(QDialog):
         # výběr aplikace (jen pro zdroj „Jen vybraná aplikace“)
         self.app = QComboBox(); self.app.setMinimumWidth(320)
         refresh = QPushButton("⟳"); refresh.setFixedWidth(32); refresh.setToolTip(tr("Obnoví seznam aplikací pro záznam."))
-        refresh.clicked.connect(self.load_apps)
+        refresh.clicked.connect(lambda: self.load_apps())
+        self.apps_found.connect(self._fill_apps)
         arow = QHBoxLayout(); arow.addWidget(self.app, 1); arow.addWidget(refresh)
         self.app_lbl = QLabel(tr("Aplikace:"))
         f.addRow(self.app_lbl, arow)
@@ -515,13 +518,27 @@ class SettingsDialog(QDialog):
             combo.setCurrentIndex(combo.findData(sounds.DEFAULTS.get(next(k for k, v in self.snd.items() if v is combo), "")))
 
     def load_apps(self):
-        """Seznam aplikací, které právě přehrávají zvuk; naposledy zvolená zůstane i když teď nehraje."""
-        from core.audio_apps import list_apps
-        saved = self.s.value("rec/app", "Spotify.exe")
-        cur = self.app.currentData() or saved
-        self.app.clear()
+        """Seznam aplikací, které právě přehrávají zvuk. Dotaz do Windows běží na pozadí: z vlákna okna
+        ho Windows odmítají a otevření Nastavení by na něj čekalo."""
+        import threading
+        from core.audio_apps import list_apps, pretty
+        if not self.app.count():             # do načtení seznamu je vybraná naposledy zvolená aplikace
+            cur = self.s.value("rec/app", "Spotify.exe")
+            self.app.addItem(pretty(cur), cur)
+
+        def job():
+            apps = list_apps()
+            try:
+                self.apps_found.emit(apps)
+            except RuntimeError:             # dialog se mezitím zavřel
+                pass
+        threading.Thread(target=job, daemon=True).start()
+
+    def _fill_apps(self, apps):
+        """Naposledy zvolená aplikace zůstane v seznamu, i když teď nehraje."""
         from core.audio_apps import pretty
-        apps = list_apps()
+        cur = self.app.currentData() or self.s.value("rec/app", "Spotify.exe")
+        self.app.clear()
         for a in apps:
             label = a["name"] + (f"   —   {a['title']}" if a.get("title") else "")
             self.app.addItem(label, a["exe"])

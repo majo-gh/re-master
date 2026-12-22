@@ -30,6 +30,7 @@ class TrackSplitter:
         self.cur_partial = False
         self.pending = []       # [(pozice, titulek)]
         self.started = False
+        self.damaged = set()    # skladby, ve kterých chybí kus zvuku
 
     # ------------------------------------------------------------ vstupy
     def set_initial_title(self, title):
@@ -38,6 +39,10 @@ class TrackSplitter:
         self.cur_title = title
         self.cur_partial = title is not None
         self.started = True
+
+    def mark_partial(self, title):
+        """V této skladbě chybí kus zvuku – až skončí, vydá se jako neúplná."""
+        self.damaged.add(title)
 
     def title_changed(self, title):
         self.pending.append((self.pos, title))
@@ -145,4 +150,6 @@ class TrackSplitter:
         if end <= self.cur_start:
             return
         audio = self._slice(self.cur_start, end).copy()
-        self.on_track(audio, self.cur_title, partial)
+        damaged = self.cur_title in self.damaged
+        self.damaged.discard(self.cur_title)
+        self.on_track(audio, self.cur_title, partial or damaged)

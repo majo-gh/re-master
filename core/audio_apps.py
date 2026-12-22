@@ -40,22 +40,3 @@ def list_apps():
         seen.add(key)
         out.append(dict(name=pretty(aid), exe=exe_of(aid) or aid, title=s["title"]))
     return out
-
-
-def app_root_pid(exe):
-    """Hlavní proces aplikace (ten, jehož rodič není stejný program).
-    exe je název programu (chrome.exe), nebo ID aplikace z Microsoft Store."""
-    import psutil
-    exe = (exe or "").lower()
-    if exe.endswith(".exe"):
-        exe = os.path.basename(exe)
-        procs = [p for p in psutil.process_iter(["name", "ppid", "pid"]) if (p.info.get("name") or "").lower() == exe]
-    else:
-        # aplikace z Microsoft Store: program leží ve složce balíčku (WindowsApps\<balíček>_…)
-        pkg = exe.split("!")[0].split("_")[0]
-        procs = [p for p in psutil.process_iter(["name", "ppid", "pid", "exe"]) if pkg and pkg in (p.info.get("exe") or "").lower()]
-    pids = {p.info["pid"] for p in procs}
-    for p in procs:
-        if p.info["ppid"] not in pids:
-            return p.info["pid"]
-    return procs[0].info["pid"] if procs else None

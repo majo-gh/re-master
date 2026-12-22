@@ -14,6 +14,7 @@ import threading
 import traceback
 
 KEEP = 30                 # kolik posledních záznamů si nechat
+KEEP_REC = 10             # kolik posledních záznamů o průběhu nahrávání
 _dir = None
 _fatal = None
 _version = "?"
@@ -61,14 +62,48 @@ def _header(kind):
     return "\n".join(lines) + "\n\n"
 
 
-def _cleanup(d):
+def _cleanup(d, prefixes=("pad-", "chyba-"), keep=KEEP):
     try:
-        files = sorted((f for f in os.listdir(d) if f.startswith(("pad-", "chyba-"))),
+        files = sorted((f for f in os.listdir(d) if f.startswith(prefixes)),
                        key=lambda f: os.path.getmtime(os.path.join(d, f)))
-        for f in files[:-KEEP]:
+        for f in files[:-keep]:
             os.remove(os.path.join(d, f))
     except OSError:
         pass
+
+
+class RecordingLog:
+    """Podrobný průběh jednoho nahrávání (logs/nahravani-….txt) – z čeho se nahrávalo a co se s každou
+    skladbou stalo. Když se záznam neuloží, podle něj se pozná proč. Nikdy nesmí záznam zastavit."""
+
+    def __init__(self):
+        self.path = None
+        self.opened = False
+        self.lock = threading.Lock()
+
+    def _open(self):
+        self.opened = True
+        try:
+            d = log_dir()
+            _cleanup(d, ("nahravani-",), KEEP_REC - 1)
+            path = os.path.join(d, f"nahravani-{datetime.datetime.now():%Y-%m-%d_%H-%M-%S}.txt")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(_header("průběh nahrávání"))
+            self.path = path
+        except Exception:
+            pass
+
+    def add(self, text):
+        line = f"{datetime.datetime.now():%H:%M:%S.%f}"[:-3] + f"  {text}\n"
+        try:
+            with self.lock:
+                if not self.opened:            # soubor vzniká až tady, v pracovním vlákně
+                    self._open()
+                if self.path:
+                    with open(self.path, "a", encoding="utf-8") as f:
+                        f.write(line)
+        except Exception:
+            pass
 
 
 def write(kind, text):
@@ -132,14 +167,15 @@ def install(version, context=None):
 
 
 def shutdown():
-    """Při řádném ukončení: prázdný soubor pro tvrdé pády smazat."""
+    """Při řádném ukončení soubor pro tvrdé pády smazat. Mohou v něm být i chyby Windows, které program
+    zachytil a běžel dál – při dalším spuštění by se z nich stalo falešné hlášení o pádu."""
     global _fatal
     try:
         faulthandler.disable()
         if _fatal:
             _fatal.close()
             p = os.path.join(log_dir(), "fatal.txt")
-            if os.path.isfile(p) and os.path.getsize(p) == 0:
+            if os.path.isfile(p):
                 os.remove(p)
     except Exception:
         pass
