@@ -123,6 +123,7 @@ var
   RunNote, ExistNote, ReadyNote: TNewStaticText;
   NewerBox: TNewCheckBox;
   InstalledVer, UninstCmd: String;
+  BtnWidth, NextGap, BackGap: Integer;
   ForceClose, Downgrade, Uninstalled, CancelArmed, AppClosed, Installed: Boolean;
 
 function InstalledValue(const Name: String; var Value: String): Boolean;
@@ -216,6 +217,37 @@ begin
   Result.Height := ScaleY(48);
 end;
 
+function Max(A, B: Integer): Integer;
+begin
+  if A > B then
+    Result := A
+  else
+    Result := B;
+end;
+
+{ Tlačítka dole široká podle svého textu. Pravý okraj Storna zůstává na místě, ostatní se posunou doleva. }
+procedure FitButtons;
+var
+  Right: Integer;
+begin
+  if BtnWidth = 0 then
+  begin
+    { původní rozměry od Inno Setup: šířka a mezery mezi tlačítky }
+    BtnWidth := WizardForm.CancelButton.Width;
+    NextGap := WizardForm.CancelButton.Left - WizardForm.NextButton.Left - WizardForm.NextButton.Width;
+    BackGap := WizardForm.NextButton.Left - WizardForm.BackButton.Left - WizardForm.BackButton.Width;
+  end;
+  Right := WizardForm.CancelButton.Left + WizardForm.CancelButton.Width;
+  WizardForm.CancelButton.Width := Max(BtnWidth, WizardForm.CalculateButtonWidth([WizardForm.CancelButton.Caption]));
+  WizardForm.CancelButton.Left := Right - WizardForm.CancelButton.Width;
+  Right := WizardForm.CancelButton.Left - NextGap;
+  WizardForm.NextButton.Width := Max(BtnWidth, WizardForm.CalculateButtonWidth([WizardForm.NextButton.Caption]));
+  WizardForm.NextButton.Left := Right - WizardForm.NextButton.Width;
+  Right := WizardForm.NextButton.Left - BackGap;
+  WizardForm.BackButton.Width := Max(BtnWidth, WizardForm.CalculateButtonWidth([WizardForm.BackButton.Caption]));
+  WizardForm.BackButton.Left := Right - WizardForm.BackButton.Width;
+end;
+
 { tlačítko dole podle volby: Další / Odinstalovat; u starší verze jen se zaškrtnutým potvrzením }
 procedure UpdateExistButton;
 begin
@@ -223,6 +255,7 @@ begin
   begin
     WizardForm.NextButton.Caption := CustomMessage('BtnClose');
     WizardForm.NextButton.Enabled := True;
+    FitButtons;
     Exit;
   end;
   if ExistPage.SelectedValueIndex = 1 then
@@ -231,6 +264,7 @@ begin
     WizardForm.NextButton.Caption := SetupMessage(msgButtonNext);
   WizardForm.NextButton.Enabled := (ExistPage.SelectedValueIndex = 1) or (not Downgrade) or NewerBox.Checked;
   NewerBox.Enabled := ExistPage.SelectedValueIndex = 0;
+  FitButtons;
 end;
 
 procedure ExistChoiceClick(Sender: TObject);
@@ -384,6 +418,7 @@ begin
   CancelArmed := True;
   Cancel := False;
   WizardForm.CancelButton.Caption := CustomMessage('CancelAsk');
+  FitButtons;
 end;
 
 procedure ResetCancel;
@@ -462,6 +497,7 @@ begin
   ResetCancel;
   if CurPageID = ExistPage.ID then
     UpdateExistButton;
+  FitButtons;
   if IsUpdate then
   begin
     WizardForm.Caption := CustomMessage('UpdateCaption');

@@ -1,0 +1,27 @@
+name: tmp installer buttons
+on:
+  push:
+    branches: [claude/project-thread-568szb]
+permissions: {contents: read, actions: read}
+jobs:
+  t:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env: {PYTHONIOENCODING: utf-8, GH_TOKEN: "${{ github.token }}"}
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          pip install pillow
+          gh run download 51141531045 -n ReMaster-Setup -D inst
+          $exe = (Get-ChildItem inst -Recurse -Filter *.exe)[0].FullName
+          Start-Process $exe "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART" -Wait
+          $app = "$env:ProgramFiles\Re-Master"
+          New-Item -ItemType Directory -Force build\source, build\cdrdao, dist\ReMaster | Out-Null
+          Copy-Item "$app\cdrdao\*" build\cdrdao -Recurse
+          Copy-Item "$app\SOURCES.txt" build\source
+          Copy-Item "$app\LICENSE.txt" packaging
+          Copy-Item "$app\ReMaster.exe" dist\ReMaster
+          (Get-Content packaging\ReMaster.iss -Raw -Encoding utf8).Replace("lzma2/max","lzma2/fast") | Set-Content packaging\ReMaster.iss -Encoding utf8BOM
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" /Q packaging\ReMaster.iss
+          if ($LASTEXITCODE) { exit 1 }
+          python tmp-test/buttons.py
