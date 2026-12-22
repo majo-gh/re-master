@@ -84,13 +84,14 @@ english.CancelAsk=&Really quit?
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 
 [Files]
+; obrázky průvodce musí být první – jinak se kvůli nim při otevření rozbalí celý archiv (asi 10 s čekání)
+Source: "wizard\small_*.bmp"; Flags: dontcopy
 Source: "..\dist\ReMaster\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
 Source: "..\build\cdrdao\*"; DestDir: "{app}\cdrdao"; Flags: recursesubdirs ignoreversion
 Source: "..\notification\*.wav"; DestDir: "{app}\notification"; Flags: ignoreversion
 ; zdrojové kódy se neinstalují, jsou na GitHubu – instaluje se jen soubor s odkazy na ně
 Source: "..\build\source\SOURCES.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "LICENSE.txt"; DestDir: "{app}"; Flags: ignoreversion
-Source: "wizard\small_*.bmp"; Flags: dontcopy
 
 [InstallDelete]
 ; složka se zdrojovými kódy ze starších verzí

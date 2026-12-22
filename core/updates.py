@@ -104,7 +104,7 @@ def install(path, lang, log=None):
     O oprávnění požádá Windows až sám instalátor; když ho dostane, vytvoří vedle sebe soubor „.started“
     a počká, než se program zavře. Bez oprávnění proces skončí a program běží dál."""
     env = {k: v for k, v in os.environ.items() if not k.startswith(("_PYI", "_MEI"))}   # jinak by je zdědila nová verze
-    args = [path, "/SILENT", "/NORESTART", "/NOCLOSEAPPLICATIONS", "/UPDATE=1", "/LANG=" + ("czech" if lang in ("cs", "sk") else "english")]
+    args = [path, "/SILENT", "/NORESTART", "/UPDATE=1", "/LANG=" + ("czech" if lang in ("cs", "sk") else "english")]
     if log:
         args.append("/LOG=" + log)               # podrobný průběh instalace pro hledání chyb
     return subprocess.Popen(args, cwd=os.path.dirname(path), env=env)
