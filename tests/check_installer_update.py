@@ -91,7 +91,8 @@ def main():
     until(lambda: updates.install_started(path), "instalátor má oprávnění a čeká", 60)
     time.sleep(3)
     assert proc.poll() is None and open(mark, "rb").read() == b"stara verze", "instalátor nepočkal na zavření programu"
-    killed = time.time()
+    killed = time.time()                 # podle času, ne čísla procesu – to může Windows hned použít znovu
+    print("původní proces:", [p.pid for p in running()])
     for p in running():
         p.kill()
     for i in range(8):
@@ -101,6 +102,7 @@ def main():
     assert proc.returncode == 0, proc.returncode
     assert open(mark, "rb").read() == good, "soubory se nepřepsaly"
     until(lambda: any(p.create_time() > killed for p in running()), "nová verze se sama spustila", 30)
+    print("nový proces:", [p.pid for p in running()])
     time.sleep(8)
     assert running(), "nová verze hned skončila"
     shot("3-po-aktualizaci")
