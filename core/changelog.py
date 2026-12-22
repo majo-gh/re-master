@@ -13,6 +13,8 @@ CHANGES = {
         "Přehrávač má tlačítka předchozí a další skladba, takže seznam projdete bez zavírání okna.",
         "Přehrávač si pamatuje volbu Původní / Remasterovaná a porovnání funguje i po novém spuštění programu.",
         "Zálohy se ukládají do podsložek podle data a času remasteringu.",
+        "Remastering nepřepíše cizí soubory, zachová upravené tagy a vychází vždy z původní skladby.",
+        "Tagy: smazat jdou i jednotlivé tagy, třeba jen interpret alba.",
     ],
     "2.07": [
         "Hlášení o chybě jde odeslat přímo z programu, uložené protokoly se přiloží samy.",

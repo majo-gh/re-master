@@ -9,7 +9,7 @@ from PySide6.QtCore import QObject, QPoint, Qt, Signal, QSettings, QSize, QRect,
 from PySide6.QtGui import QColor, QFont, QPainter, QFontMetrics, QIcon, QPalette, QDesktopServices
 from PySide6.QtWidgets import (
     QFrame,
-    QApplication, QCheckBox, QComboBox, QDoubleSpinBox, QFileDialog, QFormLayout,
+    QApplication, QCheckBox, QDialog, QComboBox, QDoubleSpinBox, QFileDialog, QFormLayout,
     QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMainWindow, QMessageBox,
     QPlainTextEdit, QProgressBar, QPushButton, QSpinBox, QTableWidget, QTableWidgetItem,
     QTabBar, QTabWidget, QVBoxLayout, QWidget, QAbstractItemView, QAbstractSpinBox, QTextEdit,
@@ -611,7 +611,10 @@ def add_checked(page, paths, adder, existing, exts=AUDIO_EXT):
         else:
             new.append(p)
         seen.add(k)
+    page.same = []
     adder(new)
+    same = {path_key(p) for p in page.same}          # tatáž skladba v jiné podobě (jen Remastering)
+    new = [p for p in new if path_key(p) not in same]
     main = page.window()
     if new and hasattr(main, "sync_add"):
         main.sync_add(page, [p for p in new if p.lower().endswith(exts)])     # Synchronizovat záložky
@@ -624,6 +627,27 @@ def add_checked(page, paths, adder, existing, exts=AUDIO_EXT):
         QMessageBox.information(page, tr("Skladba už v seznamu je") if len(names) == 1 else tr("Skladby už v seznamu jsou"), txt)
 
 
+def file_kinds(paths):
+    """Věta do dotazu na smazání: maže se původní skladba, remasterovaná verze, nebo záloha? "" když o ní nic nevíme."""
+    from core import backup
+    n = dict(orig=0, rm=0, bk=0)
+    known = False
+    for p in paths:
+        k = "rm" if backup.read_mark(p) else "bk" if backup.source_of(p) else "orig"
+        n[k] += 1
+        known = known or k != "orig" or pair_of(p) is not None
+    if not known:
+        return ""
+    if len(paths) > 1:
+        return tr("Původní skladby: {a}, remasterované: {b}, zálohy: {c}.", a=n["orig"], b=n["rm"], c=n["bk"])
+    if n["rm"]:
+        return (tr("Je to remasterovaná verze, původní skladba na disku zůstane.")
+                if backup.original_of(backup.read_mark(paths[0])) else tr("Je to remasterovaná verze a původní skladba už na disku není."))
+    if n["bk"]:
+        return tr("Je to záloha původní skladby. Bez ní už nemusí jít remasterovaná skladba vrátit do původní podoby.")
+    return tr("Je to původní skladba, remasterovaná verze na disku zůstane.")
+
+
 def trash_files(parent, paths):
     """Po potvrzení přesune soubory do Koše. Vrátí (smazané, nesmazané názvy), nebo None při zrušení."""
     from PySide6.QtCore import QFile
@@ -632,7 +656,8 @@ def trash_files(parent, paths):
     q = (tr("Smazat skladbu z disku?") + "\n" + os.path.splitext(os.path.basename(paths[0]))[0]
          if len(paths) == 1 else tr("Smazat {n} skladeb z disku?", n=len(paths)))
     box = QMessageBox(QMessageBox.Question, tr("Smazat z disku"), q, QMessageBox.Yes | QMessageBox.No, parent)
-    box.setInformativeText(tr("Soubory se přesunou do Koše, odkud je lze obnovit."))
+    kind = file_kinds(paths)
+    box.setInformativeText((kind + "\n" if kind else "") + tr("Soubory se přesunou do Koše, odkud je lze obnovit."))
     box.button(QMessageBox.Yes).setText(tr("Smazat")); box.button(QMessageBox.No).setText(tr("Zrušit"))
     box.setDefaultButton(QMessageBox.No)
     if box.exec() != QMessageBox.Yes:
@@ -925,7 +950,7 @@ def pair_of(path):
             h = backup.history_of(s, origin) if origin else None
             if h and path_key(h[1]) != path_key(path):
                 h = None
-        if h and len(h) >= 4 and path_key((backup.read_mark(h[1]) or {}).get("source")) == path_key(origin):
+        if h and len(h) >= 4 and h[3] is not None and path_key((backup.read_mark(h[1]) or {}).get("source")) == path_key(origin):
             pair = dict(src=src, dst=h[1], lead=h[2] or 0.0, gain=h[3])
             COMPARE[path_key(src)] = COMPARE[path_key(h[1])] = pair
     if pair and not os.path.isfile(pair["src"]):
@@ -2087,15 +2112,39 @@ class RemasterTab(QWidget):
         bus.progress.connect(self.on_progress)
         bus.rm_track.connect(self._track_state)
 
-    def add_paths(self, paths):
-        """Přidá skladby; vrátí ty, které už byly remasterované: [(cesta, "remastered" / "earlier", popis)]."""
+    def _ident(self, it):
+        """Klíč skladby v řádku seznamu; stejný pro původní soubor, zálohu i remasterovanou verzi."""
         from core import backup
-        have = {self.files.item(i).text() for i in range(self.files.count())}
-        flagged = []
-        for p in sorted(paths):
-            if p.lower().endswith(AUDIO_EXT) and p not in have:
+        if not it.data(IDENT):
+            it.setData(IDENT, path_key(backup.origin_of(it.text())))
+        return it.data(IDENT)
+
+    def add_paths(self, paths, unique=True):
+        """Přidá skladby; vrátí ty, které už byly remasterované: [(cesta, "remastered" / "earlier", popis)].
+        unique: skladba, která v seznamu už je v jiné podobě (původní / záloha / remasterovaná), se podruhé
+        nepřidá (vypíše se do self.same). Z více podob přidaných najednou má přednost původní soubor, pak záloha."""
+        from core import backup
+        have = {path_key(self.files.item(i).text()) for i in range(self.files.count())}
+        paths = [p for p in sorted(paths) if p.lower().endswith(AUDIO_EXT) and path_key(p) not in have]
+        self.same = []
+        idents = {p: path_key(backup.origin_of(p)) for p in paths}
+        if unique:
+            rows = {self._ident(self.files.item(i)) for i in range(self.files.count())}
+            rank = lambda p: 0 if idents[p] == path_key(p) else 2 if backup.read_mark(p) else 1
+            keep = {}
+            for p in sorted(paths, key=rank):
+                if idents[p] in rows or idents[p] in keep:
+                    self.same.append(p)
+                else:
+                    keep[idents[p]] = p
+            paths = [p for p in paths if keep.get(idents[p]) == p]
+        flagged, maps = [], {}
+        for p in paths:
+            if path_key(p) not in have:
+                have.add(path_key(p))
                 self.files.addItem(p)
                 it = self.files.item(self.files.count() - 1)
+                it.setData(IDENT, idents[p])
                 mark = backup.read_mark(p)
                 if mark:
                     can = backup.original_of(mark) is not None
@@ -2105,11 +2154,25 @@ class RemasterTab(QWidget):
                     apply_mark(it, "remastered", tip); it.setData(ICON_KIND, "restore")
                     flagged.append((p, "remastered", can))
                     continue
-                h = backup.history_of(self.s, p)
-                if h:
+                h = backup.history_of(self.s, idents[p])
+                if h and self._has_output(idents[p], h, maps):
                     apply_mark(it, "earlier", tr("Už byla remasterována {d} do {path}.", d=fmt_date(h[0]), path=h[1]))
                     flagged.append((p, "earlier", False))
         return flagged
+
+    @staticmethod
+    def _has_output(ident, h, maps):
+        """Existuje ještě některý remasterovaný soubor skladby (i přejmenovaný)? maps = už prošlé složky."""
+        from core import backup
+        dsts = backup.outputs_of(h)
+        if any(os.path.isfile(d) for d in dsts):
+            return True
+        for folder in {os.path.dirname(d) for d in dsts}:
+            if folder not in maps:
+                maps[folder] = backup.outputs_in(folder)
+            if maps[folder].get(path_key(ident)):
+                return True
+        return False
 
     def backup_dir(self):
         return self.s.value("rm/backup_dir", "") or os.path.join(os.path.expanduser("~"), "Music", "Re-Master zálohy")
@@ -2117,6 +2180,15 @@ class RemasterTab(QWidget):
     def _user_add(self, paths):
         """Přidání skladeb uživatelem: upozorní na skladby, které už byly remasterované."""
         flagged = self.add_paths(paths)
+        if self.same:
+            names = [os.path.basename(p) for p in self.same]
+            more = len(names) - 8
+            QMessageBox.information(
+                self, tr("Skladba už v seznamu je") if len(names) == 1 else tr("Skladby už v seznamu jsou"),
+                tr("Skladba {name} už v seznamu je v jiné podobě (původní, záloha nebo remasterovaná), znovu se nepřidala.", name=names[0])
+                if len(names) == 1 else
+                tr("Tyto skladby už v seznamu jsou v jiné podobě (původní, záloha nebo remasterovaná), znovu se nepřidaly ({n}):", n=len(names))
+                + "\n" + "\n".join(names[:8]) + (("\n" + tr("… a další ({n})", n=more)) if more > 0 else ""))
         if not flagged:
             return
         rem = [p for p, k, _ in flagged if k == "remastered"]
@@ -2159,30 +2231,30 @@ class RemasterTab(QWidget):
         Po remasteringu je v seznamu dál původní skladba a remasterovaný soubor je ve výstupní složce;
         v seznamu ale může být i přímo remasterovaný soubor (přidaný z výstupní složky)."""
         from core import backup
-        dst = (COMPARE.get(path_key(path)) or {}).get("dst") or (backup.history_of(self.s, path) or ["", ""])[1]
-        found = []
+        own = backup.read_mark(path)
+        ident = path_key(backup.origin_of(path))
+        dsts = [(COMPARE.get(path_key(path)) or {}).get("dst")]
+        for h in (backup.history_of(self.s, ident), backup.history_of(self.s, path)):
+            dsts += backup.outputs_of(h)
+        found = {}
 
         def look(f):
-            if path_key(f) == path_key(path) or not os.path.isfile(f):
+            if path_key(f) in found or not os.path.isfile(f):
                 return
             mark = backup.read_mark(f)
-            if mark and path_key(mark["source"]) in sources and backup.original_of(mark):
-                found.append((f, backup.original_of(mark)))
-        own = backup.read_mark(path)
-        sources = {path_key(path)} | ({path_key(own["source"])} if own and own["source"] else set())
-        if dst:
-            stem = os.path.splitext(dst)[0]
+            orig = backup.original_of(mark)
+            if orig and path_key(orig) != path_key(f) and path_key(backup.origin_of(f)) == ident:
+                found[path_key(f)] = (f, orig)
+        if own:
+            look(path)
+        for dst in dict.fromkeys(d for d in dsts if d):
+            stem, n = os.path.splitext(dst)[0], len(found)
             for ext in (".flac", ".mp3"):                # výstup FLAC + MP3 jsou dva soubory
                 look(stem + ext)
-            folder = os.path.dirname(dst)
-            if not found and os.path.isdir(folder):      # soubor mezitím přejmenovala záložka Tagy
-                for n in sorted(os.listdir(folder)):
-                    ext = os.path.splitext(n)[1].lower()
-                    if ext in (".flac", ".mp3") and all(os.path.splitext(f)[1].lower() != ext for f, _ in found):
-                        look(os.path.join(folder, n))
-        if not found and own and backup.original_of(own):
-            found.append((path, backup.original_of(own)))
-        return found
+            if len(found) == n and not any(os.path.dirname(f) == os.path.dirname(dst) for f, _ in found.values()):
+                for f in backup.outputs_in(os.path.dirname(dst)).get(ident, []):      # soubor mezitím někdo přejmenoval
+                    look(f)
+        return list(found.values())
 
     def _revert_file(self, p, orig):
         """Místo remasterovaného souboru p uloží původní skladbu. Vrací novou cestu (jiný formát = jiná přípona)."""
@@ -2211,6 +2283,7 @@ class RemasterTab(QWidget):
                 it.path = new
                 QTableWidgetItem.setText(it, os.path.splitext(os.path.basename(new))[0])
             it.setIcon(QIcon()); it.setToolTip(new); it.setData(MARK, None); it.setData(ICON_KIND, None)
+            it.setData(IDENT, None)
             if self.files.item(r, 4) is not None:
                 self.files.item(r, 4).setText(new)
             for c in (2, 3):
@@ -2229,7 +2302,9 @@ class RemasterTab(QWidget):
         q = (tr("Vrátit skladbu {name} do původní podoby?", name=os.path.basename(paths[0])) if len(paths) == 1
              else tr("Vrátit {n} skladeb do původní podoby?", n=len(paths)))
         box = QMessageBox(QMessageBox.Question, tr("Vrátit do původní podoby"), q, QMessageBox.Yes | QMessageBox.No, self)
-        box.setInformativeText(tr("Remasterovaná verze se nahradí původní skladbou."))
+        many = any(len({os.path.dirname(f) for f, _ in self._remastered_files(p)}) > 1 for p in paths)
+        box.setInformativeText(tr("Remasterovaná verze se nahradí původní skladbou.")
+                               + ("\n" + tr("Remasterovaná skladba je ve více složkách, vrátí se ve všech.") if many else ""))
         if box.exec() != QMessageBox.Yes:
             return
         ok = 0
@@ -2237,15 +2312,18 @@ class RemasterTab(QWidget):
             files = self._remastered_files(p)
             if not files:
                 continue
+            ident = backup.origin_of(p)
             PlayerDialog.forget([p] + [f for f, _ in files])
             try:
                 row_new = p
-                kept = None                          # FLAC + MP3: původní skladba se vrátí jednou, druhý soubor do Koše
+                done_in = {}                         # FLAC + MP3 ve složce: původní skladba se vrátí jednou, druhý soubor do Koše
                 for f, orig in sorted(files, key=lambda x: os.path.splitext(x[0])[1].lower() != os.path.splitext(x[1])[1].lower()):
-                    if kept is None:
-                        kept = self._revert_file(f, orig)
+                    folder = path_key(os.path.dirname(f))
+                    if folder not in done_in:
+                        done_in[folder] = self._revert_file(f, orig)
                     else:
                         QFile.moveToTrash(f)
+                    kept = done_in[folder]
                     for k in [k for k, v in COMPARE.items() if path_key(v["dst"]) == path_key(f)]:
                         del COMPARE[k]
                     if path_key(f) == path_key(p):
@@ -2260,7 +2338,7 @@ class RemasterTab(QWidget):
                         Levels.get().measure(kept)   # nové hodnoty i na dalších záložkách
                         self.window().tag.reload(kept)
                 COMPARE.pop(path_key(p), None)
-                backup.history_remove(self.s, p)
+                backup.history_remove(self.s, p); backup.history_remove(self.s, ident)
                 self._revert_row(p, row_new)
                 ok += 1
                 self.bus.log.emit("rm", tr("{name}: vráceno do původní podoby.", name=os.path.basename(row_new)))
@@ -2442,9 +2520,12 @@ class RemasterTab(QWidget):
                 x.setFont(f)
         if state == "working":
             it.setIcon(work_icon(0.0)); it.setData(ICON_KIND, None)
+        elif state == "error":
+            it.setIcon(warn_icon()); it.setData(ICON_KIND, None); it.setData(MARK, None)
+            it.setToolTip(tr("Skladbu se nepodařilo remasterovat. Podrobnosti jsou v protokolu."))
         elif state == "done" and r:
             from core import backup
-            same = path_key(r.get("src") or src) == path_key(src) and r.get("src_lufs") is not None
+            same = r.get("from_original") and r.get("src_lufs") is not None
             backup.history_add(self.s, r.get("src") or src, r["dst"],      # při dalším přidání upozorní
                                *((r.get("lead_trim") or 0.0, r["lufs"] - r["src_lufs"]) if same else ()))
             it.setIcon(done_icon()); it.setData(ICON_KIND, None); it.setData(MARK, "done")
@@ -2522,6 +2603,7 @@ class RemasterTab(QWidget):
         bus, cancel = self.bus, self.cancel
         self.result = (0, len(files), False)
         self.produced = []
+        self.failed = 0
         self.gone = set()
         gone = self.gone
         # odhad zbývajícího času podle délky skladeb (dlouhé skladby trvají déle)
@@ -2532,27 +2614,59 @@ class RemasterTab(QWidget):
                          cur=None)
 
         norm = lambda p: os.path.normcase(os.path.abspath(p))
-        sources = {norm(f) for f in files}
+        exts = {"mp3": (".mp3",), "flac+mp3": (".flac", ".mp3")}.get(fmt, (".flac",))
         used = set()
+        # soubor z výstupní složky otevřený v přehrávači by ve Windows nešel přepsat
+        if PlayerDialog._inst is not None and PlayerDialog._inst.path and norm(os.path.dirname(PlayerDialog._inst.path)) == norm(out):
+            PlayerDialog.forget([PlayerDialog._inst.path])
 
-        def target(name):
-            """Cesta výstupu bez přípony. Když by přepsala zdrojovou skladbu (výstup do stejné složky)
-            nebo výstup jiné skladby se stejným názvem z jiné složky, dostane číslo: „Název (2)“."""
+        def target(name, ident, inp, inputs, outs):
+            """Cesta výstupu bez přípony. Přepíše se jen dřívější výstup téže skladby (i přejmenovaný v Tagách).
+            Zdrojová skladba, výstup jiné skladby ani cizí soubor stejného názvu se nepřepíše – výstup dostane
+            číslo: „Název (2)“."""
+            mine = {norm(p) for p in outs.get(ident, [])}
+
+            def free(cand):
+                for e in exts:
+                    p = norm(cand + e)
+                    if p in inputs or p in used:
+                        return False
+                    if os.path.exists(cand + e) and p not in mine and not backup_mod.same_audio(cand + e, inp):
+                        return False
+                return True
             base = os.path.join(out, os.path.splitext(name)[0])
-            exts = {"mp3": (".mp3",), "flac+mp3": (".flac", ".mp3")}.get(fmt, (".flac",))
-            cand, k = base, 2
-            while any(norm(cand + e) in sources or norm(cand + e) in used for e in exts):
+            last = [d for d in backup_mod.outputs_of(history.get(ident)) if norm(d) in mine]
+            stems = [os.path.splitext(p)[0] for p in last + outs.get(ident, [])]
+            cand = next((c for c in ([base] if norm(base) in {norm(c) for c in stems} else []) + stems if free(c)), base)
+            k = 2
+            while not free(cand):
                 cand, k = f"{base} ({k})", k + 1
             used.update(norm(cand + e) for e in exts)
             return cand
 
+        from core import backup as backup_mod
+        history = backup_mod.history(self.s)
         bk_dir = self.backup_dir() if self.s.value("rm/backup", "false") == "true" else None
 
         def job():
+            import shutil
+            import tempfile
             from core.remaster import remaster_file
-            from core import backup
+            from core import backup, tags
             bk_run = backup.run_name(bk_dir) if bk_dir else ""    # každé spuštění má ve složce záloh vlastní podsložku
             os.makedirs(out, exist_ok=True)
+            outs = backup.outputs_in(out)                         # čí jsou soubory, které ve výstupní složce už leží
+            tmp, ref_in = None, opts["reference"]
+            if ref_in and norm(os.path.dirname(ref_in)) == norm(out):
+                # reference z výstupní složky se může během práce přepsat – všechny skladby dostanou její dosavadní podobu
+                tmp = tempfile.mkdtemp(prefix="remaster-ref-")
+                opts["reference"] = shutil.copyfile(ref_in, os.path.join(tmp, os.path.basename(ref_in)))
+            plan = {}
+            for f in files:
+                # už remasterovaná skladba: vychází se z původní (opakovaným remasteringem by zvuk ztrácel dynamiku)
+                orig = backup.original_of(backup.read_mark(f))
+                plan[f] = orig if orig and not (ref_in and norm(f) == norm(ref_in)) else f
+            inputs = {norm(p) for p in plan.values()}
             done = 0
             for i, f in enumerate(files, 1):
                 if cancel.is_set():
@@ -2562,34 +2676,54 @@ class RemasterTab(QWidget):
                 name = os.path.basename(f)
                 bus.rm_track.emit(f, "working", None)
                 bus.progress.emit("rm", i, len(files), name)
-                base = target(name)
-                dst = base + (".mp3" if fmt == "mp3" else ".flac")
                 try:
-                    mark = backup.read_mark(f)                            # opakovaný remastering: původní zdroj zůstane
-                    first = backup.original_of(mark)                      # záloha je vždy první původní skladba
-                    bk = (mark or {}).get("backup") or None
+                    inp = plan[f]
+                    if not os.path.isfile(inp):
+                        raise FileNotFoundError(tr("Soubor na disku chybí."))
+                    mark = backup.read_mark(f)
+                    orig_src = backup.origin_of(f)                        # opakovaný remastering: původní zdroj zůstane
+                    is_bk = backup.source_of(inp) is not None
+                    base = target(os.path.basename(orig_src) if is_bk and not mark else name, path_key(orig_src), inp, inputs, outs)
+                    dst = base + exts[0]
+                    if ref_in and norm(dst) == norm(ref_in):
+                        bus.log.emit("rm", tr("Referenční skladba leží ve výstupní složce a nahradí se novou verzí. Pro tento remastering program použije její dosavadní podobu."))
+                    if inp != f:
+                        bus.log.emit("rm", tr("{name}: vycházím z původní skladby, ne z už remasterované.", name=name))
+                    # tagy a obal upravené v dřívějším výstupu zůstanou, pokud původní skladba není upravená později
+                    old = {p: tags.snapshot(p) for p in (base + e for e in exts)
+                           if os.path.isfile(p) and os.path.getmtime(p) >= os.path.getmtime(inp)}
+                    if not old and inp != f:
+                        old = {base + e: tags.snapshot(f) for e in exts}
+                    bk = inp if is_bk else (mark or {}).get("backup") or None      # záloha je vždy první původní skladba
                     if bk_dir and not (bk and os.path.isfile(bk)):
                         try:
-                            bk = backup.make_backup(first or f, bk_dir, bk_run)
+                            bk = backup.make_backup(inp, bk_dir, bk_run)
                         except OSError as e:
                             bus.log.emit("rm", tr("{name}: zálohu se nepodařilo vytvořit – {e}", name=name, e=e))
-                    orig_src = (mark or {}).get("source") or f
-                    r = remaster_file(f, dst, mp3_dst=base + ".mp3" if fmt == "flac+mp3" else None, **opts)
-                    for out_p in (dst, base + ".mp3" if fmt == "flac+mp3" else None):
-                        if out_p:
-                            backup.write_mark(out_p, orig_src, bk)       # značka v souboru – pozná se i po přesunu
+                    ref = f if ref_in and norm(f) == norm(ref_in) else opts["reference"]      # reference sama se nepřizpůsobuje
+                    r = remaster_file(inp, dst, mp3_dst=base + ".mp3" if fmt == "flac+mp3" else None, **dict(opts, reference=ref))
+                    for out_p in (base + e for e in exts):
+                        if old.get(out_p):
+                            tags.restore(out_p, old[out_p])
+                        backup.write_mark(out_p, orig_src, bk)           # značka v souboru – pozná se i po přesunu
+                        outs.setdefault(path_key(orig_src), []).append(out_p)
                     msg = tr("{name}: {lufs} LUFS, špička {peak} dBFS, ticho −{lead} s / −{tail} s",
                              name=name, lufs=r['lufs'], peak=r['peak'], lead=r['lead_trim'], tail=r['tail_trim'])
                     if r["quieter_by"]:
                         msg += tr(" – ztišeno o {db} dB kvůli špičkám", db=r['quieter_by'])
                     bus.log.emit("rm", msg)
-                    remember_pair(f, dst, r)
+                    remember_pair(inp, dst, r)
+                    if inp != f:
+                        COMPARE.pop(path_key(f), None) if path_key(f) != path_key(dst) else None
                     self.produced.append((f, dst))
                     done += 1
-                    bus.rm_track.emit(f, "done", dict(r, dst=dst, src=orig_src))
+                    bus.rm_track.emit(f, "done", dict(r, dst=dst, src=orig_src, from_original=inp != f or not mark))
                 except Exception as e:
                     bus.log.emit("rm", tr("{name}: CHYBA – {e}", name=name, e=e))
                     bus.rm_track.emit(f, "error", None)
+                    self.failed += 1
+            if tmp:
+                shutil.rmtree(tmp, ignore_errors=True)
             self.result = (done, len(files), cancel.is_set())
         run_bg(job, bus, "rm")
 
@@ -2603,9 +2737,10 @@ class RemasterTab(QWidget):
         done, n, stopped = self.result
         self.bar.setRange(0, n); self.bar.setValue(done)
         txt = (tr("Zastaveno – zpracováno {d} z {n} skladeb", d=done, n=n) if stopped
+               else tr("Hotovo: {n} skladeb, nepodařilo se: {e}", n=done, e=self.failed) if self.failed
                else tr("Hotovo: {n} skladeb", n=done))
         self.status.setText(txt)
-        self.bus.status.emit("rm", txt, None, "normal" if stopped else "done")
+        self.bus.status.emit("rm", txt, None, "normal" if stopped else "error" if self.failed else "done")
         # dál jdou jen skladby, které v seznamu zůstaly (odebrané během remasteringu ne)
         have = {self.files.item(i).text() for i in range(self.files.count())}
         out = [dst for src, dst in getattr(self, "produced", []) if src in have and os.path.isfile(dst)]
@@ -2617,6 +2752,9 @@ class RemasterTab(QWidget):
                 it.setIcon(done_icon()); it.setData(MARK, "done")
                 it.setToolTip(done_tip(dst))
         if out:
+            main = self.window()
+            if hasattr(main, "sync_replace"):      # Synchronizovat záložky: remasterovaná nahradí původní
+                main.sync_replace({src: dst for src, dst in self.produced if src in have and os.path.isfile(dst)})
             self.bus.remastered.emit(out)
             self.bus.log.emit("rm", tr("Původní a remasterovanou verzi porovnáte v přehrávači – tlačítko Přehrát, pak přepínač Původní / Remasterovaná."))
             self.bus.log.emit("rm", tr("Když se vám některá skladba nelíbí, klikněte na ni pravým tlačítkem myši a zvolte Vrátit do původní podoby."))
@@ -3193,7 +3331,7 @@ class _PathItem(QTableWidgetItem):
 
     def clone(self):
         it = _PathItem(self.path)
-        for role in (Qt.ForegroundRole, Qt.DecorationRole, Qt.ToolTipRole):
+        for role in (Qt.ForegroundRole, Qt.DecorationRole, Qt.ToolTipRole, ICON_KIND, MARK, IDENT):
             it.setData(role, self.data(role))
         return it
 
@@ -3857,6 +3995,8 @@ def num1(x):
 
 ICON_KIND = Qt.UserRole + 40      # druh ikony v seznamu, která je v barvě motivu (přebarví se po změně vzhledu)
 MARK = Qt.UserRole + 41           # značka skladby v seznamu Remasteringu (done / silence_ok / silence_warn) – pamatuje se
+MISSING = Qt.UserRole + 43        # soubor na disku chybí (hodnota = původní bublina, vrátí se, až soubor zase bude)
+IDENT = Qt.UserRole + 44          # která skladba to je (viz backup.origin_of) – aby v seznamu nebyla dvakrát
 KEEP_LEVELS = Qt.UserRole + 42    # LUFS a špička po remasteringu – měření původní skladby je nepřepíše
 
 
@@ -4185,6 +4325,61 @@ class CoverSearchDialog(QWidget):
         return r
 
 
+def _tag_names():
+    """Popisky tagů v dialogu Smazat tagy (texty pro tr())."""
+    tr("Číslo"), tr("Název"), tr("Interpret"), tr("Album"), tr("Interpret alba"), tr("Rok"), tr("Žánr"), tr("Obal")
+
+
+class ClearTagsDialog(QDialog):
+    """Smazat tagy…: zaškrtávátka, které tagy ze souborů smazat (třeba jen interpret alba)."""
+    NAMES = {"tracknumber": "Číslo", "title": "Název", "artist": "Interpret", "album": "Album",
+             "albumartist": "Interpret alba", "date": "Rok", "genre": "Žánr", "cover": "Obal"}
+
+    def __init__(self, parent, n, everything):
+        from PySide6.QtWidgets import QGridLayout
+        super().__init__(parent)
+        self.setWindowTitle(tr("Smazat tagy"))
+        lay = QVBoxLayout(self); lay.setContentsMargins(18, 16, 18, 14); lay.setSpacing(10)
+        head = QHBoxLayout(); head.setSpacing(6)
+        head.addWidget(QLabel("<b>" + tr("Které tagy chcete smazat?") + "</b>"))
+        head.addWidget(help_button("clear_tags")); head.addStretch(1)
+        lay.addLayout(head)
+        lay.addWidget(QLabel(tr("Platí pro všechny skladby v seznamu: {n}", n=n) if everything
+                             else tr("Platí pro vybrané skladby: {n}", n=n)))
+        grid = QGridLayout(); grid.setHorizontalSpacing(28); grid.setVerticalSpacing(8)
+        self.boxes = {}
+        for i, (k, name) in enumerate(self.NAMES.items()):
+            self.boxes[k] = QCheckBox(tr(name)); self.boxes[k].toggled.connect(self._ui)
+            grid.addWidget(self.boxes[k], i % 4, i // 4)
+        lay.addSpacing(2); lay.addLayout(grid); lay.addSpacing(2)
+        self.all = QCheckBox(tr("Vybrat vše")); self.all.clicked.connect(self._all)
+        lay.addWidget(self.all)
+        note = QLabel(tr("Tagy se ze souborů smažou hned a nejde to vrátit zpět.")); note.setStyleSheet("color: #888780;")
+        lay.addWidget(note)
+        row = QHBoxLayout(); row.addStretch(1)
+        self.bok = QPushButton(tr("Smazat")); self.bok.clicked.connect(self.accept)
+        no = QPushButton(tr("Zrušit")); no.clicked.connect(self.reject); no.setDefault(True)
+        for b in (self.bok, no):
+            b.setMinimumWidth(100); row.addWidget(b)
+        lay.addLayout(row)
+        lay.setSizeConstraint(QVBoxLayout.SetFixedSize)
+        self._ui()
+
+    def _all(self, on):
+        for b in self.boxes.values():
+            b.setChecked(on)
+
+    def _ui(self, *_):
+        on = [b.isChecked() for b in self.boxes.values()]
+        self.all.setChecked(all(on)); self.bok.setEnabled(any(on))
+
+    @classmethod
+    def ask(cls, parent, n, everything):
+        """Vybrané tagy (klíče core.tags.PARTS), nebo prázdný seznam při zrušení."""
+        d = cls(parent, n, everything)
+        return [k for k, b in d.boxes.items() if b.isChecked()] if d.exec() == QDialog.Accepted else []
+
+
 class TagTab(QWidget):
     """Editor tagů: každá skladba má vlastní tagy (i z různých alb), hromadné úpravy pro vybrané
     nebo všechny skladby. Hotové skladby z Remasteringu přibývají sem, po uložení jdou do Vypalování."""
@@ -4357,7 +4552,7 @@ class TagTab(QWidget):
         try:
             no = int(no)
         except ValueError:
-            no = r + 1
+            no = None
         return dict(tracknumber=no, title=title.strip(), artist=artist.strip(), album=album.strip(),
                     albumartist=m.get("albumartist") or artist.strip(), date=year.strip(), genre=genre.strip())
 
@@ -4587,6 +4782,27 @@ class TagTab(QWidget):
             self._cover_cell(r); self._mark_pending(r)
         self.show_selected(); self.update_preview()
 
+    def replace_paths(self, moved):
+        """Skladby {původní cesta: nová}: řádek zůstane na místě i s rozepsanými tagy, jen míří na nový soubor."""
+        from core import tags
+        new = {path_key(a): b for a, b in moved.items() if path_key(a) != path_key(b)}
+        there = {path_key(self._path(r)) for r in range(self.table.rowCount())}
+        for r in reversed(range(self.table.rowCount())):
+            old = self._path(r); p = new.get(path_key(old))
+            if p is None or not p.lower().endswith(tags.TAG_EXT):
+                continue
+            if path_key(p) in there:                # remasterovaná verze už v seznamu je
+                self.table.removeRow(r); continue
+            d = tags.read(p)
+            it = self.table.item(r, self.C_FILE)
+            it.setData(Qt.UserRole, p); it.setText(os.path.basename(p)); it.setToolTip(p)
+            self.meta[p] = dict(self.meta.pop(old, {}), has_cover=bool(d["cover"]))
+            self.orig.pop(old, None); self.saved.discard(old)
+            self.orig[p] = dict(row=[str(d["tracknumber"] or ""), d["title"], d["artist"], d["album"],
+                                     (d["date"] or "")[:4], d["genre"]], albumartist=d["albumartist"])
+            self._cover_cell(r); self._mark_pending(r)
+        self.show_selected(); self.update_preview()
+
     def add_remastered(self, paths):
         """Hotové skladby ze záložky Remastering."""
         self.add_paths(paths)
@@ -4707,27 +4923,39 @@ class TagTab(QWidget):
             QMessageBox.information(self, tr("Tagy"), tr("Skladby byly úspěšně očíslované dle pořadí."))
 
     def clear_tags(self):
-        """Smaže tagy i obal z vybraných skladeb (bez výběru ze všech)."""
+        """Smaže zaškrtnuté tagy z vybraných skladeb (bez výběru ze všech). Ostatní tagy v souborech zůstanou."""
         from core import tags
         rows = sorted({i.row() for i in self.table.selectedIndexes()}) or list(range(self.table.rowCount()))
         if not rows:
             return
-        allrows = len(rows) == self.table.rowCount()
-        q = (tr("Smazat tagy a obrázky obalů ze všech {n} skladeb v seznamu?", n=len(rows)) if allrows
-             else tr("Smazat tagy a obrázky obalů z {n} vybraných skladeb?", n=len(rows)))
-        if QMessageBox.question(self, tr("Smazat tagy"), q) != QMessageBox.Yes:
+        parts = ClearTagsDialog.ask(self, len(rows), len(rows) == self.table.rowCount())
+        if not parts:
             return
+        everything = len(parts) == len(tags.PARTS)
+        cols = {"tracknumber": self.C_NO, "title": self.C_TITLE, "artist": self.C_ARTIST, "album": self.C_ALBUM,
+                "date": self.C_YEAR, "genre": self.C_GENRE}
         ok = 0
         for r in rows:
             p = self._path(r)
             try:
-                tags.clear(p)
-                # smaže se i číslo (pořadí) skladby; název jen pro přehled z názvu souboru bez čísla –
-                # nic nečeká na uložení, takže další přejmenování nepřidá do názvu číslo podruhé
-                title = tags.title_from_name(p)
-                self._set_row(r, ["", title, "", "", "", "", "", p])
-                self.meta[p] = dict(albumartist="", cover=None, has_cover=False)
-                self.orig[p] = dict(row=["", title, "", "", "", ""], albumartist="")
+                if everything:
+                    tags.clear(p)
+                else:
+                    tags.remove(p, parts)
+                # nic nečeká na uložení; název je po smazání jen pro přehled z názvu souboru bez čísla,
+                # takže další přejmenování nepřidá do názvu číslo podruhé
+                o = self.orig.setdefault(p, dict(row=[self.table.item(r, c).text() for c in range(self.C_COVER)], albumartist=""))
+                m = self.meta.setdefault(p, {})
+                blocked = self.table.blockSignals(True)
+                for k, c in cols.items():
+                    if k in parts:
+                        o["row"][c] = tags.title_from_name(p) if k == "title" else ""
+                        self.table.item(r, c).setText(o["row"][c])
+                self.table.blockSignals(blocked)
+                if "albumartist" in parts:
+                    m["albumartist"] = o["albumartist"] = ""
+                if "cover" in parts:
+                    m["cover"], m["has_cover"] = None, False
                 self._cover_cell(r)
                 self._mark_pending(r)
                 ok += 1
@@ -4735,7 +4963,13 @@ class TagTab(QWidget):
                 self.log.appendPlainText(tr("{name}: formát WAV tagy nepodporuje – přeskočeno", name=os.path.basename(p)))
             except Exception as e:
                 self.log.appendPlainText(tr("{name}: CHYBA – {e}", name=os.path.basename(p), e=e))
-        self.log.appendPlainText(tr("Tagy smazány: {ok} z {n} skladeb", ok=ok, n=len(rows)))
+        self.cover, self.cover_remove, self.cover_dirty = None, False, False
+        self.show_selected(); self.update_preview()
+        if everything:
+            self.log.appendPlainText(tr("Tagy smazány: {ok} z {n} skladeb", ok=ok, n=len(rows)))
+        else:
+            names = ", ".join(tr(ClearTagsDialog.NAMES[k]) for k in tags.PARTS if k in parts)
+            self.log.appendPlainText(tr("Smazané tagy ({tags}): {ok} z {n} skladeb", tags=names, ok=ok, n=len(rows)))
 
     # --- uložení
     def run(self):
@@ -4766,10 +5000,15 @@ class TagTab(QWidget):
             try:
                 no = int(no)
             except ValueError:
-                no = r + 1
+                no = None                        # smazané číslo skladby
             m = self.meta.get(p, {})
-            aa = m.get("albumartist") or artist.strip()
-            items.append((r, dict(tracknumber=no, title=title.strip(), artist=artist.strip() or aa, album=album.strip(),
+            # interpret a interpret alba se navzájem doplní jen u souboru, který neměl ani jeden
+            # (jinak by se smazaný tag při dalším uložení vrátil)
+            o = self.orig.get(p); bare = not (o and (o["row"][2] or o["albumartist"]))
+            artist = artist.strip(); aa = (m.get("albumartist") or "").strip()
+            if bare:
+                artist, aa = artist or aa, aa or artist
+            items.append((r, dict(tracknumber=no, title=title.strip(), artist=artist, album=album.strip(),
                                   albumartist=aa, date=year.strip(), genre=genre.strip()),
                           p, m.get("cover"), totals[album.strip()]))
         rename = self.rename.isChecked()
@@ -4786,7 +5025,7 @@ class TagTab(QWidget):
                 try:
                     tags.write(p, d, total=total, cover=cover or None, remove_cover=(cover == b""))
                     if rename:
-                        p = tags.rename(p, d, pattern)
+                        p = tags.rename(p, dict(d, albumartist=d["albumartist"] or d["artist"]), pattern)
                     self.result["paths"][r] = p
                     self.result["ok"] += 1
                     self.result["saved"].add(p)
@@ -5269,6 +5508,28 @@ class CdTab(QWidget):
     # --- seznam skladeb
     def _cd_paths(self):
         return [self.table.item(r, 4).text() for r in range(self.table.rowCount()) if self.table.item(r, 4)]
+
+    def replace_paths(self, moved):
+        """Skladby {původní cesta: nová}: řádek zůstane na místě i s názvem a mezerou, změní se soubor a délka."""
+        import soundfile as sf
+        new = {path_key(a): b for a, b in moved.items() if path_key(a) != path_key(b)}
+        there = {path_key(p) for p in self._cd_paths()}
+        for r in reversed(range(self.table.rowCount())):
+            vals, dur = self._row(r)
+            p = new.get(path_key(vals[4]))
+            if p is None:
+                continue
+            if path_key(p) in there:
+                self.table.removeRow(r); continue
+            try:
+                dur = sf.info(p).duration
+            except Exception:
+                pass
+            blocked = self.table.blockSignals(True)
+            self._set_row(r, [vals[0], vals[1], fmt_time(dur), vals[3], p], dur)
+            self.table.blockSignals(blocked)
+            Levels.get().measure(p)
+        self.update_total()
 
     def add_paths(self, paths):
         import soundfile as sf
@@ -6210,8 +6471,33 @@ class Main(QMainWindow):
         self.bus.log.emit(key, f"{LIST_SEP}  " + tr("Seznam skladeb smazán · {d}", d=time.strftime("%d.%m.%Y %H:%M"))
                           + f"  {LIST_SEP}")
 
+    def check_missing(self):
+        """Skladby, které z disku zmizely (smazané nebo přesunuté mimo program), jsou v seznamech červeně."""
+        red = QColor(ABORT_RED)
+        for tab, view in ((self.rec, self.rec.files), (self.rm, self.rm.files), (self.tag, self.tag.table), (self.cd, self.cd.table)):
+            cells = {self.tag: (self.tag.C_TITLE, self.tag.C_FILE), self.cd: (0, 4)}.get(tab, (0, 4))
+            blocked = view.blockSignals(True)
+            for r in range(view.rowCount()):
+                p = self._view_path(tab, view, r)
+                its = [QTableWidget.item(view, r, c) for c in cells if c < view.columnCount()]
+                its = [it for it in its if it is not None]
+                if not p or not its:
+                    continue
+                gone, was = not os.path.exists(p), its[0].data(MISSING) is not None
+                if gone == was:
+                    continue
+                for it in its:
+                    if gone:
+                        it.setData(MISSING, it.toolTip() or " "); it.setForeground(red)
+                        it.setToolTip(tr("Soubor na disku chybí.") + "\n" + p)
+                    else:
+                        it.setToolTip((it.data(MISSING) or "").strip()); it.setData(MISSING, None)
+                        it.setData(Qt.ForegroundRole, None)
+            view.blockSignals(blocked); view.viewport().update()
+
     def tab_changed(self, i):
         from banner import Banner
+        self.check_missing()
         self.update_tab_icons()
         self.banner.set_mode(Banner.MODES[i])
         self.place_side_meter()
@@ -6480,7 +6766,7 @@ class Main(QMainWindow):
                 tab.log.appendPlainText(t)
         rm = [p for p in load("rm") if os.path.isfile(p)]
         if rm:
-            self.rm.add_paths(rm)
+            self.rm.add_paths(rm, unique=False)
         try:
             marks = json.loads(self.settings.value("marks/rm", "{}") or "{}")
         except Exception:
@@ -6490,6 +6776,8 @@ class Main(QMainWindow):
             m = marks.get(it.text())
             if not isinstance(m, dict):
                 continue
+            if m.get("mark") in ("done", "earlier") and it.data(MARK) not in ("earlier", "remastered"):
+                continue                      # remasterovaný soubor mezitím z disku zmizel
             apply_mark(it, m.get("mark"), m.get("tip", ""))
             for c, k in ((2, "lufs"), (3, "peak")):
                 x = self.rm.files.item(i, c)
@@ -6573,7 +6861,22 @@ class Main(QMainWindow):
         it = view.item(r)
         return it.text() if it is not None else None
 
+    def sync_replace(self, moved):
+        """Po remasteringu: na Tagách a Vypalování nahradí původní skladby jejich remasterovanou verzí."""
+        if not self.sync_on():
+            return
+        self._syncing = True
+        try:
+            self.tag.replace_paths(moved); self.cd.replace_paths(moved)
+        finally:
+            self._syncing = False
+
     def _sync_removed(self, tab, view, paths):
+        # v Remasteringu je původní skladba, na dalších záložkách její remasterovaná verze – patří k sobě
+        for p in list(paths):
+            pair = pair_of(p)
+            if pair:
+                paths += [pair["src"], pair["dst"]]
         have = {path_key(self._view_path(tab, view, r)) for r in range(view.rowCount())}
         gone = [p for p in paths if path_key(p) not in have]
         if not gone or getattr(self, "_syncing", False):
@@ -6881,6 +7184,8 @@ class Main(QMainWindow):
         if (e.type() == QEvent.WindowStateChange and self.isMinimized()
                 and self.settings.value("widget/on_min", "false") == "true"):
             QTimer.singleShot(0, self.show_widget)
+        if e.type() == QEvent.ActivationChange and self.isActiveWindow() and hasattr(self, "cd"):
+            QTimer.singleShot(0, self.check_missing)
 
     def restore_from_tray(self):
         if self.desk is not None:
