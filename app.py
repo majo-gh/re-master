@@ -798,7 +798,10 @@ class WaveView(QWidget):
                         self._done.ready.emit(p, list(peaks[:total]), total)
                 self._done.ready.emit(p, peaks[:total], total)
             except Exception:
-                self._done.ready.emit(p, [], 0)   # formát, který soundfile nepřečte – průběh se nezobrazí
+                try:
+                    self._done.ready.emit(p, [], 0)   # formát, který soundfile nepřečte – průběh se nezobrazí
+                except RuntimeError:
+                    pass                              # program se mezitím zavřel
         threading.Thread(target=job, daemon=True).start()
 
     def _ready(self, path, peaks, total):
@@ -957,6 +960,19 @@ def clip_text(text, n=None):
     return re.sub(r"(?<![\d,.])6 s\b", f"{n} s", text)
 
 
+def list_paths(w):
+    """Cesty skladeb v seznamu záložky, ze které se přehrává – v pořadí, v jakém jsou právě vidět."""
+    while w is not None:
+        if isinstance(w, TagTab):
+            return w.paths()
+        if isinstance(w, CdTab):
+            return [w.table.item(r, 4).text() for r in range(w.table.rowCount())]
+        if isinstance(w, (RecordTab, RemasterTab)):
+            return [w.files.item(i).text() for i in range(w.files.count())]
+        w = w.parentWidget()
+    return []
+
+
 class PlayerDialog(QWidget):
     """Malý přehrávač: posuvník, přehrát/pozastavit a poslech prvních / posledních 6 sekund
     (kontrola ticha na začátku a konci skladby). Jedno okno pro celou aplikaci."""
@@ -979,6 +995,7 @@ class PlayerDialog(QWidget):
         first = cls._inst is None
         if first:
             cls._inst = cls(parent.window() if parent else None)
+        cls._inst.source, cls._inst.row = parent, None      # seznam pro předchozí / další skladbu
         cls._inst.load(path)
         if first:
             cls._inst._restore_pos()
@@ -1014,6 +1031,8 @@ class PlayerDialog(QWidget):
         self.setMinimumWidth(460)
         self.player = QMediaPlayer(self); self.out = QAudioOutput(self); self.player.setAudioOutput(self.out)
         self.stop_at = None          # ms – konec ukázky prvních 6 s
+        self.source = self.row = None    # záložka, ze které se hraje, a pořadí skladby v jejím seznamu
+        self.path = None
         lay = QVBoxLayout(self); lay.setSpacing(10)
         self.name = QLabel(); self.name.setStyleSheet("font-size: 14px; font-weight: bold;")
         self.name.setWordWrap(True)
@@ -1049,7 +1068,10 @@ class PlayerDialog(QWidget):
         # se zapnutým Opakovat zůstane tlačítko začátku / konce svítit a úsek se přehrává dokola
         self.loop = None
         self.last_clip = None       # naposledy pouštěný úsek – Opakovat zapnuté až potom ho také roztočí dokola
-        brow = QHBoxLayout(); brow.addWidget(self.bfirst, 1); brow.addWidget(self.bplay, 2); brow.addWidget(self.blast, 1)
+        brow = QHBoxLayout(); brow.addWidget(self.bfirst, 1)
+        self.bprev = QPushButton(); self.bprev.clicked.connect(lambda: self.step(-1))
+        self.bnext = QPushButton(); self.bnext.clicked.connect(lambda: self.step(1))
+        brow.addWidget(self.bprev); brow.addWidget(self.bplay, 2); brow.addWidget(self.bnext); brow.addWidget(self.blast, 1)
         self.keys_help = help_button("player_keys"); brow.addWidget(self.keys_help)
         lay.addLayout(brow)
         # hlasitost poslechu a opakování (pamatují se)
@@ -1095,8 +1117,81 @@ class PlayerDialog(QWidget):
         rw = self.brepeat.sizeHint().width() - self.brepeat.fontMetrics().horizontalAdvance(self.brepeat.text())
         self.brepeat.setFixedWidth(rw + QFontMetrics(bf).horizontalAdvance(self.brepeat.text()) + 4)
         h = self.bplay.sizeHint().height()
-        for b in (self.brepeat, self.bmute):
+        for b in (self.brepeat, self.bmute, self.bprev, self.bnext):
             b.setFixedHeight(h)
+        for b in (self.bprev, self.bnext):
+            b.setFixedWidth(36)
+        # okno nikdy užší, než kolik potřebují řádky tlačítek (v každém jazyce)
+        lay.activate(); self.setMinimumWidth(max(460, lay.minimumSize().width()))
+        # klik myší nesmí tlačítkům a posuvníkům předat klávesy (mezerník a šipky patří přehrávači)
+        for x in (self.bplay, self.bfirst, self.blast, self.bprev, self.bnext, self.bmute, self.brepeat,
+                  self.borig, self.brm, self.same, self.vol, self.slider):
+            x.setFocusPolicy(Qt.TabFocus); x.installEventFilter(self)
+
+    def eventFilter(self, obj, e):
+        """Klávesy přehrávače fungují i s vybraným tlačítkem nebo posuvníkem (jen mezerník tlačítko stiskne)."""
+        from PySide6.QtCore import QEvent
+        from core import shortcuts
+        if e.type() == QEvent.KeyPress and shortcuts.action(e, shortcuts.PLAYER) not in (None, "play"):
+            self.keyPressEvent(e)
+            return True
+        return super().eventFilter(obj, e)
+
+    def changeEvent(self, e):
+        from PySide6.QtCore import QEvent
+        super().changeEvent(e)
+        if e.type() == QEvent.ActivationChange and getattr(self, "path", None):
+            self._step_ui()                 # seznam se mezitím mohl změnit
+
+    def _neighbour(self, d):
+        """(pořadí, cesta) předchozí (-1) nebo další (+1) skladby v seznamu, None na jeho konci."""
+        paths = list_paths(self.source)
+        mine = {path_key(self.path)}
+        if self.pair:                       # v seznamu Remasteringu je původní skladba, hrát může remasterovaná
+            mine |= {path_key(self.pair["src"]), path_key(self.pair["dst"])}
+        here = [i for i, p in enumerate(paths) if path_key(p) in mine]
+        if self.row in here:                # stejná skladba může být v seznamu víckrát
+            i = self.row + d
+        elif here:
+            i = here[0] + d
+        elif self.row is not None:          # hraná skladba ze seznamu zmizela: na jejím místě je teď další
+            i = self.row + d if d < 0 else self.row
+        else:
+            return None
+        while 0 <= i < len(paths):
+            if os.path.isfile(paths[i]):
+                return i, paths[i]
+            i += d
+        return None
+
+    def _step_ui(self):
+        """Na začátku a na konci seznamu tlačítko předchozí / další skladba nejde stisknout."""
+        from banner import tab_icon
+        off = self.palette().color(QPalette.Disabled, QPalette.ButtonText).name()
+        for b, d, ic in ((self.bprev, -1, "prev"), (self.bnext, 1, "next")):
+            on = self._neighbour(d) is not None
+            b.setEnabled(on); b.setIcon(tab_icon(ic, icon_color() if on else off))
+
+    def _playing(self):
+        """Hraje se – i když se skladba teprve načítá a za okamžik se sama spustí (rychlé přepínání)."""
+        from PySide6.QtMultimedia import QMediaPlayer
+        return (self.player.playbackState() == QMediaPlayer.PlayingState
+                or (self.player.mediaStatus() == QMediaPlayer.LoadingMedia and self._resume))
+
+    def step(self, d):
+        """Předchozí / další skladba v seznamu. Když se hraje, hraje se dál i ta další; pozastavený přehrávač zůstane stát.
+        Kdo poslouchá remasterovanou verzi, uslyší remasterovanou i u sousední skladby."""
+        to = self._neighbour(d)
+        if to is None:
+            return
+        playing = self._playing()
+        row, path = to
+        pair = COMPARE.get(path_key(path))
+        if (self.pair and pair and path_key(self.path) == path_key(self.pair["dst"])
+                and os.path.isfile(pair["dst"])):
+            path = pair["dst"]
+        self.row = row
+        self.load(path, play=playing)
 
     def _style(self):
         pal = self.palette()
@@ -1125,26 +1220,40 @@ class PlayerDialog(QWidget):
             b.setIcon(tab_icon(ic, "white" if lit else icon_color()))
 
     def load(self, path, seek=None, play=True):
-        self.player.stop(); self.stop_at = None
+        self.stop_at = None
         self._set_loop(None); self.last_clip = None
         self.path = path
         self.pair = COMPARE.get(path_key(path))
         self.cmp_w.setVisible(self.pair is not None)
         if self.pair:
             (self.brm if path_key(path) == path_key(self.pair["dst"]) else self.borig).setChecked(True)
+        self._volume()                      # ještě před zastavením, viz _halt
+        self._halt()
         self._seek_to, self._resume = seek, play
-        self._volume()
         self.name.setText(os.path.splitext(os.path.basename(path))[0])
         self.setToolTip(path)
-        self._style()
+        if self.row is None:
+            keys = [path_key(p) for p in list_paths(self.source)]
+            self.row = keys.index(path_key(path)) if path_key(path) in keys else None
+        self._style(); self._step_ui()
         self.wave.load(path)
         self.player.setSource(QUrl.fromLocalFile(path))
         if seek is None and play:
             self.player.play()
 
+    def _halt(self):
+        """Zastaví přehrávání a krátce počká, než Qt na pozadí uklidí zvukový výstup. Úklid potřebuje Python;
+        kdyby se v tu chvíli měnila hlasitost, obě vlákna by na sebe čekala a program by zamrzl.
+        (time.sleep Python na chvíli uvolní.)"""
+        import time
+        from PySide6.QtMultimedia import QMediaPlayer
+        running = self.player.playbackState() != QMediaPlayer.StoppedState
+        self.player.stop()
+        if running:
+            time.sleep(0.03)
+
     def _switch(self, i):
         """Přepnutí Původní / Remasterovaná na stejném místě skladby (u původní se přičte oříznuté ticho)."""
-        from PySide6.QtMultimedia import QMediaPlayer
         if not self.pair:
             return
         target = self.pair["dst"] if i == 1 else self.pair["src"]
@@ -1152,7 +1261,7 @@ class PlayerDialog(QWidget):
             return
         lead = int(self.pair["lead"] * 1000)
         pos = self.player.position() + (lead if i == 0 else -lead)
-        playing = self.player.playbackState() == QMediaPlayer.PlayingState
+        playing = self._playing()
         self.load(target, seek=max(0, pos), play=playing)
 
     def _media_status(self, st):
@@ -1291,6 +1400,8 @@ class PlayerDialog(QWidget):
         elif a in ("vol_up", "vol_down"):
             self.bmute.setChecked(False)
             self.vol.setValue(self.vol.value() + (5 if a == "vol_up" else -5))
+        elif a in ("prev", "next"):
+            self.step(-1 if a == "prev" else 1)
         elif a == "mute":
             self.bmute.toggle()
         elif a == "repeat":
@@ -1305,9 +1416,12 @@ class PlayerDialog(QWidget):
         from core import shortcuts as sc
         self.keys_help.setToolTip(bubble(no_orphans(clip_text("*" + tr("Klávesové zkratky přehrávače") + "*\n" + sc.help_lines(sc.PLAYER)
                                          + "\n\n" + tr("Začátek nebo konec skladby se přehrává dokola, když zapnete *Opakovat* a stisknete *Prvních 6 s* nebo *Posledních 6 s*. Na pořadí nezáleží, *Opakovat* můžete zapnout i až během přehrávání úseku. Tlačítko úseku pak svítí, dokud ho znovu nestisknete nebo nevypnete *Opakovat*.")
+                                         + "\n\n" + tr("Předchozí a další skladba se berou ze seznamu, ze kterého přehráváte. Když skladba hraje, rovnou se pustí i ta další. Když je pozastavená, další skladba počká na *Přehrát*.")
                                          + "\n\n" + tr("*Hlasitost*, *Opakovat* a umístění okna si přehrávač pamatuje i po zavření.")
                                          + " " + tr("Klávesy si můžete změnit v Nastavení → Klávesové zkratky.")))))
         self.bplay.setToolTip(tr("Přehrát / pozastavit") + f" ({sc.pretty(sc.key('play'))})")
+        self.bprev.setToolTip(tr("Předchozí skladba v seznamu") + f" ({sc.pretty(sc.key('prev'))})")
+        self.bnext.setToolTip(tr("Další skladba v seznamu") + f" ({sc.pretty(sc.key('next'))})")
         self.bfirst.setToolTip(tr("Přehraje začátek skladby – kontrola ticha na začátku") + f" ({sc.pretty(sc.key('first'))})")
         self.blast.setToolTip(tr("Přehraje konec skladby – kontrola ticha na konci") + f" ({sc.pretty(sc.key('last'))})")
         self.bmute.setToolTip(tr("Ztlumit / zrušit ztlumení") + f" ({sc.pretty(sc.key('mute'))})")
@@ -1325,7 +1439,7 @@ class PlayerDialog(QWidget):
         if me is None or not me.wave.path or path_key(me.wave.path) not in {path_key(p) for p in paths}:
             return
         from PySide6.QtCore import QUrl
-        me.player.stop(); me.player.setSource(QUrl()); me.wave.load_none(); me.hide()
+        me._halt(); me.player.setSource(QUrl()); me.wave.load_none(); me.hide()
 
 
 def with_selection(parent, view, fn):
@@ -6475,7 +6589,7 @@ class Main(QMainWindow):
         self.update_tab_icons()
         recolor_list_icons(self)
         if PlayerDialog._inst is not None:
-            PlayerDialog._inst._style(); PlayerDialog._inst._volume()
+            PlayerDialog._inst._style(); PlayerDialog._inst._volume(); PlayerDialog._inst._step_ui()
         if getattr(self, "desk", None) is not None:
             self.desk.set_theme(theme, self.accent_name)
 

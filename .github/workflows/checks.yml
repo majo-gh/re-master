@@ -58,6 +58,8 @@ jobs:
         run: python tests/check_update.py
       - name: Vrácení remasterované skladby do původní podoby
         run: python tests/check_revert.py
+      - name: Přehrávač (předchozí a další skladba, klávesy)
+        run: python tests/check_player.py
       - name: Procesy a zvuk Windows
         run: python tests/check_windows_audio.py
       - name: Spuštění hlavního okna (všechny jazyky a vzhledy)
