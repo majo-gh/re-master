@@ -140,6 +140,13 @@ def _thread_hook(args):
           "".join(traceback.format_exception(args.exc_type, args.exc_value, args.exc_traceback)))
 
 
+def harmless(text):
+    """V souboru jsou jen chyby 0x8001010e: ty Windows hlásily při otevření Nastavení, program běžel dál."""
+    import re
+    codes = re.findall(r"^Windows fatal exception: (.+)$", text, flags=re.M)
+    return bool(codes) and all("0x8001010e" in c for c in codes) and "Fatal Python error" not in text
+
+
 def install(version, context=None):
     """Zapne záznam chyb a pádů. Zbytek po pádu z minulého spuštění (fatal.txt) převede na záznam o pádu."""
     global _version, _fatal, _context
@@ -151,9 +158,10 @@ def install(version, context=None):
             with open(fatal, encoding="utf-8", errors="replace") as f:
                 text = f.read()
             when = datetime.datetime.fromtimestamp(os.path.getmtime(fatal))
-            with open(os.path.join(d, f"pad-{when:%Y-%m-%d_%H-%M-%S}.txt"), "w", encoding="utf-8") as f:
-                f.write(_header("pád programu (zjištěno při dalším spuštění)").replace(
-                    f"Čas: {datetime.datetime.now():%d.%m.%Y %H:%M:%S}", f"Čas pádu: {when:%d.%m.%Y %H:%M:%S}") + text)
+            if not harmless(text):
+                with open(os.path.join(d, f"pad-{when:%Y-%m-%d_%H-%M-%S}.txt"), "w", encoding="utf-8") as f:
+                    f.write(_header("pád programu (zjištěno při dalším spuštění, mohla tehdy běžet starší verze)").replace(
+                        f"Čas: {datetime.datetime.now():%d.%m.%Y %H:%M:%S}", f"Čas pádu: {when:%d.%m.%Y %H:%M:%S}") + text)
             os.remove(fatal)
     except OSError:
         pass

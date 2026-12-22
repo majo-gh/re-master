@@ -59,10 +59,16 @@ def collect(tabs=()):
     except OSError:
         names = []
     for prefix, count in PICK:
-        for f in sorted((n for n in names if n.startswith(prefix)), reverse=True)[:count]:
+        left = count
+        for f in sorted((n for n in names if n.startswith(prefix)), reverse=True):
+            if not left:
+                break
             try:
                 with open(os.path.join(d, f), encoding="utf-8", errors="replace") as fh:
-                    out.append((f, fh.read()))
+                    text = fh.read()
+                if crashlog.harmless(text):            # falešné hlášení o pádu z verze 2.06
+                    continue
+                out.append((f, text)); left -= 1
             except OSError:
                 continue
     total, res = 0, []

@@ -24,6 +24,8 @@ def main():
               "nahravani-2026-01-04_10-00-00.txt", "pad-2026-01-01_10-00-00.txt", "jine.txt"):
         with open(os.path.join(crashlog._dir, n), "w", encoding="utf-8") as f:
             f.write(n + "\n" + "x" * (90_000 if "04" in n else 10))
+    with open(os.path.join(crashlog._dir, "pad-2026-01-09_10-00-00.txt"), "w", encoding="utf-8") as f:
+        f.write("Windows fatal exception: code 0x8001010e\n")        # planý poplach – nepřikládá se
     logs = dict(report.collect([("Záznam", ["\x01Pozor", "Uloženo"]), ("Tagy", [])]))
     assert list(logs) == ["Záznam.txt", "nahravani-2026-01-04_10-00-00.txt", "nahravani-2026-01-03_10-00-00.txt",
                           "nahravani-2026-01-02_10-00-00.txt", "pad-2026-01-01_10-00-00.txt"], list(logs)
