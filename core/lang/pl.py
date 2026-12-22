@@ -363,7 +363,7 @@ T = {
     'E-mail pro odpověď (nepovinné):': 'E-mail do odpowiedzi (opcjonalnie):',
     'Přiložit protokoly': 'Dołącz protokoły',
     'Zobrazit protokoly…': 'Pokaż protokoły…',
-    'Hlášení a protokoly budou veřejně vidět na GitHubu v seznamu chyb aplikace. E-mail se nezveřejní, uvidí ho jen autor.': 'Zgłoszenie i protokoły będą publicznie widoczne na GitHubie na liście błędów aplikacji. E-mail nie zostanie opublikowany, zobaczy go tylko autor.',
+    'Hlášení a protokoly se zveřejní na GitHubu v části {link} bez osobních údajů. E-mail uvidí pouze autor programu.': 'Zgłoszenie i protokoły zostaną opublikowane na GitHubie w sekcji {link} bez danych osobowych. E-mail zobaczy tylko autor programu.',
     'Odeslat': 'Wyślij',
     'Protokoly k odeslání': 'Protokoły do wysłania',
     'Odesílám hlášení…': 'Wysyłanie zgłoszenia…',

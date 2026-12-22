@@ -46,7 +46,9 @@ class ReportDialog(QDialog):
         row = QHBoxLayout(); row.addLayout(ui.with_help(self.attach, "report_logs"), 1); row.addWidget(self.show_logs)
         lay.addLayout(row)
         lay.addSpacing(4)
-        note = QLabel(i18n.no_orphans(tr("Hlášení a protokoly budou veřejně vidět na GitHubu v seznamu chyb aplikace. E-mail se nezveřejní, uvidí ho jen autor.")))
+        link = f"<a style='color:{ui.accent()};' href='{report.ISSUES}'>Issues</a>"
+        note = QLabel(i18n.no_orphans(tr("Hlášení a protokoly se zveřejní na GitHubu v části {link} bez osobních údajů. E-mail uvidí pouze autor programu.")).replace("{link}", link))
+        note.setTextFormat(Qt.RichText); note.setOpenExternalLinks(True)
         note.setWordWrap(True); note.setStyleSheet(GREY)
         note.setMinimumHeight(note.heightForWidth(560 - 32))      # zalomený text jinak ubere místo polím nad ním
         lay.addWidget(note)

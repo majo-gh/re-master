@@ -297,7 +297,7 @@ EN = {
     'E-mail pro odpověď (nepovinné):': 'E-mail for a reply (optional):',
     'Přiložit protokoly': 'Attach logs',
     'Zobrazit protokoly…': 'Show logs…',
-    'Hlášení a protokoly budou veřejně vidět na GitHubu v seznamu chyb aplikace. E-mail se nezveřejní, uvidí ho jen autor.': "The report and the logs will be publicly visible on GitHub in the app's list of issues. Your e-mail won't be published, only the author will see it.",
+    'Hlášení a protokoly se zveřejní na GitHubu v části {link} bez osobních údajů. E-mail uvidí pouze autor programu.': 'The report and the logs will be published on GitHub under {link} without personal data. Only the author of the program will see your e-mail.',
     'Odeslat': 'Send',
     'Protokoly k odeslání': 'Logs to be sent',
     'Odesílám hlášení…': 'Sending the report…',

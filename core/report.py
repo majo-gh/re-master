@@ -12,6 +12,7 @@ import urllib.error
 import urllib.request
 
 URL = "https://remasteraudio.com/report/app.php"
+ISSUES = "https://github.com/majo-gh/re-master/issues"      # seznam odeslaných hlášení
 MAX_LOG = 50_000            # znaků z jednoho protokolu
 MAX_ALL = 200_000           # znaků ze všech protokolů dohromady
 PICK = (("nahravani-", 3), ("chyba-", 2), ("pad-", 2))      # kolik nejnovějších souborů od každého druhu
