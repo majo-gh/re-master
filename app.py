@@ -18,7 +18,7 @@ from PySide6.QtWidgets import (
 from core.audio_utils import fmt_time
 from core.i18n import tr, set_lang, help_text, WARN, no_orphans
 
-VERSION = "2.06"
+VERSION = "2.07"
 
 AUDIO_EXT = (".flac", ".wav", ".mp3", ".ogg", ".m4a", ".aiff", ".aif")
 
@@ -33,6 +33,7 @@ class Bus(QObject):
     done = Signal(str)
     busy = Signal(str, bool)
     status = Signal(str, str, object, str)  # (záložka, text, průběh 0..1 nebo None, stav normal/done/error)
+    rec_started = Signal(object, str)       # záznam se rozběhl: (Recorder, text chyby nebo "")
     saved = Signal(str)                     # nově nahraná skladba
     recording = Signal(str)                 # právě nahrávaná skladba ("" = žádná)
     alert = Signal(str, str)                # (nadpis, text) – dialog pro uživatele
@@ -1433,6 +1434,8 @@ class RecordTab(QWidget):
     def __init__(self, bus, settings):
         super().__init__()
         self.bus, self.s, self.rec = bus, settings, None
+        self._starting, self._stop_wanted = False, None     # záznam se právě spouští na pozadí
+        bus.rec_started.connect(self._started)
         lay = QVBoxLayout(self)
         form = QFormLayout()
         self.out = QLineEdit(self.s.value("rec/out", os.path.join(os.path.expanduser("~"), "Music", "Re-Master")))
@@ -1677,10 +1680,10 @@ class RecordTab(QWidget):
     def start(self):
         from core.recorder import Recorder
         from core import sounds
-        # zvuk zahájení záznamu dohraje ještě před spuštěním nahrávání – do záznamu se nedostane
+        if not self.bstart.isEnabled():
+            return
         if not space_ok(self, self.out.text(), 1_000_000_000, tr("Záznam"), "rec"):
             return
-        sounds.play(sounds.resolve(self.s.value("notify/rec_start", sounds.DEFAULTS["rec_start"])), wait=True)
         self.s.setValue("rec/out", self.out.text())
         say = lambda t: self.bus.log.emit("rec", t)
         self.rec = Recorder(self.out.text(), self.album.text(), self.year.text(), self.genre.text(),
@@ -1703,15 +1706,36 @@ class RecordTab(QWidget):
                             on_artist_stop=self.bus.artist_stop.emit)
         self.saved = 0
         self.frac = None
-        try:
-            self.rec.start()
-        except Exception as e:
+        self.saved_secs = 0.0
+        self._starting, self._stop_wanted = True, None
+        self.bstart.setEnabled(False)
+        self.bus.status.emit("rec", tr("Spouštím záznam…"), None, "normal")
+        rec, sound = self.rec, sounds.resolve(self.s.value("notify/rec_start", sounds.DEFAULTS["rec_start"]))
+
+        def job():
+            # příprava může trvat i několik sekund, proto běží mimo okno – to mezitím dál reaguje
+            err = ""
+            try:
+                sounds.play(sound, wait=True)      # dohraje ještě před nahráváním, do záznamu se nedostane
+                rec.start()
+            except Exception as e:  # noqa: BLE001
+                err = str(e) or type(e).__name__
+            self.bus.rec_started.emit(rec, err)
+        threading.Thread(target=job, daemon=True).start()
+
+    def _started(self, rec, err):
+        """Záznam se rozběhl, nebo se ho nepodařilo spustit (err)."""
+        if rec is not self.rec:
+            return
+        self._starting = False
+        if err:
             self.rec = None
+            self.bstart.setEnabled(True)
             self.bus.status.emit("rec", "", None, "normal")     # Recorder už stihl ohlásit „Nahrávám…“
             self.bus.now.emit(tr("Nehraje"))
-            msg = str(e)
+            msg = err
             if not msg.startswith(tr("Záznam nelze spustit")):          # neznámá chyba – s úvodní větou
-                msg = tr("Záznam nelze spustit:\n{e}", e=e)
+                msg = tr("Záznam nelze spustit:\n{e}", e=err)
             def rich(t):                                     # tučné názvy voleb → formátovaný text, odstavce s mezerou
                 if "<b>" not in t:
                     return t
@@ -1727,14 +1751,15 @@ class RecordTab(QWidget):
                 box.setInformativeText(rich(rest))           # doplňující text pod hlavním
             box.exec()
             return
-        self.bstart.setEnabled(False); self.bstop.setEnabled(True)
+        self.bstop.setEnabled(True)
         if self.s.value("rec/auto_quiet", "false") == "true":
-            say(tr("Přebuzené skladby budou automaticky ztišené. Ztišení je povolené v nastavení záznamu."))
-        self.saved_secs = 0.0
+            self.bus.log.emit("rec", tr("Přebuzené skladby budou automaticky ztišené. Ztišení je povolené v nastavení záznamu."))
         self._time_timer.start()
         self.bus.busy.emit("rec", True)
         self.files._empty_hint.refresh()
         self._banner()
+        if self._stop_wanted is not None:
+            self.stop(complete=self._stop_wanted)
 
     def source(self):
         """Zdroj zvuku z Nastavení (ve Windows 10 vždy celý zvuk počítače)."""
@@ -1776,6 +1801,9 @@ class RecordTab(QWidget):
 
     def stop(self, complete=False):
         """complete=True: zastaveno samo po tichu – poslední skladba dohrála celá."""
+        if self._starting:                   # zastaví se hned, jak spouštění doběhne
+            self._stop_wanted = complete
+            return
         self.bstop.setEnabled(False)
         rec, self.rec = self.rec, None
         self._time_timer.stop()
@@ -5676,7 +5704,7 @@ TECH = [
     ("Matchering 2", "remastering podle reference", "GPL-3.0"),
     ("pyloudnorm", "měření hlasitosti (EBU R128)", "MIT"),
     ("mutagen", "tagy a obaly", "GPL-2.0+"),
-    ("psutil", "zjištění procesu přehrávající aplikace", "BSD-3-Clause"),
+    ("pycaw, psutil", "zjištění procesu přehrávající aplikace", "MIT / BSD-3-Clause"),
     ("PyAudioWPatch / PortAudio", "záznam zvuku systému (WASAPI)", "MIT"),
     ("comtypes + Windows Application Loopback API", "záznam zvuku jedné aplikace", "MIT"),
     ("PyWinRT (Windows Media Control)", "název a průběh přehrávané skladby", "MIT"),
@@ -5774,7 +5802,7 @@ class Main(QMainWindow):
         apply_theme(QApplication.instance(), self.theme, self.accent_name)
         load_meter_prefs(self.settings)
         self.bus = Bus()
-        self.header = Header(self.show_settings, lambda: self.check_updates(manual=True), self.show_about, self.show_widget)
+        self.header = Header(self.show_settings, lambda: self.check_updates(manual=True), self.show_about, self.show_widget, self.show_report)
         self.header.set_icons_only(self.settings.value("ui/icons_only", "false") == "true")
         self.header.set_theme(self.theme, self.accent_name)
         self.banner = Banner(self.theme, self.accent_name)
@@ -6057,6 +6085,10 @@ class Main(QMainWindow):
         from settings_dialog import SettingsDialog
         SettingsDialog(self).exec()
         self.register_hotkeys()
+
+    def show_report(self):
+        from report_dialog import ReportDialog
+        ReportDialog(self).exec()
 
     def register_hotkeys(self):
         """Globální zkratky záznamu (Nastavení → Klávesové zkratky → Záznam) – fungují i mimo okno aplikace."""

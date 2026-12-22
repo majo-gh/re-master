@@ -21,6 +21,8 @@ def sub_tabs(*pages):
 
 
 class SettingsDialog(QDialog):
+    apps_found = Signal(list)            # aplikace, které přehrávají zvuk (zjištěné na pozadí)
+
     def __init__(self, main):
         super().__init__(main)
         self.main, self.s = main, main.settings
@@ -180,7 +182,8 @@ class SettingsDialog(QDialog):
         # výběr aplikace (jen pro zdroj „Jen vybraná aplikace“)
         self.app = QComboBox(); self.app.setMinimumWidth(320)
         refresh = QPushButton("⟳"); refresh.setFixedWidth(32); refresh.setToolTip(tr("Obnoví seznam aplikací pro záznam."))
-        refresh.clicked.connect(self.load_apps)
+        refresh.clicked.connect(lambda: self.load_apps())
+        self.apps_found.connect(self._fill_apps)
         arow = QHBoxLayout(); arow.addWidget(self.app, 1); arow.addWidget(refresh)
         self.app_lbl = QLabel(tr("Aplikace:"))
         f.addRow(self.app_lbl, arow)
@@ -191,14 +194,17 @@ class SettingsDialog(QDialog):
         self.source.currentIndexChanged.connect(self._source_changed)
         self.load_apps()
         self._source_changed()
-        spot = WrapLabel("<p style='margin:0;'>" + tr("<b>Jen aplikace Spotify</b> - nahrává se pouze zvuk z aplikace Spotify, ostatní zvuky z počítače a ostatních aplikací se do záznamu nedostanou. Názvy skladeb se čtou přímo z aplikace Spotify.") + "</p>")
+        spot = WrapLabel("<p style='margin:0;'>" + tr("<b>Jen aplikace Spotify</b> - nahrává se pouze zvuk z aplikace Spotify, ostatní zvuky z počítače a ostatních aplikací se do záznamu nedostanou. Názvy skladeb se čtou přímo z aplikace Spotify.")
+                         + " " + tr("Ve Spotify musí být v části <b>Připojit k zařízení</b> vybraný <b>Tenhle počítač</b>.")
+                         + " " + tr("Pokud Spotify hraje na jiném zařízení (např. v telefonu nebo na reproduktoru), nic se nenahraje.") + "</p>")
         spot.setTextFormat(Qt.RichText); spot.setWordWrap(True); spot.setStyleSheet("color: #888780;")
         spot.setObjectName("spotNote")
         # návod, jak nastavit Spotify – pod otazníkem u popisu volby
         from PySide6.QtWidgets import QToolTip
         from PySide6.QtGui import QCursor
         guide = ui.bubble_html(tr(
-            "Doporučujeme placený tarif <b>Spotify Premium</b> – je bez reklam a jen v něm lze nastavit nejvyšší kvalitu zvuku. Ve Spotify vypněte <b>Prolínání skladeb</b>, <b>Automix</b> a <b>Normalizaci hlasitosti</b>, kvalitu nastavte na <b>Velmi vysoká</b>. Hlasitost Spotify nastavte na 100 %. Klikněte na <b>Začít nahrávat</b>, pak ve Spotify spusťte album od první skladby. S vybraným zdrojem <b>Jen aplikace Spotify</b> se nenahrají žádné zvuky z jiných aplikací a operačního systému. Se zdrojem <b>Veškeré zvuky z počítače</b> se nahrává vše, co slyšíte."), 380)
+            "Doporučujeme placený tarif <b>Spotify Premium</b> – je bez reklam a jen v něm lze nastavit nejvyšší kvalitu zvuku. Ve Spotify vypněte <b>Prolínání skladeb</b>, <b>Automix</b> a <b>Normalizaci hlasitosti</b>, kvalitu nastavte na <b>Velmi vysoká</b>. Hlasitost Spotify nastavte na 100 %. Klikněte na <b>Začít nahrávat</b>, pak ve Spotify spusťte album od první skladby. S vybraným zdrojem <b>Jen aplikace Spotify</b> se nenahrají žádné zvuky z jiných aplikací a operačního systému. Se zdrojem <b>Veškeré zvuky z počítače</b> se nahrává vše, co slyšíte.")
+            + "<br><br>" + tr("Ve Spotify musí být v části <b>Připojit k zařízení</b> vybraný <b>Tenhle počítač</b>."), 380)
         sh = ui._help_button_class()(); sh.setText("?"); sh.setObjectName("helpBtn"); sh.setFixedSize(22, 22); sh.setAttribute(Qt.WA_Hover)
         sh.setCursor(Qt.WhatsThisCursor); sh.setToolTip(guide)
         sh.clicked.connect(lambda: QToolTip.showText(QCursor.pos(), guide, sh))
@@ -515,13 +521,27 @@ class SettingsDialog(QDialog):
             combo.setCurrentIndex(combo.findData(sounds.DEFAULTS.get(next(k for k, v in self.snd.items() if v is combo), "")))
 
     def load_apps(self):
-        """Seznam aplikací, které právě přehrávají zvuk; naposledy zvolená zůstane i když teď nehraje."""
-        from core.audio_apps import list_apps
-        saved = self.s.value("rec/app", "Spotify.exe")
-        cur = self.app.currentData() or saved
-        self.app.clear()
+        """Seznam aplikací, které právě přehrávají zvuk. Dotaz do Windows běží na pozadí: z vlákna okna
+        ho Windows odmítají a otevření Nastavení by na něj čekalo."""
+        import threading
+        from core.audio_apps import list_apps, pretty
+        if not self.app.count():             # do načtení seznamu je vybraná naposledy zvolená aplikace
+            cur = self.s.value("rec/app", "Spotify.exe")
+            self.app.addItem(pretty(cur), cur)
+
+        def job():
+            apps = list_apps()
+            try:
+                self.apps_found.emit(apps)
+            except RuntimeError:             # dialog se mezitím zavřel
+                pass
+        threading.Thread(target=job, daemon=True).start()
+
+    def _fill_apps(self, apps):
+        """Naposledy zvolená aplikace zůstane v seznamu, i když teď nehraje."""
         from core.audio_apps import pretty
-        apps = list_apps()
+        cur = self.app.currentData() or self.s.value("rec/app", "Spotify.exe")
+        self.app.clear()
         for a in apps:
             label = a["name"] + (f"   —   {a['title']}" if a.get("title") else "")
             self.app.addItem(label, a["exe"])

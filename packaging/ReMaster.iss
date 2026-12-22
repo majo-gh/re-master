@@ -1,6 +1,6 @@
 ﻿; Instalátor Re-Master (Inno Setup 6)
 ; SPDX-License-Identifier: GPL-3.0-or-later
-#define AppVersion "2.06"
+#define AppVersion "2.07"
 
 [Setup]
 AppId={{8F2C6A41-3B7E-4D19-A6C2-5E0B9D7F1A23}

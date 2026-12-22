@@ -18,6 +18,7 @@ from .splitter import TrackSplitter
 from . import spotify_title
 
 SILENCE_DB = -60.0      # tišší zvuk se pro automatické zastavení počítá jako ticho
+NO_SOUND_DB = -90.0     # pod touto úrovní nepřichází z aplikace žádný zvuk
 
 
 class Recorder:
@@ -41,7 +42,9 @@ class Recorder:
         self.app = app
         self.fmt = fmt or ("flac24" if bits == 24 else "flac16")
         self.capture = None
-        self.log = log
+        from .crashlog import RecordingLog
+        self.diag = RecordingLog()
+        self._say = log
         self.on_level = on_level or (lambda d: None)
         self.on_levels = on_levels or (lambda left, right: None)   # špička levého a pravého kanálu (dBFS)
         self.on_now_playing = on_now_playing or (lambda s: None)
@@ -59,6 +62,13 @@ class Recorder:
         self._heard = False           # ticho se počítá až od prvního zvuku (záznam se spouští před Play)
         self._last_sound = 0.0
         self._silence_fired = False
+        # hlídání, jestli z aplikace opravdu přichází zvuk (viz _watch_sound)
+        self.pid = None
+        self._sound_at = None         # kdy naposledy přišel zvuk ze současného procesu (None = ještě ne)
+        self._title_at = 0.0          # kdy začala hrát současná skladba
+        self._playing_since = None    # od kdy aplikace hlásí hrající skladbu
+        self._blocks = 0
+        self._life = threading.Lock()  # spuštění a zastavení se nesmí překrývat
         self.q = queue.Queue()
         self.stop_evt = threading.Event()
         self.threads = []
@@ -66,32 +76,50 @@ class Recorder:
         self.titles = {}
 
     # ------------------------------------------------------------ zvuk
-    def _open_stream(self):
-        if self.source == "app":
-            from .process_loopback import ProcessLoopbackCapture, supported
-            from .audio_apps import app_root_pid, pretty
-            if not supported():
-                raise RuntimeError(tr("Záznam nelze spustit.\nZáznam jen z vybrané aplikace vyžaduje Windows 11. V nastavení programu zvolte zdroj zvuku <b>Veškeré zvuky z počítače</b>.\n\nPři záznamu pamatujte na to, že jsou v tomto případě nahrávány zvuky ze všech spuštěných aplikací."))
-            pid = app_root_pid(self.app)
-            name = pretty(self.app)
-            if not pid:
-                raise RuntimeError(tr("Záznam nelze spustit, protože aplikace {name} neběží.\nNejdřív ji prosím spusťte.", name=name))
-            self.dev_rate, self.dev_ch = 44100, 2
-            self.capture = ProcessLoopbackCapture(pid, self.q.put, log=self.log)
-            self.capture.start()
-            self.log(tr("Nahrávám jen zvuk aplikace {name} (proces {pid}). Ostatní zvuky se nenahrají.", name=name, pid=pid))
-            return
+    def log(self, text):
+        self.diag.add("protokol: " + text.removeprefix(WARN))
+        self._say(text)
+
+    def _app_exe(self):
+        return "spotify.exe" if self.source == "spotify" else self.app
+
+    def _app_name(self):
         if self.source == "spotify":
-            from .process_loopback import ProcessLoopbackCapture, spotify_root_pid, supported
+            return "Spotify"
+        from .audio_apps import pretty
+        return pretty(self.app)
+
+    def _capture_from(self, pid):
+        """Začne nahrávat zvuk procesu pid; předchozí zdroj zvuku zastaví."""
+        from .process_loopback import ProcessLoopbackCapture
+        cap = ProcessLoopbackCapture(pid, self.q.put, log=self.log)
+        cap.start()
+        old, self.capture = self.capture, cap
+        self._sound_at = None
+        self.pid = pid
+        if old:
+            old.stop()
+
+    def _open_stream(self):
+        if self.source in ("app", "spotify"):
+            from .process_loopback import supported
+            from .winproc import find_app
+            spotify = self.source == "spotify"
             if not supported():
-                raise RuntimeError(tr("Záznam nelze spustit.\nZáznam jen z aplikace Spotify vyžaduje Windows 11. V nastavení programu zvolte zdroj zvuku <b>Veškeré zvuky z počítače</b>.\n\nPři záznamu pamatujte na to, že jsou v tomto případě nahrávány zvuky ze všech spuštěných aplikací."))
-            pid = spotify_root_pid()
-            if not pid:
-                raise RuntimeError(tr("Záznam nelze spustit, protože aplikace Spotify neběží.\nNejdřív ji prosím spusťte."))
+                raise RuntimeError(
+                    tr("Záznam nelze spustit.\nZáznam jen z aplikace Spotify vyžaduje Windows 11. V nastavení programu zvolte zdroj zvuku <b>Veškeré zvuky z počítače</b>.\n\nPři záznamu pamatujte na to, že jsou v tomto případě nahrávány zvuky ze všech spuštěných aplikací.")
+                    if spotify else
+                    tr("Záznam nelze spustit.\nZáznam jen z vybrané aplikace vyžaduje Windows 11. V nastavení programu zvolte zdroj zvuku <b>Veškeré zvuky z počítače</b>.\n\nPři záznamu pamatujte na to, že jsou v tomto případě nahrávány zvuky ze všech spuštěných aplikací."))
+            roots, _, info = find_app(self._app_exe())
+            self.diag.add(info)
+            name = self._app_name()
+            if not roots:
+                raise RuntimeError(tr("Záznam nelze spustit, protože aplikace Spotify neběží.\nNejdřív ji prosím spusťte.") if spotify
+                                   else tr("Záznam nelze spustit, protože aplikace {name} neběží.\nNejdřív ji prosím spusťte.", name=name))
             self.dev_rate, self.dev_ch = 44100, 2
-            self.capture = ProcessLoopbackCapture(pid, self.q.put, log=self.log)
-            self.capture.start()
-            self.log(tr("Nahrávám jen zvuk Spotify (proces {pid}). Ostatní zvuky se nenahrají.", pid=pid))
+            self._capture_from(roots[0])
+            self.log(tr("Nahrávám jen zvuk Spotify (proces {pid}). Ostatní zvuky se nenahrají.", pid=self.pid) if spotify
+                     else tr("Nahrávám jen zvuk aplikace {name} (proces {pid}). Ostatní zvuky se nenahrají.", name=name, pid=self.pid))
             return
         import pyaudiowpatch as pyaudio
         self.pa = pyaudio.PyAudio()
@@ -118,6 +146,20 @@ class Recorder:
         self.stream.start_stream()
 
     def start(self):
+        with self._life:
+            if self.stop_evt.is_set():         # zastaveno dřív, než se záznam stihl rozběhnout
+                return
+            try:
+                self._start()
+            except Exception as e:
+                self.diag.add(f"záznam se nespustil: {e}")
+                self.stop_evt.set()
+                raise
+
+    def _start(self):
+        self.diag.add(f"zdroj: {self.source} {self.app}, složka: {self.out_dir}, formát: {self.fmt}, "
+                      f"nejkratší skladba: {self.min_length} s, neúplné: {self.save_partial}, "
+                      f"přeskočit nahrané: {self.skip_dupes}")
         os.makedirs(self.out_dir, exist_ok=True)
         self.splitter = TrackSplitter(self._on_track)
         now = self._now()
@@ -127,7 +169,7 @@ class Recorder:
             else:
                 self.log(tr("Upozornění: Přehrávající aplikace zatím neposílá do Windows název skladby. Spusťte přehrávání, jinak nebude známý název skladby."))
             now = None
-        self.current = now
+        self._set_current(now)
         self._ad_change(now)
         self._other_artist(now)                # interpret první skladby – podle něj se pozná jiný interpret
         self.splitter.set_initial_title(self._key(now))
@@ -136,7 +178,10 @@ class Recorder:
         self.on_now_playing(self._label(now))
         self.on_recording(self._row(now))
         self._open_stream()
-        for fn in (self._consume, self._watch_title, self._saver):
+        work = [self._consume, self._watch_title, self._saver]
+        if self.source in ("app", "spotify"):
+            work.append(self._watch_sound)
+        for fn in work:
             t = threading.Thread(target=fn, daemon=True)
             t.start()
             self.threads.append(t)
@@ -144,6 +189,14 @@ class Recorder:
     def stop(self, complete=False):
         """complete=True: záznam skončil sám (po tichu), poslední skladba dohrála celá."""
         self.stop_evt.set()
+        with self._life:
+            self._stop(complete)
+
+    def _stop(self, complete):
+        if not self.threads:                   # záznam se vůbec nerozběhl
+            return
+        for t in self.threads[3:]:             # hlídání zvuku nesmí po zastavení otevřít nový zdroj
+            t.join(timeout=15)
         try:
             if self.capture:
                 self.capture.stop()
@@ -168,6 +221,69 @@ class Recorder:
             return spotify_title.current_track()
         from .media_session import now_playing
         return now_playing(self.app if self.source == "app" else None)
+
+    def _set_current(self, now):
+        self._title_at = time.monotonic()
+        playing = bool(now) and now != spotify_title.AD
+        if not playing:
+            self._playing_since = None
+        elif self._playing_since is None:
+            self._playing_since = time.monotonic()
+        self.current = now
+
+    def _watch_sound(self):
+        """Hlídá, jestli z nahrávaného procesu přichází zvuk. Když aplikace hraje a zvuk nejde (nahrává se jiný
+        její proces, nebo se mezitím znovu spustila), přejde na správný proces; když to nepomůže, upozorní."""
+        from .winproc import find_app
+        tried, checked, warned = {self.pid}, 0.0, False
+        elsewhere = False                      # aplikace na tomto počítači nic nepřehrává (hraje na jiném zařízení)
+        while not self.stop_evt.wait(0.5):
+            since, sound, now = self._playing_since, self._sound_at, time.monotonic()
+            if since is None:
+                continue
+            if sound is not None and now - max(sound, since) < 5:
+                tried, warned, elsewhere = {self.pid}, False, False
+                continue
+            if elsewhere and now - self._title_at > 1.5:
+                self.q.put(("partial", self._key(self.current)))         # začátek skladby se nenahrál
+            if now - since < 1.5 or now - checked < (30 if warned else 3):
+                continue
+            checked = now
+            try:
+                roots, playing, info = find_app(self._app_exe())
+                elsewhere = playing is not None and not playing and self.pid in roots
+                if sound is not None and self.pid in roots and not elsewhere:
+                    continue                   # aplikace hraje dál, jen je v hudbě ticho
+                self.diag.add(f"z procesu {self.pid} nejde zvuk (bloků: {self._blocks}); {info}")
+                if elsewhere:                  # nejspíš Spotify Connect: jiný proces tu nepomůže
+                    if now - since >= 6 and not warned:
+                        warned = True
+                        self.log(WARN + self._no_sound_text())
+                    continue
+                late = now - since >= 6        # tak dlouhé ticho na začátku skladby už není obvyklé
+                new = next((p for p in playing or [] if p not in tried), None)
+                if new is None and (late or self.pid not in roots):
+                    new = next((p for p in roots if p not in tried), None)
+                if new is None and late and "znovu" not in tried and self.pid in roots:
+                    tried.add("znovu")         # stejný proces, jen znovu otevřený zdroj zvuku
+                    new = self.pid
+                if new is not None and not self.stop_evt.is_set():
+                    tried.add(new)
+                    self._capture_from(new)
+                    self.q.put(("partial", self._key(self.current)))        # začátek hrající skladby chybí
+                    self.log(tr("Z aplikace {name} nepřicházel zvuk, záznam přešel na proces {pid}.",
+                                name=self._app_name(), pid=new))
+                    continue
+            except Exception as e:  # noqa: BLE001
+                self.diag.add(f"hledání zdroje zvuku selhalo: {e}")
+            if now - since >= 12 and not warned:
+                warned = True
+                self.log(WARN + self._no_sound_text())
+
+    def _no_sound_text(self):
+        if self.source == "spotify":
+            return tr("Ze Spotify nepřichází žádný zvuk, skladby se proto neuloží. Spotify musí hrát na tomto počítači: v části Připojit k zařízení vyberte Tenhle počítač. Zkontrolujte také, že Spotify není ztlumené a nemá zapnutý výhradní režim (Exclusive Mode).")
+        return tr("Z aplikace {name} nepřichází žádný zvuk, skladby se proto neuloží. Zkontrolujte, že není ztlumená. Pokud to nepomůže, zvolte v Nastavení → Záznam zdroj zvuku Veškeré zvuky z počítače.", name=self._app_name())
 
     def _hint(self):
         return "spotify" if self.source == "spotify" else (self.app if self.source == "app" else None)
@@ -225,14 +341,15 @@ class Recorder:
                 self._ad_change(now)
                 if self._other_artist(now):
                     # skladba jiného interpreta se už nenahrává – předchozí skladba skončila změnou názvu celá
-                    self.current = None
+                    self._set_current(None)
                     self.q.put(("title", None))
                     self.on_now_playing(self._label(now))
                     self.on_recording("")
                     self.on_artist_stop()
                     time.sleep(0.25)
                     continue
-                self.current = now
+                self._set_current(now)
+                self.diag.add(f"hraje: {now}")
                 self.q.put(("title", self._key(now)))
                 self.on_now_playing(self._label(now))
                 self.on_recording(self._row(now))
@@ -269,7 +386,10 @@ class Recorder:
                     self.splitter.feed(np.zeros((int(0.05 * SR), 2), np.float32))
                 continue
             if isinstance(item, tuple):
-                self.splitter.title_changed(item[1])
+                if item[0] == "partial":
+                    self.splitter.mark_partial(item[1])
+                else:
+                    self.splitter.title_changed(item[1])
                 continue
             last_data = time.monotonic()
             x = item
@@ -281,9 +401,12 @@ class Recorder:
             lv = peak_db(x)
             self.on_level(lv)
             self.on_levels(peak_db(x[:, 0]), peak_db(x[:, 1]))
+            self._blocks += 1
+            if lv > NO_SOUND_DB:
+                self._sound_at = time.monotonic()
             if lv > SILENCE_DB:
                 self._heard, self._last_sound = True, time.monotonic()
-            if not self.current and lv < -90:
+            if not self.current and lv < NO_SOUND_DB:
                 continue  # pozastaveno: ticho nezaznamenávat (jinak by pauza rozdělila skladbu)
             self.splitter.feed(x)
 
@@ -311,7 +434,7 @@ class Recorder:
             try:
                 self._save(audio, key, partial)
             except Exception as e:
-                self.log(tr("Chyba při ukládání: {e}", e=e))
+                self.log(WARN + tr("Chyba při ukládání: {e}", e=e))
 
     def _already(self, title, artist):
         """Název souboru, pod kterým je stejná skladba (název + interpret) už v cílové složce, jinak None.
@@ -334,6 +457,11 @@ class Recorder:
         artist, title = self.titles.get(key, ("", key))
         y, _, _ = trim_silence(audio)
         dur = len(y) / SR
+        self.diag.add(f"konec skladby {key}: {len(audio) / SR:.1f} s, bez ticha {dur:.1f} s, "
+                      f"špička {peak_db(audio):.1f} dBFS, neúplná: {partial}")
+        if dur == 0:
+            self.log(WARN + tr("Skladba „{title}“ se neuložila – nepřišel z ní žádný zvuk.", title=title))
+            return
         if partial and not self.save_partial:
             self.log(tr("Vynechávám neúplnou skladbu: {title} ({dur} s)", title=title, dur=f"{dur:.0f}"))
             return

@@ -26,18 +26,6 @@ def supported():
         return False
 
 
-def spotify_root_pid():
-    """PID hlavního procesu Spotify (ten, jehož rodič není Spotify)."""
-    import psutil
-    procs = [p for p in psutil.process_iter(["name", "ppid"])
-             if (p.info.get("name") or "").lower() == "spotify.exe"]
-    pids = {p.pid for p in procs}
-    for p in procs:
-        if p.info.get("ppid") not in pids:
-            return p.pid
-    return procs[0].pid if procs else None
-
-
 if sys.platform == "win32":
     import ctypes
     from ctypes import (POINTER, Structure, byref, c_byte, c_int, c_long, c_longlong,

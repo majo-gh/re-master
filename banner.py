@@ -544,7 +544,7 @@ class Steps(QWidget):
 class Header(QWidget):
     """Logo, podtitul se šipkami a menu Nastavení."""
 
-    def __init__(self, on_settings, on_check, on_about, on_widget=None):
+    def __init__(self, on_settings, on_check, on_about, on_widget=None, on_report=None):
         super().__init__()
         from PySide6.QtGui import QAction
         from PySide6.QtWidgets import QHBoxLayout, QMenu, QToolButton
@@ -575,6 +575,8 @@ class Header(QWidget):
             from PySide6.QtCore import QUrl
             QDesktopServices.openUrl(QUrl("https://remasteraudio.com/help"))
         a = QAction(tr("Nápověda"), menu); a.triggered.connect(open_help); menu.addAction(a)
+        if on_report:
+            a = QAction(tr("Odeslat hlášení o chybě…"), menu); a.triggered.connect(on_report); menu.addAction(a)
         def open_support():
             from PySide6.QtGui import QDesktopServices
             from PySide6.QtCore import QUrl
