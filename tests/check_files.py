@@ -8,6 +8,7 @@ import os
 import pathlib
 import shutil
 import sys
+import traceback
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
@@ -162,7 +163,8 @@ def test_tags(w):
         assert backup.read_mark(files[0]), "zmizela značka remasteringu"
         for r in range(2):
             t.table.item(r, t.C_ALBUM).setText("Jiná deska")
-        t.run(); wait(lambda: all(tags.read(p)["album"] == "Jiná deska" for p in t.paths()))
+        t.run(); wait(lambda: t.bsave.isEnabled())        # do souborů se během ukládání nesahá (ve Windows by to vadilo)
+        assert all(tags.read(p)["album"] == "Jiná deska" for p in t.paths()), t.log.toPlainText()
         assert not any(tags.read(p)["albumartist"] for p in t.paths()), "smazaný interpret alba se uložením vrátil"
         app.ClearTagsDialog.ask = classmethod(lambda *a: list(tags.PARTS))
         t.clear_tags()
@@ -178,7 +180,12 @@ def test_tags(w):
 def main():
     w = app.Main(); w.show(); w.watcher.stop_evt.set()
     for t in (test_output, test_reference, test_same_track, test_lists, test_sync, test_tags):
-        t(w); print("  ok  ", t.__doc__.split(";")[0].split("\n")[0], flush=True)
+        try:
+            t(w)
+        except BaseException:
+            traceback.print_exc(file=sys.stdout); sys.stdout.flush()
+            os._exit(1)
+        print("  ok  ", t.__doc__.split(";")[0].split("\n")[0], flush=True)
     print("Práce se soubory: v pořádku", flush=True)
     os._exit(0)
 
