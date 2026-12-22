@@ -15,7 +15,7 @@ jobs:
       - uses: actions/download-artifact@v5
         with: {name: ReMaster-Setup, run-id: 51141531045, github-token: "${{ github.token }}", path: art}
       - run: |
-          pip install -r requirements.txt pyinstaller
+          pip install -r requirements.txt pyinstaller pillow
           $exe = (Get-ChildItem art -Recurse -Filter *.exe)[0].FullName
           Start-Process $exe "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART" -Wait
           $app = "$env:ProgramFiles\Re-Master"
