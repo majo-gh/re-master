@@ -10,7 +10,12 @@ def button(root, t):
     def f(h, _):
         if u.IsWindowVisible(h) and text(h).replace("&", "").startswith(t): out.append(h)
         return True
-    u.EnumChildWindows(root, CB(f), 0); return out[0]
+    u.EnumChildWindows(root, CB(f), 0)
+    if not out:
+        al = []
+        def g(h, _): al.append((text(h), bool(u.IsWindowVisible(h)))); return True
+        u.EnumChildWindows(root, CB(g), 0); print("OKNA", t, text(root), al); shot("chyba", root)
+    return out[0]
 def shot(n, h):
     u.SetForegroundWindow(h); time.sleep(0.7); r = W.RECT(); u.GetWindowRect(h, ctypes.byref(r))
     b = io.BytesIO(); ImageGrab.grab((r.left, r.top, r.right, r.bottom)).convert("RGB").save(b, "JPEG", quality=70)
@@ -19,7 +24,8 @@ exe = glob.glob("packaging/Output/*.exe")[0]
 app = subprocess.Popen([os.path.join(os.environ["ProgramFiles"], "Re-Master", "ReMaster.exe")]); time.sleep(8)
 for lang, cancel, nxt, un in (("czech", "Storno", "Dal", "Odinst"), ("english", "Cancel", "Next", "Uninstall the")):
     p = subprocess.Popen([exe, "/LANG=" + lang]); time.sleep(5)
-    h = u.FindWindowW("TWizardForm", None)
+    h = 0
+    while not h: h = u.FindWindowW("TWizardForm", None); time.sleep(0.5)
     u.PostMessageW(button(h, nxt), 0xF5, 0, 0); time.sleep(3)      # běžící program: Další ukáže upozornění
     u.PostMessageW(button(h, cancel), 0xF5, 0, 0); time.sleep(1); shot(lang + "-1", h)
     app.kill(); time.sleep(2)
