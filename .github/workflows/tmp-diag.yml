@@ -1,0 +1,25 @@
+name: tmp-diag
+on:
+  push:
+    branches: [claude/project-thread-568szb]
+jobs:
+  d:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    env: {QT_QPA_PLATFORM: offscreen, PYTHONIOENCODING: utf-8}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with: {python-version: "3.11", cache: pip, cache-dependency-path: requirements.txt}
+      - run: pip install -q -r requirements.txt
+      - shell: bash
+        run: |
+          set +e
+          for i in 1 2 3 4 5 6; do echo "=== $i"; python -X faulthandler - <<'P'
+          import subprocess, sys
+          r = subprocess.run([sys.executable, "-X", "faulthandler", "tests/check_files.py"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+          t = [l for l in r.stdout.decode("utf-8", "replace").splitlines() if "QSound" not in l and "propagate" not in l]
+          print("KOD", hex(r.returncode & 0xffffffff)); print("\n".join(t[-45:]))
+          P
+          done
+          exit 0
