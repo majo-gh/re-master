@@ -9,6 +9,7 @@ CHANGES = {
     "2.08": [
         "Novou verzi program po odsouhlasení sám stáhne, nainstaluje a znovu se spustí.",
         "Instalace nové verze počká, až skončí záznam, remastering nebo vypalování.",
+        "Remasterovanou skladbu vrátíte do původní podoby přímo v seznamu hned po poslechu.",
     ],
     "2.07": [
         "Hlášení o chybě jde odeslat přímo z programu, uložené protokoly se přiloží samy.",

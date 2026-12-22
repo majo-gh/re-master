@@ -216,3 +216,10 @@ def history(settings):
 
 def history_of(settings, src):
     return history(settings).get(_key(src))
+
+
+def history_remove(settings, src):
+    """Skladba vrácená do původní podoby už neplatí za remasterovanou."""
+    h = history(settings)
+    if h.pop(_key(src), None) is not None:
+        settings.setValue("rm/history", json.dumps(h, ensure_ascii=False))
