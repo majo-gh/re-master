@@ -248,8 +248,16 @@ class Recorder:
                 if self._sound_at is not None and self.pid in roots:
                     continue                   # aplikace běží dál, jen je v hudbě ticho
                 self.diag.add(f"z procesu {self.pid} nejde zvuk (bloků: {self._blocks}); {info}")
+                if playing is not None and not playing and self.pid in roots:
+                    # na tomto počítači aplikace nic nepřehrává – hraje nejspíš na jiném zařízení (Spotify Connect)
+                    if now - since >= 6:
+                        self.q.put(("partial", self._key(self.current)))     # začátek skladby se nenahrál
+                        if not warned:
+                            warned = True
+                            self.log(WARN + self._no_sound_text())
+                    continue
                 late = now - since >= 6        # tak dlouhé ticho na začátku skladby už není obvyklé
-                new = next((p for p in playing if p not in tried), None)
+                new = next((p for p in playing or [] if p not in tried), None)
                 if new is None and (late or self.pid not in roots):
                     new = next((p for p in roots if p not in tried), None)
                 if new is None and late and "znovu" not in tried and self.pid in roots:
@@ -270,7 +278,7 @@ class Recorder:
 
     def _no_sound_text(self):
         if self.source == "spotify":
-            return tr("Ze Spotify nepřichází žádný zvuk, skladby se proto neuloží. Vypněte v nastavení Spotify výhradní režim (Exclusive Mode) a zkontrolujte, že Spotify není ztlumené. Pokud to nepomůže, zvolte v Nastavení → Záznam zdroj zvuku Veškeré zvuky z počítače.")
+            return tr("Ze Spotify nepřichází žádný zvuk, skladby se proto neuloží. Spotify musí hrát na tomto počítači: v části Připojit k zařízení vyberte Tenhle počítač. Zkontrolujte také, že Spotify není ztlumené a nemá zapnutý výhradní režim (Exclusive Mode).")
         return tr("Z aplikace {name} nepřichází žádný zvuk, skladby se proto neuloží. Zkontrolujte, že není ztlumená. Pokud to nepomůže, zvolte v Nastavení → Záznam zdroj zvuku Veškeré zvuky z počítače.", name=self._app_name())
 
     def _hint(self):

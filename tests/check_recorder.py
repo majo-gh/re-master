@@ -3,6 +3,7 @@
 
   * zvuk nepřichází z prvního procesu -> záznam přejde na správný a další skladby uloží,
   * zvuk nepřichází vůbec -> uživatel dostane upozornění a nic se neuloží,
+  * aplikace hraje na jiném zařízení -> upozornění, neúplná skladba se neuloží,
   * dlouhé ticho uprostřed skladby -> zdroj zvuku se nemění,
   * zastavení ještě během spouštění.
 Scénáře běží souběžně v reálném čase (asi 25 s). Spuštění: python tests/check_recorder.py
@@ -78,10 +79,18 @@ def wrong_process():
 
 
 def no_sound():
-    files, log, opened = run("b.exe", [3, 4], [], set(), [(0, ("X", "A")), (18, ("X", "B"))], 24)
+    files, log, opened = run("b.exe", [3, 4], [3], set(), [(0, ("X", "A")), (18, ("X", "B"))], 24)
     assert files == [], files
     assert opened == [3, 4, 4], opened
     assert sum(m.startswith(WARN) for m in log) >= 1, log
+
+
+def other_device():
+    # aplikace hraje jinde, v 9. sekundě se přepne na tento počítač: A je bez začátku, B už celá
+    files, log, opened = run("e.exe", [7, 8], [], {7}, [(0, ("X", "A")), (12, ("X", "B")), (19, ("X", "C"))], 23, quiet=((0, 9),))
+    assert opened == [7], opened
+    assert sum(m.startswith(WARN) for m in log) == 1, log
+    assert files == ["01. B - X.flac"], (files, log)
 
 
 def quiet_part():
@@ -107,7 +116,7 @@ def main():
             fn(); print(f"  ok   {fn.__name__}")
         except Exception as e:  # noqa: BLE001
             failed.append(fn.__name__); print(f"  FAIL {fn.__name__}: {type(e).__name__} {e}")
-    ts = [threading.Thread(target=job, args=(f,)) for f in (wrong_process, no_sound, quiet_part, stopped_early)]
+    ts = [threading.Thread(target=job, args=(f,)) for f in (wrong_process, no_sound, other_device, quiet_part, stopped_early)]
     for t in ts:
         t.start()
     for t in ts:

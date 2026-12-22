@@ -7,6 +7,7 @@ protože si je uživatel může změnit.
 
 CHANGES = {
     "2.07": [
+        "Záznam upozorní, když Spotify hraje na jiném zařízení než na tomto počítači.",
         "Záznam sám najde správný zdroj zvuku aplikace a upozorní, když z ní žádný zvuk nepřichází.",
         "Spuštění záznamu a otevření Nastavení už nezablokuje okno programu.",
         "Podrobný průběh každého nahrávání se ukládá do složky logs, aby šlo dohledat, proč se skladba neuložila.",

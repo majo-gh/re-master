@@ -194,14 +194,17 @@ class SettingsDialog(QDialog):
         self.source.currentIndexChanged.connect(self._source_changed)
         self.load_apps()
         self._source_changed()
-        spot = WrapLabel("<p style='margin:0;'>" + tr("<b>Jen aplikace Spotify</b> - nahrává se pouze zvuk z aplikace Spotify, ostatní zvuky z počítače a ostatních aplikací se do záznamu nedostanou. Názvy skladeb se čtou přímo z aplikace Spotify.") + "</p>")
+        spot = WrapLabel("<p style='margin:0;'>" + tr("<b>Jen aplikace Spotify</b> - nahrává se pouze zvuk z aplikace Spotify, ostatní zvuky z počítače a ostatních aplikací se do záznamu nedostanou. Názvy skladeb se čtou přímo z aplikace Spotify.")
+                         + " " + tr("Ve Spotify musí být v části <b>Připojit k zařízení</b> vybraný <b>Tenhle počítač</b>.")
+                         + " " + tr("Pokud Spotify hraje na jiném zařízení (např. v telefonu nebo na reproduktoru), nic se nenahraje.") + "</p>")
         spot.setTextFormat(Qt.RichText); spot.setWordWrap(True); spot.setStyleSheet("color: #888780;")
         spot.setObjectName("spotNote")
         # návod, jak nastavit Spotify – pod otazníkem u popisu volby
         from PySide6.QtWidgets import QToolTip
         from PySide6.QtGui import QCursor
         guide = ui.bubble_html(tr(
-            "Doporučujeme placený tarif <b>Spotify Premium</b> – je bez reklam a jen v něm lze nastavit nejvyšší kvalitu zvuku. Ve Spotify vypněte <b>Prolínání skladeb</b>, <b>Automix</b> a <b>Normalizaci hlasitosti</b>, kvalitu nastavte na <b>Velmi vysoká</b>. Hlasitost Spotify nastavte na 100 %. Klikněte na <b>Začít nahrávat</b>, pak ve Spotify spusťte album od první skladby. S vybraným zdrojem <b>Jen aplikace Spotify</b> se nenahrají žádné zvuky z jiných aplikací a operačního systému. Se zdrojem <b>Veškeré zvuky z počítače</b> se nahrává vše, co slyšíte."), 380)
+            "Doporučujeme placený tarif <b>Spotify Premium</b> – je bez reklam a jen v něm lze nastavit nejvyšší kvalitu zvuku. Ve Spotify vypněte <b>Prolínání skladeb</b>, <b>Automix</b> a <b>Normalizaci hlasitosti</b>, kvalitu nastavte na <b>Velmi vysoká</b>. Hlasitost Spotify nastavte na 100 %. Klikněte na <b>Začít nahrávat</b>, pak ve Spotify spusťte album od první skladby. S vybraným zdrojem <b>Jen aplikace Spotify</b> se nenahrají žádné zvuky z jiných aplikací a operačního systému. Se zdrojem <b>Veškeré zvuky z počítače</b> se nahrává vše, co slyšíte.")
+            + "<br><br>" + tr("Ve Spotify musí být v části <b>Připojit k zařízení</b> vybraný <b>Tenhle počítač</b>."), 380)
         sh = ui._help_button_class()(); sh.setText("?"); sh.setObjectName("helpBtn"); sh.setFixedSize(22, 22); sh.setAttribute(Qt.WA_Hover)
         sh.setCursor(Qt.WhatsThisCursor); sh.setToolTip(guide)
         sh.clicked.connect(lambda: QToolTip.showText(QCursor.pos(), guide, sh))

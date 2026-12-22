@@ -114,7 +114,7 @@ def audio_sessions():
 
 def find_app(exe):
     """(hlavní procesy, ty z nich, které právě přehrávají zvuk, popis pro záznam o nahrávání).
-    První v pořadí je proces, ze kterého se má nahrávat."""
+    První v pořadí je proces, ze kterého se má nahrávat. Místo hrajících je None, když je nejde zjistit."""
     procs = processes()
     pids = app_pids(exe, procs)
     roots = []
@@ -124,9 +124,9 @@ def find_app(exe):
             roots.append(r)
     try:
         sessions = [s for s in audio_sessions() if s[0] in pids]
-        note = ""
+        note, known = "", True
     except Exception as e:  # noqa: BLE001
-        sessions, note = [], f" (relace nezjištěny: {e})"
+        sessions, note, known = [], f" (relace nezjištěny: {e})", False
     playing = []
     for pid, active, _ in sorted(sessions, key=lambda s: -s[2]):
         r = root_of(pid, pids, procs)
@@ -136,4 +136,4 @@ def find_app(exe):
     roots.sort(key=lambda r: (playing.index(r) if r in playing else len(playing), -size[r]))
     info = (f"{exe}: procesů {len(pids)}, hlavní {roots}, hrající {playing}, "
             f"relace {[(p, a, round(k, 3)) for p, a, k in sessions]}{note}")
-    return roots, playing, info
+    return roots, playing if known else None, info
