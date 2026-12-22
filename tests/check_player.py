@@ -88,7 +88,9 @@ def main():
     app.PlayerDialog.open(a, w.rm); pl._switch(1); assert here(a2)
     pl.step(1); assert here(b2) and pl.brm.isChecked()
     pl.step(1); assert here(c)          # neremasterovaná skladba nemá co porovnávat
-    pl.step(-1); assert here(b)
+    pl.step(-1); assert here(b2), "volba Remasterovaná se pamatuje i přes skladbu, která ji nemá"
+    app.PlayerDialog.open(a, w.rm); assert here(a2)
+    pl._switch(0); pl.step(1); assert here(b), "stejně tak volba Původní"
 
     # seznamy ostatních záložek
     w.tag.add_paths([a, c]); app.PlayerDialog.open(a, w.tag); pl.step(1); assert here(c)

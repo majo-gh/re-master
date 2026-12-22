@@ -11,6 +11,7 @@ CHANGES = {
         "Instalace nové verze počká, až skončí záznam, remastering nebo vypalování.",
         "Remasterovanou skladbu vrátíte do původní podoby přímo v seznamu hned po poslechu.",
         "Přehrávač má tlačítka předchozí a další skladba, takže seznam projdete bez zavírání okna.",
+        "Přehrávač si pamatuje volbu Původní / Remasterovaná a porovnání funguje i po novém spuštění programu.",
     ],
     "2.07": [
         "Hlášení o chybě jde odeslat přímo z programu, uložené protokoly se přiloží samy.",

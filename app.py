@@ -904,6 +904,40 @@ def remember_pair(src, dst, r):
     COMPARE[path_key(src)] = COMPARE[path_key(dst)] = pair
 
 
+def pair_of(path):
+    """Dvojice původní / remasterovaná ke skladbě (i z minulých spuštění programu), None když některý soubor chybí."""
+    from core import backup
+    pair = COMPARE.get(path_key(path))
+    if pair is None:
+        s = QSettings("Hudebnik", "Hudebnik")
+        src, h = path, backup.history_of(s, path)
+        if h is None:                                  # cesta je možná remasterovaný soubor
+            src = (backup.read_mark(path) or {}).get("source")
+            h = backup.history_of(s, src) if src else None
+            if h and path_key(h[1]) != path_key(path):
+                h = None
+        if h and len(h) >= 4 and path_key((backup.read_mark(h[1]) or {}).get("source")) == path_key(src):
+            pair = dict(src=src, dst=h[1], lead=h[2] or 0.0, gain=h[3])
+            COMPARE[path_key(src)] = COMPARE[path_key(h[1])] = pair
+    if pair and os.path.isfile(pair["src"]) and os.path.isfile(pair["dst"]):
+        return pair
+    return None
+
+
+def pairs_renamed(moved):
+    """Záložka Tagy přejmenovala remasterované soubory {stará cesta: nová} – porovnání a vrácení fungují dál."""
+    from core import backup
+    for old, new in moved.items():
+        pair = COMPARE.pop(path_key(old), None)
+        if pair:
+            for k in ("src", "dst"):
+                if path_key(pair[k]) == path_key(old):
+                    pair[k] = new
+            COMPARE[path_key(new)] = pair
+    if moved:
+        backup.history_renamed(QSettings("Hudebnik", "Hudebnik"), moved)
+
+
 def round_slider(fill=False):
     """Vodorovný posuvník přehrávače s kulatým kolečkem. Kreslí se sám, svisle přesně uprostřed,
     takže se kolečko nikdy neořízne (ve Windows bylo kolečko kreslené stylem nahoře uříznuté).
@@ -995,8 +1029,10 @@ class PlayerDialog(QWidget):
         first = cls._inst is None
         if first:
             cls._inst = cls(parent.window() if parent else None)
-        cls._inst.source, cls._inst.row = parent, None      # seznam pro předchozí / další skladbu
-        cls._inst.load(path)
+        keys = [path_key(p) for p in list_paths(parent)]    # seznam pro předchozí / další skladbu
+        cls._inst.source = parent
+        cls._inst.row = keys.index(path_key(path)) if path_key(path) in keys else None
+        cls._inst.load(cls._inst._version(path))
         if first:
             cls._inst._restore_pos()
         cls._inst.show(); cls._inst.raise_(); cls._inst.activateWindow()
@@ -1068,10 +1104,11 @@ class PlayerDialog(QWidget):
         # se zapnutým Opakovat zůstane tlačítko začátku / konce svítit a úsek se přehrává dokola
         self.loop = None
         self.last_clip = None       # naposledy pouštěný úsek – Opakovat zapnuté až potom ho také roztočí dokola
-        brow = QHBoxLayout(); brow.addWidget(self.bfirst, 1)
+        brow = QHBoxLayout(); # kraje: předchozí / další, uprostřed začátek – přehrát – konec
         self.bprev = QPushButton(); self.bprev.clicked.connect(lambda: self.step(-1))
         self.bnext = QPushButton(); self.bnext.clicked.connect(lambda: self.step(1))
-        brow.addWidget(self.bprev); brow.addWidget(self.bplay, 2); brow.addWidget(self.bnext); brow.addWidget(self.blast, 1)
+        brow.addWidget(self.bprev); brow.addWidget(self.bfirst, 1); brow.addWidget(self.bplay, 2)
+        brow.addWidget(self.blast, 1); brow.addWidget(self.bnext)
         self.keys_help = help_button("player_keys"); brow.addWidget(self.keys_help)
         lay.addLayout(brow)
         # hlasitost poslechu a opakování (pamatují se)
@@ -1179,19 +1216,22 @@ class PlayerDialog(QWidget):
                 or (self.player.mediaStatus() == QMediaPlayer.LoadingMedia and self._resume))
 
     def step(self, d):
-        """Předchozí / další skladba v seznamu. Když se hraje, hraje se dál i ta další; pozastavený přehrávač zůstane stát.
-        Kdo poslouchá remasterovanou verzi, uslyší remasterovanou i u sousední skladby."""
+        """Předchozí / další skladba v seznamu. Když se hraje, hraje se dál i ta další; pozastavený přehrávač zůstane stát."""
         to = self._neighbour(d)
         if to is None:
             return
         playing = self._playing()
-        row, path = to
-        pair = COMPARE.get(path_key(path))
-        if (self.pair and pair and path_key(self.path) == path_key(self.pair["dst"])
-                and os.path.isfile(pair["dst"])):
-            path = pair["dst"]
-        self.row = row
-        self.load(path, play=playing)
+        self.row, path = to
+        self.load(self._version(path), play=playing)
+
+    @staticmethod
+    def _version(path):
+        """Verze skladby podle naposledy zvolené volby Původní / Remasterovaná (pamatuje se i po zavření programu).
+        Platí pro původní skladbu v seznamu; remasterovaný soubor v seznamu se přehraje vždy sám."""
+        if QSettings("Hudebnik", "Hudebnik").value("player/version", "orig") != "rm":
+            return path
+        pair = pair_of(path)
+        return pair["dst"] if pair and path_key(pair["src"]) == path_key(path) else path
 
     def _style(self):
         pal = self.palette()
@@ -1223,7 +1263,7 @@ class PlayerDialog(QWidget):
         self.stop_at = None
         self._set_loop(None); self.last_clip = None
         self.path = path
-        self.pair = COMPARE.get(path_key(path))
+        self.pair = pair_of(path)
         self.cmp_w.setVisible(self.pair is not None)
         if self.pair:
             (self.brm if path_key(path) == path_key(self.pair["dst"]) else self.borig).setChecked(True)
@@ -1232,9 +1272,6 @@ class PlayerDialog(QWidget):
         self._seek_to, self._resume = seek, play
         self.name.setText(os.path.splitext(os.path.basename(path))[0])
         self.setToolTip(path)
-        if self.row is None:
-            keys = [path_key(p) for p in list_paths(self.source)]
-            self.row = keys.index(path_key(path)) if path_key(path) in keys else None
         self._style(); self._step_ui()
         self.wave.load(path)
         self.player.setSource(QUrl.fromLocalFile(path))
@@ -1256,6 +1293,7 @@ class PlayerDialog(QWidget):
         """Přepnutí Původní / Remasterovaná na stejném místě skladby (u původní se přičte oříznuté ticho)."""
         if not self.pair:
             return
+        QSettings("Hudebnik", "Hudebnik").setValue("player/version", "rm" if i == 1 else "orig")
         target = self.pair["dst"] if i == 1 else self.pair["src"]
         if path_key(target) == path_key(self.path):
             return
@@ -2385,7 +2423,9 @@ class RemasterTab(QWidget):
             it.setIcon(work_icon(0.0)); it.setData(ICON_KIND, None)
         elif state == "done" and r:
             from core import backup
-            backup.history_add(self.s, r.get("src") or src, r["dst"])      # při dalším přidání upozorní
+            same = path_key(r.get("src") or src) == path_key(src) and r.get("src_lufs") is not None
+            backup.history_add(self.s, r.get("src") or src, r["dst"],      # při dalším přidání upozorní
+                               *((r.get("lead_trim") or 0.0, r["lufs"] - r["src_lufs"]) if same else ()))
             it.setIcon(done_icon()); it.setData(ICON_KIND, None); it.setData(MARK, "done")
             it.setToolTip(done_tip(r["dst"]))
             num = lambda v: f"{0.0 if abs(v) < 0.05 else v:.1f}".replace("-", "−").replace(".", ",")
@@ -2503,16 +2543,15 @@ class RemasterTab(QWidget):
                 base = target(name)
                 dst = base + (".mp3" if fmt == "mp3" else ".flac")
                 try:
-                    bk = None
-                    if bk_dir:
+                    mark = backup.read_mark(f)                            # opakovaný remastering: původní zdroj zůstane
+                    first = backup.original_of(mark)                      # záloha je vždy první původní skladba
+                    bk = (mark or {}).get("backup") or None
+                    if bk_dir and not (bk and os.path.isfile(bk)):
                         try:
-                            bk = backup.make_backup(f, bk_dir)           # záloha původní skladby
+                            bk = backup.make_backup(first or f, bk_dir)
                         except OSError as e:
                             bus.log.emit("rm", tr("{name}: zálohu se nepodařilo vytvořit – {e}", name=name, e=e))
-                    mark = backup.read_mark(f)                            # opakovaný remastering: původní zdroj zůstane
                     orig_src = (mark or {}).get("source") or f
-                    if mark and not bk:
-                        bk = mark.get("backup") or None
                     r = remaster_file(f, dst, mp3_dst=base + ".mp3" if fmt == "flac+mp3" else None, **opts)
                     for out_p in (dst, base + ".mp3" if fmt == "flac+mp3" else None):
                         if out_p:
@@ -4767,6 +4806,7 @@ class TagTab(QWidget):
                                     albumartist=m.get("albumartist", ""))
                 self._cover_cell(r)
                 self._mark_pending(r)
+        pairs_renamed({res["old"][i]: p for i, p in res.get("paths", {}).items() if p != res["old"][i]})
         self.cover, self.cover_remove, self.cover_dirty = None, False, False
         self.show_selected()
         ok, n = res.get("ok", 0), res.get("n", 0)

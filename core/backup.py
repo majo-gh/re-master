@@ -138,15 +138,23 @@ def _save(folder, items):
 
 
 def make_backup(src, folder):
-    """Zkopíruje původní skladbu do složky záloh (pod nezaměnitelným názvem). Vrací cestu zálohy."""
+    """Zkopíruje původní skladbu do složky záloh (pod nezaměnitelným názvem). Vrací cestu zálohy.
+    Stejnou zálohu (opakovaný remastering téže skladby) nevytváří podruhé, jen jí obnoví datum."""
+    import filecmp
     os.makedirs(folder, exist_ok=True)
+    items = _load(folder)
+    for it in items:
+        old = os.path.join(folder, it.get("file", ""))
+        if _key(it.get("source")) == _key(src) and os.path.isfile(old) and filecmp.cmp(src, old, shallow=False):
+            it["date"] = datetime.datetime.now().isoformat(timespec="seconds")
+            _save(folder, items)
+            return old
     name = os.path.basename(src)
     stem, ext = os.path.splitext(name)
     dst, i = os.path.join(folder, name), 2
     while os.path.exists(dst):
         dst = os.path.join(folder, f"{stem} ({i}){ext}"); i += 1
     shutil.copyfile(src, dst)
-    items = _load(folder)
     items.append(dict(file=os.path.basename(dst), source=src, date=datetime.datetime.now().isoformat(timespec="seconds")))
     _save(folder, items)
     return dst
@@ -197,9 +205,10 @@ def fmt_size(b):
 
 
 # --------------------------------------------------------------------- historie
-def history_add(settings, src, dst):
+def history_add(settings, src, dst, lead=None, gain=None):
+    """lead = oříznuté ticho na začátku (s), gain = o kolik dB je remasterovaná hlasitější (porovnání v přehrávači)."""
     h = history(settings)
-    h[_key(src)] = [datetime.date.today().isoformat(), dst]
+    h[_key(src)] = [datetime.date.today().isoformat(), dst] + ([lead, gain] if gain is not None else [])
     if len(h) > HIST_MAX:
         for k in list(h)[: len(h) - HIST_MAX]:
             del h[k]
@@ -216,6 +225,16 @@ def history(settings):
 
 def history_of(settings, src):
     return history(settings).get(_key(src))
+
+
+def history_renamed(settings, moved):
+    """Remasterované soubory dostaly nový název {stará cesta: nová} – historie na ně ukazuje dál."""
+    h, moved, hit = history(settings), {_key(a): b for a, b in moved.items()}, False
+    for v in h.values():
+        if _key(v[1]) in moved:
+            v[1] = moved[_key(v[1])]; hit = True
+    if hit:
+        settings.setValue("rm/history", json.dumps(h, ensure_ascii=False))
 
 
 def history_remove(settings, src):

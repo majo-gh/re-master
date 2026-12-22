@@ -94,6 +94,12 @@ def remaster(w, paths, fmt):
     return before
 
 
+def again(w, p):
+    """Znovu remasteruje skladbu, která už v seznamu je."""
+    w.rm.files.clearSelection(); w.rm.files.selectRow(row(w.rm, p))
+    w.rm.run(True); wait(lambda: w.banner.busy["rm"]); wait(lambda: not w.banner.busy["rm"], 120)
+
+
 def check(w, p, before):
     """Po vrácení: bez fajfky, původní hodnoty, volba už není dostupná."""
     rm = w.rm
@@ -117,6 +123,15 @@ def main():
     w.rm.revert([a]); check(w, a, before)
     assert np.array_equal(pcm(fa), pcm(a)) and backup.read_mark(str(fa)) is None
     assert w.rm._remastered_files(b), "ostatní skladby musí jít vrátit dál"
+    # porovnání po novém spuštění (dvojice se najde v historii) a po přejmenování v Tagách
+    app.COMPARE.clear()
+    for p, f in ((b, fb), (str(fb), fb)):
+        pair = app.pair_of(p)
+        assert pair and app.path_key(pair["src"]) == app.path_key(b) and app.path_key(pair["dst"]) == app.path_key(str(f))
+        assert pair["gain"] > 1; app.COMPARE.clear()
+    assert app.pair_of(a) is None
+    os.replace(fc, out / "Gama2.flac"); app.pairs_renamed({str(fc): str(out / "Gama2.flac")}); fc = out / "Gama2.flac"
+    assert app.pair_of(c)["dst"] == str(fc)
     os.replace(fb, out / "Jiné jméno.flac")
     w.rm.revert([b]); check(w, b, before)
     assert np.array_equal(pcm(out / "Jiné jméno.flac"), pcm(b))
@@ -135,6 +150,20 @@ def main():
     w.rm.revert([d]); check(w, d, before)
     assert [f.suffix for f in out.glob("*Delta*") if f.suffix != ".kos"] == [".flac"]
     assert not any(p.lower().endswith(".mp3") for p in w.tag.paths())
+
+    # opakovaný remastering: vychází z původní skladby, výsledek je stejný a záloha jen jedna
+    h = song("Hotel", 495); raw[h] = open(h, "rb").read()
+    remaster(w, [h], "flac"); fh = next(out.glob("*Hotel*")); first = pcm(fh)
+    for _ in range(2):
+        again(w, h)
+        # liší se jen o náhodný šum při převodu na 16 bitů (dither)
+        assert np.abs(pcm(fh).astype(int) - first).max() <= 3, "opakovaný remastering z původní skladby musí dát stejný výsledek"
+    assert len(list((TMP / "zalohy").glob("Hotel*"))) == 1
+    # remastering už remasterovaného souboru: vrátit jde pořád první původní skladba
+    w.rm.files.clear(); w.rm.out.setText(str(TMP / "vystup2")); w.rm.add_paths([str(fh)]); again(w, str(fh))
+    f2 = next((TMP / "vystup2").glob("*Hotel*"))
+    assert np.array_equal(pcm(backup.original_of(backup.read_mark(str(f2)))), pcm(h))
+    assert len(list((TMP / "zalohy").glob("Hotel*"))) == 1
 
     # jiný formát výstupu: WAV -> MP3
     e = song("Echo", 770, ".wav"); raw[e] = open(e, "rb").read()
