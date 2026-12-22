@@ -22,7 +22,7 @@ def shot(n, h):
     print("SNIMEK", n, base64.b64encode(b.getvalue()).decode(), flush=True)
 exe = glob.glob("packaging/Output/*.exe")[0]
 app = subprocess.Popen([os.path.join(os.environ["ProgramFiles"], "Re-Master", "ReMaster.exe")]); time.sleep(8)
-for lang, cancel, nxt, un in (("czech", "Storno", "Dal", "Odinst"), ("english", "Cancel", "Next", "Uninstall the")):
+for lang, cancel, nxt, un in (("czech", "Zru", "Dal", "Odinst"), ("english", "Cancel", "Next", "Uninstall the")):
     p = subprocess.Popen([exe, "/LANG=" + lang]); time.sleep(5)
     h = 0
     while not h: h = u.FindWindowW("TWizardForm", None); time.sleep(0.5)
