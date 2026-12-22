@@ -408,7 +408,7 @@ class _DialogText(QObject):
             w = min(w, _DialogText.MAXBOX - x - pad - m.right())     # nejvýš tak široký jako Kontrola před vypálením
             h = m.top()
             for lb in labs:
-                lb.setContentsMargins(0, 0, pad, 0); lb.setMinimumWidth(w + pad)
+                lb.setWordWrap(True); lb.setContentsMargins(0, 0, pad, 0); lb.setMinimumWidth(w + pad)
                 h += lb.heightForWidth(w + pad) + sp
             if icon is not None and icon.isVisible():
                 h = max(h, m.top() + icon.sizeHint().height() + sp)
@@ -426,6 +426,10 @@ class _DialogText(QObject):
 
     def eventFilter(self, obj, e):
         from PySide6.QtCore import QEvent
+        if e.type() == QEvent.LayoutRequest and isinstance(obj, QMessageBox) and obj.property("wantSize") is not None:
+            # Qt by tu rozměry spočítalo znovu a vypnulo zalamování řádků – konec delší věty by se uříznul
+            obj.layout().activate()
+            return True
         if e.type() == QEvent.Resize and isinstance(obj, QMessageBox):
             want = obj.property("wantSize")             # Qt dialog občas zmenší zpět – vrátíme správnou velikost
             if want is not None and e.size() != want:
@@ -905,20 +909,30 @@ def remember_pair(src, dst, r):
 
 
 def pair_of(path):
-    """Dvojice původní / remasterovaná ke skladbě (i z minulých spuštění programu), None když některý soubor chybí."""
+    """Dvojice původní / remasterovaná ke skladbě (i z minulých spuštění programu a ke skladbě přidané ze záloh).
+    Když původní soubor na svém místě už není, vezme se jeho záloha; bez ní (nebo bez remasterovaného) None."""
     from core import backup
     pair = COMPARE.get(path_key(path))
     if pair is None:
         s = QSettings("Hudebnik", "Hudebnik")
-        src, h = path, backup.history_of(s, path)
+        src = origin = path
+        h = backup.history_of(s, origin)
+        if h is None:                                  # soubor ze složky záloh: porovnává se tahle záloha
+            origin = backup.source_of(path)
+            h = backup.history_of(s, origin) if origin else None
         if h is None:                                  # cesta je možná remasterovaný soubor
-            src = (backup.read_mark(path) or {}).get("source")
-            h = backup.history_of(s, src) if src else None
+            src = origin = (backup.read_mark(path) or {}).get("source")
+            h = backup.history_of(s, origin) if origin else None
             if h and path_key(h[1]) != path_key(path):
                 h = None
-        if h and len(h) >= 4 and path_key((backup.read_mark(h[1]) or {}).get("source")) == path_key(src):
+        if h and len(h) >= 4 and path_key((backup.read_mark(h[1]) or {}).get("source")) == path_key(origin):
             pair = dict(src=src, dst=h[1], lead=h[2] or 0.0, gain=h[3])
             COMPARE[path_key(src)] = COMPARE[path_key(h[1])] = pair
+    if pair and not os.path.isfile(pair["src"]):
+        spare = backup.original_of(backup.read_mark(pair["dst"]))
+        if spare:
+            pair = dict(pair, src=spare)
+            COMPARE[path_key(spare)] = COMPARE[path_key(pair["dst"])] = pair
     if pair and os.path.isfile(pair["src"]) and os.path.isfile(pair["dst"]):
         return pair
     return None
@@ -1031,6 +1045,8 @@ class PlayerDialog(QWidget):
             cls._inst = cls(parent.window() if parent else None)
         keys = [path_key(p) for p in list_paths(parent)]    # seznam pro předchozí / další skladbu
         cls._inst.source = parent
+        if QSettings("Hudebnik", "Hudebnik").value("player/version_keep", "true") != "true":
+            QSettings("Hudebnik", "Hudebnik").setValue("player/version", "orig")     # otevření začíná původní verzí
         cls._inst.row = keys.index(path_key(path)) if path_key(path) in keys else None
         cls._inst.load(cls._inst._version(path))
         if first:
@@ -1226,7 +1242,8 @@ class PlayerDialog(QWidget):
 
     @staticmethod
     def _version(path):
-        """Verze skladby podle naposledy zvolené volby Původní / Remasterovaná (pamatuje se i po zavření programu).
+        """Verze skladby podle naposledy zvolené volby Původní / Remasterovaná (pamatuje se i po zavření programu,
+        nebo jen do nového otevření přehrávače – podle Nastavení → Přehrávač).
         Platí pro původní skladbu v seznamu; remasterovaný soubor v seznamu se přehraje vždy sám."""
         if QSettings("Hudebnik", "Hudebnik").value("player/version", "orig") != "rm":
             return path
@@ -1291,6 +1308,9 @@ class PlayerDialog(QWidget):
 
     def _switch(self, i):
         """Přepnutí Původní / Remasterovaná na stejném místě skladby (u původní se přičte oříznuté ticho)."""
+        if self.pair:
+            self.pair = pair_of(self.path)       # soubor mohl mezitím zmizet; místo původní skladby pak hraje její záloha
+            self.cmp_w.setVisible(self.pair is not None)
         if not self.pair:
             return
         QSettings("Hudebnik", "Hudebnik").setValue("player/version", "rm" if i == 1 else "orig")
@@ -2226,7 +2246,8 @@ class RemasterTab(QWidget):
                         kept = self._revert_file(f, orig)
                     else:
                         QFile.moveToTrash(f)
-                    COMPARE.pop(path_key(f), None)
+                    for k in [k for k, v in COMPARE.items() if path_key(v["dst"]) == path_key(f)]:
+                        del COMPARE[k]
                     if path_key(f) == path_key(p):
                         row_new = kept
                     elif kept != f:                  # soubor zmizel i pro další záložky, místo něj je původní skladba
@@ -2530,6 +2551,7 @@ class RemasterTab(QWidget):
         def job():
             from core.remaster import remaster_file
             from core import backup
+            bk_run = backup.run_name(bk_dir) if bk_dir else ""    # každé spuštění má ve složce záloh vlastní podsložku
             os.makedirs(out, exist_ok=True)
             done = 0
             for i, f in enumerate(files, 1):
@@ -2548,7 +2570,7 @@ class RemasterTab(QWidget):
                     bk = (mark or {}).get("backup") or None
                     if bk_dir and not (bk and os.path.isfile(bk)):
                         try:
-                            bk = backup.make_backup(first or f, bk_dir)
+                            bk = backup.make_backup(first or f, bk_dir, bk_run)
                         except OSError as e:
                             bus.log.emit("rm", tr("{name}: zálohu se nepodařilo vytvořit – {e}", name=name, e=e))
                     orig_src = (mark or {}).get("source") or f

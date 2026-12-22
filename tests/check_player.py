@@ -92,6 +92,10 @@ def main():
     app.PlayerDialog.open(a, w.rm); assert here(a2)
     pl._switch(0); pl.step(1); assert here(b), "stejně tak volba Původní"
 
+    # vypnuté pamatování: otevření přehrávače začíná původní verzí, další skladby jdou podle přepínače
+    pl._switch(1); s.setValue("player/version_keep", "false"); app.PlayerDialog.open(a, w.rm); assert here(a)
+    pl._switch(1); pl.step(1); assert here(b2)
+
     # seznamy ostatních záložek
     w.tag.add_paths([a, c]); app.PlayerDialog.open(a, w.tag); pl.step(1); assert here(c)
     QTest.qWait(500)                    # průběh skladby se kreslí na pozadí

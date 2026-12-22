@@ -151,6 +151,15 @@ def main():
     assert [f.suffix for f in out.glob("*Delta*") if f.suffix != ".kos"] == [".flac"]
     assert not any(p.lower().endswith(".mp3") for p in w.tag.paths())
 
+    # záloha přidaná do seznamu: přehrávač k ní najde remasterovanou verzi; chybí-li původní soubor, hraje záloha
+    k = song("Kilo", 610); remaster(w, [k], "flac"); fk = next(out.glob("*Kilo*"))
+    zk = next((TMP / "zalohy").glob("*/Kilo.flac")); app.COMPARE.clear()
+    pair = app.pair_of(str(zk))
+    assert pair and pair["src"] == str(zk) and app.path_key(pair["dst"]) == app.path_key(str(fk))
+    app.COMPARE.clear(); os.replace(k, k + ".pryc")
+    assert app.path_key(app.pair_of(str(fk))["src"]) == app.path_key(str(zk))
+    os.replace(k + ".pryc", k)
+
     # opakovaný remastering: vychází z původní skladby, výsledek je stejný a záloha jen jedna
     h = song("Hotel", 495); raw[h] = open(h, "rb").read()
     remaster(w, [h], "flac"); fh = next(out.glob("*Hotel*")); first = pcm(fh)
@@ -158,12 +167,13 @@ def main():
         again(w, h)
         # liší se jen o náhodný šum při převodu na 16 bitů (dither)
         assert np.abs(pcm(fh).astype(int) - first).max() <= 3, "opakovaný remastering z původní skladby musí dát stejný výsledek"
-    assert len(list((TMP / "zalohy").glob("Hotel*"))) == 1
+    zal = lambda: sorted((TMP / "zalohy").glob("*/Hotel*"))
+    assert [z.name for z in zal()] == ["Hotel.flac"] * 3, zal()      # každé spuštění má vlastní podsložku
     # remastering už remasterovaného souboru: vrátit jde pořád první původní skladba
     w.rm.files.clear(); w.rm.out.setText(str(TMP / "vystup2")); w.rm.add_paths([str(fh)]); again(w, str(fh))
     f2 = next((TMP / "vystup2").glob("*Hotel*"))
     assert np.array_equal(pcm(backup.original_of(backup.read_mark(str(f2)))), pcm(h))
-    assert len(list((TMP / "zalohy").glob("Hotel*"))) == 1
+    assert len(zal()) == 3
 
     # jiný formát výstupu: WAV -> MP3
     e = song("Echo", 770, ".wav"); raw[e] = open(e, "rb").read()
@@ -177,6 +187,9 @@ def main():
     os.remove(next(out.glob("*Golf*")))
     assert not w.rm._remastered_files(g)
     assert not warned, warned
+    assert backup.usage(str(TMP / "zalohy"))[0] > 5
+    backup.delete_backups(str(TMP / "zalohy"))
+    assert backup.usage(str(TMP / "zalohy")) == (0, 0) and not [x for x in (TMP / "zalohy").iterdir() if x.is_dir()]
     for p, data in raw.items():
         assert open(p, "rb").read() == data, f"původní soubor {p} se nesmí změnit"
     w._quitting = True; w.close()

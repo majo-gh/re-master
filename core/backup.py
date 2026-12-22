@@ -137,27 +137,39 @@ def _save(folder, items):
         pass
 
 
-def make_backup(src, folder):
-    """Zkopíruje původní skladbu do složky záloh (pod nezaměnitelným názvem). Vrací cestu zálohy.
-    Stejnou zálohu (opakovaný remastering téže skladby) nevytváří podruhé, jen jí obnoví datum."""
-    import filecmp
+def run_name(root):
+    """Název podsložky záloh pro jedno spuštění remasteringu: datum a čas („2026-12-23 00-08-15“)."""
+    base = name = datetime.datetime.now().strftime("%Y-%m-%d %H-%M-%S")
+    i = 2
+    while os.path.exists(os.path.join(root, name)):
+        name = f"{base} ({i})"; i += 1
+    return name
+
+
+def make_backup(src, root, run=""):
+    """Zkopíruje původní skladbu do složky záloh, do podsložky `run` (viz run_name). Vrací cestu zálohy."""
+    folder = os.path.join(root, run) if run else root
     os.makedirs(folder, exist_ok=True)
-    items = _load(folder)
-    for it in items:
-        old = os.path.join(folder, it.get("file", ""))
-        if _key(it.get("source")) == _key(src) and os.path.isfile(old) and filecmp.cmp(src, old, shallow=False):
-            it["date"] = datetime.datetime.now().isoformat(timespec="seconds")
-            _save(folder, items)
-            return old
+    items = _load(root)
     name = os.path.basename(src)
     stem, ext = os.path.splitext(name)
     dst, i = os.path.join(folder, name), 2
     while os.path.exists(dst):
         dst = os.path.join(folder, f"{stem} ({i}){ext}"); i += 1
     shutil.copyfile(src, dst)
-    items.append(dict(file=os.path.basename(dst), source=src, date=datetime.datetime.now().isoformat(timespec="seconds")))
-    _save(folder, items)
+    items.append(dict(file=os.path.relpath(dst, root), source=src, date=datetime.datetime.now().isoformat(timespec="seconds")))
+    _save(root, items)
     return dst
+
+
+def source_of(path):
+    """Původní umístění skladby, jejíž záloha je soubor `path` (None = není to záloha z této aplikace)."""
+    d = os.path.dirname(path)
+    for root in (d, os.path.dirname(d)):              # starší zálohy leží přímo ve složce, nové v podsložce
+        for it in _load(root):
+            if _key(os.path.join(root, it.get("file", ""))) == _key(path):
+                return it.get("source")
+    return None
 
 
 def usage(folder):
@@ -190,6 +202,9 @@ def delete_backups(folder, older_than_days=None):
             if os.path.isfile(p):
                 os.remove(p)
             n += 1
+            sub = os.path.dirname(p)
+            if _key(sub) != _key(folder) and os.path.isdir(sub) and not os.listdir(sub):
+                os.rmdir(sub)                          # prázdná podsložka s datem
         except OSError:
             keep.append(it)
     _save(folder, keep)
