@@ -26,8 +26,8 @@ class DownloadDialog(QDialog):
         self.head = QLabel(); lay.addWidget(self.head)
         self.bar = ui.ProgressBar(); self.bar.setRange(0, 100); lay.addWidget(self.bar)
         self.info = QLabel(" "); self.info.setStyleSheet(GREY); lay.addWidget(self.info)
-        note = QLabel(tr("Po stažení se program zavře, aktualizuje a znovu spustí.")); note.setWordWrap(True)
-        lay.addWidget(note); lay.addSpacing(6)
+        self.note = QLabel(tr("Po stažení se program zavře, aktualizuje a znovu spustí.")); self.note.setWordWrap(True)
+        lay.addWidget(self.note); lay.addSpacing(6)
         btns = QHBoxLayout(); btns.addStretch(1)
         self.hide_btn = QPushButton(tr("Pokračovat na pozadí")); self.hide_btn.setDefault(True)
         self.hide_btn.clicked.connect(self.close)
@@ -37,7 +37,8 @@ class DownloadDialog(QDialog):
     def show_state(self, version, got, total, left, installing):
         self.head.setText("<b>" + (tr("Spouštím instalaci verze {v}…", v=version) if installing
                                    else tr("Stahuji Re-Master {v}…", v=version)) + "</b>")
-        self.cancel_btn.setEnabled(not installing)
+        for w in (self.note, self.hide_btn, self.cancel_btn):
+            w.setVisible(not installing)
         self.bar.setValue(int(got * 100 / total) if total else 0)
         if installing:
             self.info.setText(tr("Pokud se Windows zeptá, instalaci povolte."))
@@ -91,7 +92,7 @@ class Updater(QObject):
         box = QMessageBox(QApplication.activeModalWidget() or m)
         box.setWindowTitle(tr("Aktualizace"))
         if icon is None:
-            box.setIcon(QMessageBox.Critical)
+            box.setIcon(QMessageBox.Warning)
         else:
             box.setIconPixmap(icon)
         box.setText(text)
