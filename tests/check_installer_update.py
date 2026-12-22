@@ -25,6 +25,7 @@ from core import updates  # noqa: E402
 DIR = os.path.join(os.environ["ProgramFiles"], "Re-Master")
 EXE = os.path.join(DIR, "ReMaster.exe")
 SHOTS = ROOT / "update-shots"
+LOG = os.path.join(tempfile.gettempdir(), "aktualizace.txt")
 
 
 def running():
@@ -36,6 +37,7 @@ def until(cond, what, sec):
     while not cond():
         if time.time() > end:
             shot("chyba")
+            details()
             sys.exit("Nestalo se včas: " + what)
         time.sleep(0.2)
     print("ok:", what, flush=True)
@@ -47,6 +49,18 @@ def shot(name):
         ImageGrab.grab().save(SHOTS / f"{name}.png")
     except OSError as e:
         print("Snímek obrazovky nejde:", e)
+
+
+def details():
+    """Po chybě: co běží, konec záznamu instalátoru a protokoly programu."""
+    for p in psutil.process_iter(["pid", "ppid", "name", "create_time"]):
+        if "master" in (p.info["name"] or "").lower():
+            print("PROCES", p.info)
+    logs = [LOG, *glob.glob(os.path.join(DIR, "logs", "*")), *glob.glob(os.path.join(os.environ["LOCALAPPDATA"], "Re-Master", "logs", "*"))]
+    for f in logs:
+        if os.path.exists(f):
+            print("=====", f)
+            print("\n".join(open(f, encoding="utf-8", errors="replace").read().splitlines()[-60:]))
 
 
 def shots_to_log():
@@ -73,11 +87,11 @@ def main():
     d = tempfile.mkdtemp()
     path = os.path.join(d, "ReMaster-Setup.exe")
     shutil.copy(setup, path)
-    proc = updates.install(path, "cs")
+    proc = updates.install(path, "cs", LOG)
     until(lambda: updates.install_started(path), "instalátor má oprávnění a čeká", 60)
     time.sleep(3)
     assert proc.poll() is None and open(mark, "rb").read() == b"stara verze", "instalátor nepočkal na zavření programu"
-    old = {p.pid for p in running()}
+    killed = time.time()
     for p in running():
         p.kill()
     for i in range(8):
@@ -86,7 +100,7 @@ def main():
     until(lambda: proc.poll() is not None, "instalátor skončil", 240)
     assert proc.returncode == 0, proc.returncode
     assert open(mark, "rb").read() == good, "soubory se nepřepsaly"
-    until(lambda: any(p.pid not in old for p in running()), "nová verze se sama spustila", 30)
+    until(lambda: any(p.create_time() > killed for p in running()), "nová verze se sama spustila", 30)
     time.sleep(8)
     assert running(), "nová verze hned skončila"
     shot("3-po-aktualizaci")

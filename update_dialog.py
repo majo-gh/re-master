@@ -1,11 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Aktualizace programu: stažení nové verze s průběhem, spuštění instalátoru a potvrzení po instalaci."""
+import os
 import threading
 
 from PySide6.QtCore import QObject, Qt, QTimer, Signal
 from PySide6.QtWidgets import QApplication, QDialog, QHBoxLayout, QLabel, QMessageBox, QPushButton, QVBoxLayout
 
-from core import i18n, updates
+from core import crashlog, i18n, updates
 from core.i18n import tr
 
 GREY = "color: #888780;"
@@ -225,7 +226,7 @@ class Updater(QObject):
         self.state = "install"
         self.last = (1, 1, None)
         try:
-            self.proc = updates.install(self.path, i18n.LANG)
+            self.proc = updates.install(self.path, i18n.LANG, os.path.join(crashlog.log_dir(), "aktualizace.txt"))
         except OSError:                                  # spuštění zakázal systém (např. Smart App Control)
             self._not_allowed(); return
         self.show()

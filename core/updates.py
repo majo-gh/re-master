@@ -99,14 +99,15 @@ def download(info, progress=None, cancelled=None, timeout=30):
         raise
 
 
-def install(path, lang):
+def install(path, lang, log=None):
     """Spustí stažený instalátor (jen okno s průběhem) a vrátí jeho proces.
     O oprávnění požádá Windows až sám instalátor; když ho dostane, vytvoří vedle sebe soubor „.started“
     a počká, než se program zavře. Bez oprávnění proces skončí a program běží dál."""
     env = {k: v for k, v in os.environ.items() if not k.startswith(("_PYI", "_MEI"))}   # jinak by je zdědila nová verze
-    return subprocess.Popen([path, "/SILENT", "/NORESTART", "/UPDATE=1",
-                             "/LANG=" + ("czech" if lang in ("cs", "sk") else "english")],
-                            cwd=os.path.dirname(path), env=env)
+    args = [path, "/SILENT", "/NORESTART", "/UPDATE=1", "/LANG=" + ("czech" if lang in ("cs", "sk") else "english")]
+    if log:
+        args.append("/LOG=" + log)               # podrobný průběh instalace pro hledání chyb
+    return subprocess.Popen(args, cwd=os.path.dirname(path), env=env)
 
 
 def install_started(path):

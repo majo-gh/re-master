@@ -122,7 +122,7 @@ def main():
     up = update_dialog.Updater.get()
     started = []
 
-    def fake_install(path, lang):
+    def fake_install(path, lang, log=None):
         started.append(path); Proc.code = None
         return Proc()
     updates.install = fake_install
