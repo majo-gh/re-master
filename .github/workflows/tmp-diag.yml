@@ -5,7 +5,10 @@ on:
 jobs:
   d:
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 14
+    strategy:
+      fail-fast: false
+      matrix: {mode: [plain, hpa, only]}
     env: {QT_QPA_PLATFORM: offscreen, PYTHONIOENCODING: utf-8}
     steps:
       - uses: actions/checkout@v5
@@ -15,11 +18,15 @@ jobs:
       - shell: bash
         run: |
           set +e
-          for i in 1 2 3 4 5 6; do echo "=== $i"; python -X faulthandler - <<'P'
-          import subprocess, sys
-          r = subprocess.run([sys.executable, "-X", "faulthandler", "tests/check_files.py"], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
-          t = [l for l in r.stdout.decode("utf-8", "replace").splitlines() if "QSound" not in l and "propagate" not in l]
-          print("KOD", hex(r.returncode & 0xffffffff)); print("\n".join(t[-45:]))
+          K="/c/Program Files (x86)/Windows Kits/10/Debuggers/x64"; ls "$K" | grep -i "cdb\|gflags"
+          PY=$(python -c "import sys;print(sys.executable)")
+          if [ "${{ matrix.mode }}" = hpa ]; then MSYS_NO_PATHCONV=1 "$K/gflags.exe" /p /enable python.exe /full; fi
+          if [ "${{ matrix.mode }}" = only ]; then python - <<'P'
+          p="tests/check_files.py"; s=open(p,encoding="utf-8").read()
+          s=s.replace("for t in (test_output, test_reference, test_same_track, test_lists, test_sync, test_tags)","for t in (test_sync,)*6"); open(p,"w",encoding="utf-8").write(s)
           P
-          done
+          fi
+          for i in 1 2 3; do echo "=== $i"
+          MSYS_NO_PATHCONV=1 timeout 200 "$K/cdb.exe" -G -c ".symfix; g; .echo STACK; .lastevent; k 45; ~*k 12; q" "$PY" tests/check_files.py > o.txt 2>&1
+          grep "  ok  \|v po" o.txt; sed -n '/^STACK/,$p' o.txt | head -130; done
           exit 0
