@@ -65,6 +65,7 @@ class Recorder:
         # hlídání, jestli z aplikace opravdu přichází zvuk (viz _watch_sound)
         self.pid = None
         self._sound_at = None         # kdy naposledy přišel zvuk ze současného procesu (None = ještě ne)
+        self._title_at = 0.0          # kdy začala hrát současná skladba
         self._playing_since = None    # od kdy aplikace hlásí hrající skladbu
         self._blocks = 0
         self._life = threading.Lock()  # spuštění a zastavení se nesmí překrývat
@@ -222,6 +223,7 @@ class Recorder:
         return now_playing(self.app if self.source == "app" else None)
 
     def _set_current(self, now):
+        self._title_at = time.monotonic()
         playing = bool(now) and now != spotify_title.AD
         if not playing:
             self._playing_since = None
@@ -234,27 +236,29 @@ class Recorder:
         její proces, nebo se mezitím znovu spustila), přejde na správný proces; když to nepomůže, upozorní."""
         from .winproc import find_app
         tried, checked, warned = {self.pid}, 0.0, False
+        elsewhere = False                      # aplikace na tomto počítači nic nepřehrává (hraje na jiném zařízení)
         while not self.stop_evt.wait(0.5):
-            since, now = self._playing_since, time.monotonic()
-            if since is None or now - since < 1.5 or now - checked < (30 if warned else 3):
+            since, sound, now = self._playing_since, self._sound_at, time.monotonic()
+            if since is None:
                 continue
-            if self._sound_at is not None:
-                tried, warned = {self.pid}, False
-                if now - max(self._sound_at, since) < 5:
-                    continue
+            if sound is not None and now - max(sound, since) < 5:
+                tried, warned, elsewhere = {self.pid}, False, False
+                continue
+            if elsewhere and now - self._title_at > 1.5:
+                self.q.put(("partial", self._key(self.current)))         # začátek skladby se nenahrál
+            if now - since < 1.5 or now - checked < (30 if warned else 3):
+                continue
             checked = now
             try:
                 roots, playing, info = find_app(self._app_exe())
-                if self._sound_at is not None and self.pid in roots:
-                    continue                   # aplikace běží dál, jen je v hudbě ticho
+                elsewhere = playing is not None and not playing and self.pid in roots
+                if sound is not None and self.pid in roots and not elsewhere:
+                    continue                   # aplikace hraje dál, jen je v hudbě ticho
                 self.diag.add(f"z procesu {self.pid} nejde zvuk (bloků: {self._blocks}); {info}")
-                if playing is not None and not playing and self.pid in roots:
-                    # na tomto počítači aplikace nic nepřehrává – hraje nejspíš na jiném zařízení (Spotify Connect)
-                    if now - since >= 6:
-                        self.q.put(("partial", self._key(self.current)))     # začátek skladby se nenahrál
-                        if not warned:
-                            warned = True
-                            self.log(WARN + self._no_sound_text())
+                if elsewhere:                  # nejspíš Spotify Connect: jiný proces tu nepomůže
+                    if now - since >= 6 and not warned:
+                        warned = True
+                        self.log(WARN + self._no_sound_text())
                     continue
                 late = now - since >= 6        # tak dlouhé ticho na začátku skladby už není obvyklé
                 new = next((p for p in playing or [] if p not in tried), None)

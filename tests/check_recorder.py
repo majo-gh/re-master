@@ -6,7 +6,7 @@
   * aplikace hraje na jiném zařízení -> upozornění, neúplná skladba se neuloží,
   * dlouhé ticho uprostřed skladby -> zdroj zvuku se nemění,
   * zastavení ještě během spouštění.
-Scénáře běží souběžně v reálném čase (asi 25 s). Spuštění: python tests/check_recorder.py
+Scénáře běží souběžně v reálném čase (asi 40 s). Spuštění: python tests/check_recorder.py
 """
 import os
 import pathlib
@@ -58,7 +58,8 @@ class FakeCapture:
 
 def find_app(exe):
     s = SCENE[exe]
-    return s["roots"], [p for p in s["playing"]], "zkouška"
+    playing = s["playing"](time.monotonic() - s["t0"]) if callable(s["playing"]) else s["playing"]
+    return s["roots"], playing, "zkouška"
 
 
 def run(name, roots, playing, sound, titles, length, quiet=()):
@@ -93,6 +94,16 @@ def other_device():
     assert files == ["01. B - X.flac"], (files, log)
 
 
+def moved_away():
+    # B hraje na tomto počítači jen začátkem, pak jinde; na počítač se vrátí až uprostřed D
+    files, log, opened = run("f.exe", [9], lambda t: [] if 11 <= t < 27 else [9], {9},
+                             [(0, None), (0.5, ("X", "A")), (7, ("X", "B")), (18, ("X", "C")), (23, ("X", "D")), (32, ("X", "E"))],
+                             37, quiet=((11, 27),))
+    assert opened == [9], opened
+    assert sum("nepřichází" in m for m in log) == 1, log
+    assert files == ["01. A - X.flac"], (files, log)
+
+
 def quiet_part():
     files, log, opened = run("c.exe", [5, 6], [5], {5}, [(0, None), (0.5, ("X", "A")), (15, ("X", "B"))], 20, quiet=((3, 12),))
     assert opened == [5], opened
@@ -116,7 +127,7 @@ def main():
             fn(); print(f"  ok   {fn.__name__}")
         except Exception as e:  # noqa: BLE001
             failed.append(fn.__name__); print(f"  FAIL {fn.__name__}: {type(e).__name__} {e}")
-    ts = [threading.Thread(target=job, args=(f,)) for f in (wrong_process, no_sound, other_device, quiet_part, stopped_early)]
+    ts = [threading.Thread(target=job, args=(f,)) for f in (wrong_process, no_sound, other_device, moved_away, quiet_part, stopped_early)]
     for t in ts:
         t.start()
     for t in ts:
