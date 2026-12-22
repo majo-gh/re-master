@@ -73,8 +73,12 @@ def main():
     QTest.keyClick(pl.vol, Qt.Key_Up); assert here(a) and pl.vol.value() == v
 
     # smazaný soubor se přeskočí, odebraná skladba neudělá skok o dvě
-    os.remove(b); pl._step_ui(); pl.step(1); assert here(c)
-    song("2 Beta"); pl.step(-1); assert here(b)
+    # (jen „jako“ smazaný – otevřený soubor by Windows smazat nedovolily)
+    isfile = os.path.isfile
+    os.path.isfile = lambda p: isfile(p) and app.path_key(p) != app.path_key(b)
+    pl.step(1); assert here(c)
+    os.path.isfile = isfile
+    pl.step(-1); assert here(b)
     w.rm.forget([b]); pl.step(1); assert here(c)
 
     # posloucháním remasterované verze se jde na remasterovanou verzi sousední skladby
