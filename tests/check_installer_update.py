@@ -102,11 +102,14 @@ def main():
     print("původní proces:", [p.pid for p in running()])
     for p in running():
         p.kill()
+    print("program zavřen", time.strftime("%H:%M:%S"))
     seen, i = 0, 0
     while proc.poll() is None and i < 240:
         time.sleep(1); i += 1
         if window_visible("Aktualizace Re-Master audio"):
             seen += 1
+            if seen == 1:
+                print("okno vidět", time.strftime("%H:%M:%S"))
             if seen in (1, 6):
                 shot(f"2-prubeh-{seen}")
     print(f"okno s průběhem bylo vidět {seen} s z {i} s")
