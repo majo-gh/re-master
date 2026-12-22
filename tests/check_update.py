@@ -168,9 +168,11 @@ def main():
     until(lambda: seen, "potvrzení")
     assert not TempSettings().value("upd/from", "")
     print("Aktualizace v pořádku.")
-    sys.stdout.flush()
     w.watcher.stop_evt.set()
-    os._exit(0)
+    w._quitting = True
+    w.close()
+    until(lambda: not w.isVisible(), "zavření okna")
+    server.shutdown()
 
 
 if __name__ == "__main__":

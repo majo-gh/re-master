@@ -4,7 +4,9 @@
 Nainstaluje Re-Master, spustí ho a pak ho zaktualizuje stejným příkazem jako program sám.
 Ověří, že instalátor počká na zavření programu, přepíše soubory a program znovu spustí.
 """
+import base64
 import glob
+import io
 import os
 import pathlib
 import shutil
@@ -14,7 +16,7 @@ import tempfile
 import time
 
 import psutil
-from PIL import ImageGrab
+from PIL import Image, ImageGrab
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -45,6 +47,16 @@ def shot(name):
         ImageGrab.grab().save(SHOTS / f"{name}.png")
     except OSError as e:
         print("Snímek obrazovky nejde:", e)
+
+
+def shots_to_log():
+    """Zmenšené snímky do výpisu sestavení (u ručně spuštěného), ať jdou zkontrolovat bez stahování."""
+    for name in ("1-pred-aktualizaci", "2-prubeh-0", "2-prubeh-3", "3-po-aktualizaci"):
+        f = SHOTS / f"{name}.png"
+        if f.exists():
+            buf = io.BytesIO()
+            Image.open(f).convert("RGB").save(buf, "JPEG", quality=60)
+            print(f"SNIMEK {name} " + base64.b64encode(buf.getvalue()).decode(), flush=True)
 
 
 def main():
@@ -80,6 +92,8 @@ def main():
     shot("3-po-aktualizaci")
     for p in running():
         p.kill()
+    if os.environ.get("SHOTS_TO_LOG") == "true":
+        shots_to_log()
     print("Aktualizace přes instalátor v pořádku.")
 
 

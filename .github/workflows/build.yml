@@ -78,6 +78,7 @@ jobs:
         timeout-minutes: 10
         env:
           PYTHONIOENCODING: utf-8
+          SHOTS_TO_LOG: ${{ github.event_name == 'workflow_dispatch' }}
         run: |
           pip install pillow
           python tests/check_installer_update.py
