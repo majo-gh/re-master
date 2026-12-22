@@ -26,7 +26,7 @@ jobs:
           python -m pip install ruff
           ruff check --output-format github .
       - name: Syntaxe všech souborů
-        run: python -m compileall -q app.py banner.py desk_widget.py report_dialog.py settings_dialog.py core packaging/tools
+        run: python -m compileall -q app.py banner.py desk_widget.py report_dialog.py settings_dialog.py update_dialog.py core packaging/tools
 
   test:
     name: Zkouška spuštění (Windows)
@@ -54,6 +54,8 @@ jobs:
         run: python tests/check_recorder.py
       - name: Hlášení o chybě
         run: python tests/check_report.py
+      - name: Aktualizace (stažení, čekání, zavření programu)
+        run: python tests/check_update.py
       - name: Procesy a zvuk Windows
         run: python tests/check_windows_audio.py
       - name: Spuštění hlavního okna (všechny jazyky a vzhledy)

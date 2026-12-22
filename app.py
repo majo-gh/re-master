@@ -18,7 +18,7 @@ from PySide6.QtWidgets import (
 from core.audio_utils import fmt_time
 from core.i18n import tr, set_lang, help_text, WARN, no_orphans
 
-VERSION = "2.07"
+VERSION = "2.08"
 
 AUDIO_EXT = (".flac", ".wav", ".mp3", ".ogg", ".m4a", ".aiff", ".aif")
 
@@ -5802,7 +5802,7 @@ class Main(QMainWindow):
         apply_theme(QApplication.instance(), self.theme, self.accent_name)
         load_meter_prefs(self.settings)
         self.bus = Bus()
-        self.header = Header(self.show_settings, lambda: self.check_updates(manual=True), self.show_about, self.show_widget, self.show_report)
+        self.header = Header(lambda: self.show_settings(), lambda: self.check_updates(manual=True), self.show_about, self.show_widget, self.show_report)
         self.header.set_icons_only(self.settings.value("ui/icons_only", "false") == "true")
         self.header.set_theme(self.theme, self.accent_name)
         self.banner = Banner(self.theme, self.accent_name)
@@ -5877,6 +5877,8 @@ class Main(QMainWindow):
         self.bus.notify.connect(self.notify)
         self.bus.update.connect(self.on_update)
         from PySide6.QtCore import QTimer
+        from update_dialog import Updater
+        QTimer.singleShot(800, Updater.get().after_start)
         QTimer.singleShot(3000, self.check_updates)
         self.register_hotkeys()
         self.watcher = MediaWatcher(self.cd, self.bus)
@@ -5991,6 +5993,11 @@ class Main(QMainWindow):
     def check_updates(self, manual=False):
         """Kontrola nové verze na pozadí; automaticky jen jednou za zvolený interval."""
         import time
+        from update_dialog import Updater
+        if Updater.get().running:               # nová verze se už stahuje nebo čeká na instalaci
+            if manual:
+                Updater.get().show()
+            return
         days = int(self.settings.value("upd/days", 7))
         last = float(self.settings.value("upd/last", 0) or 0)
         if not manual and (days == 0 or time.time() - last < days * 86400):
@@ -6064,14 +6071,25 @@ class Main(QMainWindow):
                 QMessageBox.warning(self, tr("Aktualizace"), tr("Novou verzi se nepodařilo zjistit. Zkontrolujte připojení k internetu."))
             return
         if r.get("newer"):
+            from update_dialog import Updater
+            if Updater.get().running:
+                return
+            auto = bool(r.get("sha256")) and sys.platform == "win32"     # jinak jen odkaz ke stažení
             box = QMessageBox(self)
             box.setIconPixmap(self.new_badge_pixmap())
             box.setWindowTitle(tr("Aktualizace"))
-            box.setText(tr("Ke stažení je k dispozici nová verze aplikace Re-Master {v}.\nVaše nainstalovaná verze je {cur}.", v=r["latest"], cur=VERSION))
-            dl = box.addButton(tr("Stáhnout"), QMessageBox.AcceptRole)
+            text = tr("Ke stažení je k dispozici nová verze aplikace Re-Master {v}.\nVaše nainstalovaná verze je {cur}.", v=r["latest"], cur=VERSION)
+            if auto:
+                text += "\n\n" + tr("Chcete ji stáhnout a nainstalovat?\nNastavení a seznamy skladeb zůstanou zachované.")
+            box.setText(text)
+            dl = box.addButton(tr("Stáhnout a nainstalovat") if auto else tr("Stáhnout"), QMessageBox.AcceptRole)
             box.addButton(tr("Později"), QMessageBox.RejectRole)
             box.exec()
-            if box.clickedButton() is dl:
+            if box.clickedButton() is not dl:
+                return
+            if auto:
+                Updater.get().start(r)
+            else:
                 QDesktopServices.openUrl(QUrl(r["url"]))
         elif r.get("manual"):
             box = QMessageBox(self)
@@ -6081,9 +6099,15 @@ class Main(QMainWindow):
             box.addButton("OK", QMessageBox.AcceptRole)
             box.exec()
 
-    def show_settings(self):
+    def show_settings(self, page=None):
+        """Nastavení; page = český název záložky, která se má rovnou otevřít."""
         from settings_dialog import SettingsDialog
-        SettingsDialog(self).exec()
+        d = SettingsDialog(self)
+        if page:
+            for i in range(d.tabs.count()):
+                if d.tabs.tabText(i) == tr(page):
+                    d.tabs.setCurrentIndex(i)
+        d.exec()
         self.register_hotkeys()
 
     def show_report(self):

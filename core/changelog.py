@@ -6,6 +6,10 @@ protože si je uživatel může změnit.
 """
 
 CHANGES = {
+    "2.08": [
+        "Novou verzi program po odsouhlasení sám stáhne, nainstaluje a znovu se spustí.",
+        "Instalace nové verze počká, až skončí záznam, remastering nebo vypalování.",
+    ],
     "2.07": [
         "Hlášení o chybě jde odeslat přímo z programu, uložené protokoly se přiloží samy.",
         "Záznam upozorní, když Spotify hraje na jiném zařízení než na tomto počítači.",
