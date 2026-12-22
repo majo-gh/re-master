@@ -112,6 +112,9 @@ def main():
     print(f"okno s průběhem bylo vidět {seen} s z {i} s")
     until(lambda: proc.poll() is not None, "instalátor skončil", 240)
     assert proc.returncode == 0, proc.returncode
+    print("ZAZNAM INSTALATORU")
+    print("\n".join(x for x in open(LOG, encoding="utf-8", errors="replace").read().splitlines()
+                    if "Dest filename" not in x and "file" not in x.lower().split("   ")[-1][:40])[:9000])
     if not seen:
         details()
         sys.exit("Okno s průběhem se neukázalo.")
