@@ -43,6 +43,13 @@ def until(cond, what, sec):
     print("ok:", what, flush=True)
 
 
+def window_visible(title):
+    import ctypes
+    u = ctypes.windll.user32
+    h = u.FindWindowW(None, title)
+    return bool(h and u.IsWindowVisible(h))
+
+
 def shot(name):
     SHOTS.mkdir(exist_ok=True)
     try:
@@ -65,7 +72,7 @@ def details():
 
 def shots_to_log():
     """Zmenšené snímky do výpisu sestavení (u ručně spuštěného), ať jdou zkontrolovat bez stahování."""
-    for name in ("1-pred-aktualizaci", "2-prubeh-0", "2-prubeh-3", "3-po-aktualizaci"):
+    for name in ("1-pred-aktualizaci", "2-prubeh-1", "2-prubeh-6", "3-po-aktualizaci"):
         f = SHOTS / f"{name}.png"
         if f.exists():
             buf = io.BytesIO()
@@ -95,11 +102,19 @@ def main():
     print("původní proces:", [p.pid for p in running()])
     for p in running():
         p.kill()
-    for i in range(8):
-        time.sleep(1)
-        shot(f"2-prubeh-{i}")
+    seen, i = 0, 0
+    while proc.poll() is None and i < 240:
+        time.sleep(1); i += 1
+        if window_visible("Aktualizace Re-Master audio"):
+            seen += 1
+            if seen in (1, 6):
+                shot(f"2-prubeh-{seen}")
+    print(f"okno s průběhem bylo vidět {seen} s z {i} s")
     until(lambda: proc.poll() is not None, "instalátor skončil", 240)
     assert proc.returncode == 0, proc.returncode
+    if not seen:
+        details()
+        sys.exit("Okno s průběhem se neukázalo.")
     assert open(mark, "rb").read() == good, "soubory se nepřepsaly"
     until(lambda: any(p.create_time() > killed for p in running()), "nová verze se sama spustila", 30)
     print("nový proces:", [p.pid for p in running()])
