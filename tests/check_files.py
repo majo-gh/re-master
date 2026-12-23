@@ -186,8 +186,8 @@ def main():
             traceback.print_exc(file=sys.stdout); sys.stdout.flush()
             os._exit(1)
         print("  ok  ", t.__doc__.split(";")[0].split("\n")[0], flush=True)
+    w._quitting = True; w.close()
     print("Práce se soubory: v pořádku", flush=True)
-    os._exit(0)
 
 
 if __name__ == "__main__":

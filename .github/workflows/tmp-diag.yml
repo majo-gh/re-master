@@ -5,10 +5,10 @@ on:
 jobs:
   d:
     runs-on: windows-latest
-    timeout-minutes: 14
+    timeout-minutes: 10
     strategy:
       fail-fast: false
-      matrix: {mode: [plain, hpa, only]}
+      matrix: {mode: [hd, pmd, fix, noremove]}
     env: {QT_QPA_PLATFORM: offscreen, PYTHONIOENCODING: utf-8}
     steps:
       - uses: actions/checkout@v5
@@ -18,15 +18,20 @@ jobs:
       - shell: bash
         run: |
           set +e
-          K="/c/Program Files (x86)/Windows Kits/10/Debuggers/x64"; ls "$K" | grep -i "cdb\|gflags"
+          K="/c/Program Files (x86)/Windows Kits/10/Debuggers/x64"
           PY=$(python -c "import sys;print(sys.executable)")
-          if [ "${{ matrix.mode }}" = hpa ]; then MSYS_NO_PATHCONV=1 "$K/gflags.exe" /p /enable python.exe /full; fi
-          if [ "${{ matrix.mode }}" = only ]; then python - <<'P'
-          p="tests/check_files.py"; s=open(p,encoding="utf-8").read()
-          s=s.replace("for t in (test_output, test_reference, test_same_track, test_lists, test_sync, test_tags)","for t in (test_sync,)*6"); open(p,"w",encoding="utf-8").write(s)
+          M=${{ matrix.mode }}
+          python - $M <<'P'
+          import sys
+          m=sys.argv[1]; p="app.py"; s=open(p,encoding="utf-8").read()
+          if m=="fix": s=s.replace('        s = QSettings("Hudebnik", "Hudebnik")\n        src = origin','        s = pair_of.__dict__.setdefault("s", None) or QSettings("Hudebnik", "Hudebnik"); pair_of.s = s\n        src = origin'); assert "pair_of.s" in s
+          if m=="noremove": s=s.replace("            pair = pair_of(p)\n            if pair:\n                paths +=","            pair = None\n            if pair:\n                paths +="); assert "pair = None\n            if pair:" in s
+          open(p,"w",encoding="utf-8").write(s)
           P
-          fi
-          for i in 1 2 3; do echo "=== $i"
-          MSYS_NO_PATHCONV=1 timeout 200 "$K/cdb.exe" -G -c ".symfix; g; .echo STACK; .lastevent; k 45; ~*k 12; q" "$PY" tests/check_files.py > o.txt 2>&1
-          grep "  ok  \|v po" o.txt; sed -n '/^STACK/,$p' o.txt | head -130; done
+          [ $M = pmd ] && export PYTHONMALLOC=debug
+          for i in 1 2 3 4 5 6 7 8; do echo "=== $i"
+          if [ $M = hd ]; then
+          MSYS_NO_PATHCONV=1 timeout 60 "$K/cdb.exe" -hd -G -c ".symfix; g; .echo STACK; .lastevent; r; k 45; ~*k 12; q" "$PY" tests/check_files.py > o.txt 2>&1
+          grep "v po" o.txt; sed -n '/^STACK/,$p' o.txt | grep -v NatVis | head -90
+          else timeout 60 python -X faulthandler tests/check_files.py > o.txt 2>&1; echo "KOD $?"; grep -v QSound o.txt | tail -28 | cut -c1-150; fi; done
           exit 0
