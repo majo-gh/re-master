@@ -22,10 +22,10 @@ def _key(p):
 
 
 # --------------------------------------------------------------------- značka v souboru
-def write_mark(path, source, backup=None):
+def write_mark(path, source, backup=None, date=None):
     """Zapíše do remasterovaného souboru značku (FLAC: Vorbis comment, MP3: TXXX)."""
     from mutagen import File
-    vals = {"REMASTERED": datetime.date.today().isoformat(), "REMASTER_SOURCE": source or ""}
+    vals = {"REMASTERED": date or datetime.date.today().isoformat(), "REMASTER_SOURCE": source or ""}
     if backup:
         vals["REMASTER_BACKUP"] = backup
     ext = os.path.splitext(path)[1].lower()
@@ -114,6 +114,55 @@ def original_of(mark):
     return None
 
 
+def origin_of(path):
+    """Která skladba to je: cesta první původní skladby pro původní soubor, jeho zálohu i remasterovanou verzi."""
+    p, seen = path, set()
+    while p and _key(p) not in seen:
+        seen.add(_key(p))
+        mark = read_mark(p)
+        up = mark.get("source") if mark else source_of(p)
+        if not up:
+            break
+        p = up
+    return p
+
+
+def outputs_in(folder):
+    """Remasterované soubory ve složce podle skladby: {klíč původní skladby: [cesty]}."""
+    out = {}
+    try:
+        names = sorted(os.listdir(folder))
+    except OSError:
+        return out
+    for n in names:
+        p = os.path.join(folder, n)
+        if n.lower().endswith((".flac", ".mp3")) and read_mark(p):
+            out.setdefault(_key(origin_of(p)), []).append(p)
+    return out
+
+
+def same_audio(a, b):
+    """Je v obou souborech tentýž zvuk (tagy se můžou lišit)? Třeba skladba vrácená do původní podoby."""
+    try:
+        if os.path.splitext(a)[1].lower() != os.path.splitext(b)[1].lower():
+            return False
+        if a.lower().endswith(".flac"):
+            from mutagen.flac import FLAC
+            x, y = FLAC(a).info, FLAC(b).info
+            return bool(x.md5_signature) and (x.md5_signature, x.total_samples) == (y.md5_signature, y.total_samples)
+        n = min(os.path.getsize(a), os.path.getsize(b), 512 * 1024)
+        if n < 64 * 1024:
+            return False
+        tails = []
+        for p in (a, b):
+            with open(p, "rb") as f:
+                f.seek(-n // 2, os.SEEK_END)          # konec souboru: tagy na začátku nevadí
+                tails.append(f.read())
+        return tails[0] == tails[1]
+    except Exception:
+        return False
+
+
 # --------------------------------------------------------------------- zálohy
 def _index_path(folder):
     return os.path.join(folder, INDEX)
@@ -137,19 +186,39 @@ def _save(folder, items):
         pass
 
 
-def make_backup(src, folder):
-    """Zkopíruje původní skladbu do složky záloh (pod nezaměnitelným názvem). Vrací cestu zálohy."""
+def run_name(root):
+    """Název podsložky záloh pro jedno spuštění remasteringu: datum a čas („2026-12-23 00-08-15“)."""
+    base = name = datetime.datetime.now().strftime("%Y-%m-%d %H-%M-%S")
+    i = 2
+    while os.path.exists(os.path.join(root, name)):
+        name = f"{base} ({i})"; i += 1
+    return name
+
+
+def make_backup(src, root, run=""):
+    """Zkopíruje původní skladbu do složky záloh, do podsložky `run` (viz run_name). Vrací cestu zálohy."""
+    folder = os.path.join(root, run) if run else root
     os.makedirs(folder, exist_ok=True)
+    items = _load(root)
     name = os.path.basename(src)
     stem, ext = os.path.splitext(name)
     dst, i = os.path.join(folder, name), 2
     while os.path.exists(dst):
         dst = os.path.join(folder, f"{stem} ({i}){ext}"); i += 1
     shutil.copyfile(src, dst)
-    items = _load(folder)
-    items.append(dict(file=os.path.basename(dst), source=src, date=datetime.datetime.now().isoformat(timespec="seconds")))
-    _save(folder, items)
+    items.append(dict(file=os.path.relpath(dst, root), source=src, date=datetime.datetime.now().isoformat(timespec="seconds")))
+    _save(root, items)
     return dst
+
+
+def source_of(path):
+    """Původní umístění skladby, jejíž záloha je soubor `path` (None = není to záloha z této aplikace)."""
+    d = os.path.dirname(path)
+    for root in (d, os.path.dirname(d)):              # starší zálohy leží přímo ve složce, nové v podsložce
+        for it in _load(root):
+            if _key(os.path.join(root, it.get("file", ""))) == _key(path):
+                return it.get("source")
+    return None
 
 
 def usage(folder):
@@ -182,6 +251,9 @@ def delete_backups(folder, older_than_days=None):
             if os.path.isfile(p):
                 os.remove(p)
             n += 1
+            sub = os.path.dirname(p)
+            if _key(sub) != _key(folder) and os.path.isdir(sub) and not os.listdir(sub):
+                os.rmdir(sub)                          # prázdná podsložka s datem
         except OSError:
             keep.append(it)
     _save(folder, keep)
@@ -197,9 +269,12 @@ def fmt_size(b):
 
 
 # --------------------------------------------------------------------- historie
-def history_add(settings, src, dst):
+def history_add(settings, src, dst, lead=None, gain=None):
+    """lead = oříznuté ticho na začátku (s), gain = o kolik dB je remasterovaná hlasitější (porovnání v přehrávači)."""
     h = history(settings)
-    h[_key(src)] = [datetime.date.today().isoformat(), dst]
+    # výstupy téže skladby v jiných složkách zůstanou v historii také – vrátit jdou všechny
+    older = [d for d in outputs_of(h.get(_key(src))) if _key(d) != _key(dst) and os.path.isfile(d)]
+    h[_key(src)] = [datetime.date.today().isoformat(), dst, lead, gain, older]
     if len(h) > HIST_MAX:
         for k in list(h)[: len(h) - HIST_MAX]:
             del h[k]
@@ -216,3 +291,35 @@ def history(settings):
 
 def history_of(settings, src):
     return history(settings).get(_key(src))
+
+
+def outputs_of(entry):
+    """Všechny remasterované soubory ze záznamu historie, nejnovější první."""
+    if not entry:
+        return []
+    return [entry[1]] + (list(entry[4]) if len(entry) > 4 else [])
+
+
+def history_renamed(settings, moved):
+    """Soubory dostaly nový název {stará cesta: nová} – historie i značky v remasterovaných souborech sedí dál."""
+    h, moved, hit = history(settings), {_key(a): b for a, b in moved.items()}, False
+    for v in h.values():
+        if _key(v[1]) in moved:
+            v[1] = moved[_key(v[1])]; hit = True
+        if len(v) > 4 and any(_key(d) in moved for d in v[4]):
+            v[4] = [moved.get(_key(d), d) for d in v[4]]; hit = True
+    for k in [k for k in h if k in moved]:            # přejmenovaná původní skladba
+        v = h.pop(k); h[_key(moved[k])] = v; hit = True
+        for d in outputs_of(v):
+            mark = read_mark(d) if os.path.isfile(d) else None
+            if mark:
+                write_mark(d, moved[k], mark["backup"] or None, mark["date"])
+    if hit:
+        settings.setValue("rm/history", json.dumps(h, ensure_ascii=False))
+
+
+def history_remove(settings, src):
+    """Skladba vrácená do původní podoby už neplatí za remasterovanou."""
+    h = history(settings)
+    if h.pop(_key(src), None) is not None:
+        settings.setValue("rm/history", json.dumps(h, ensure_ascii=False))

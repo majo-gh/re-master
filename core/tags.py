@@ -78,9 +78,16 @@ def write(path, d, total=None, cover=None, remove_cover=False):
             del t.tags[k]
     if d.get("tracknumber"):
         t.tags["tracknumber"] = [f"{d['tracknumber']}/{total}" if total else str(d["tracknumber"])]
+    elif "tracknumber" in t.tags:
+        del t.tags["tracknumber"]
     t.save()
-    if cover is None and not remove_cover:
-        return
+    if cover is not None or remove_cover:
+        _write_cover(path, cover)
+
+
+def _write_cover(path, cover):
+    """Zapíše obal (bytes), nebo ho odstraní (None / b"")."""
+    ext = os.path.splitext(path)[1].lower()
     if ext == ".flac":
         from mutagen.flac import FLAC, Picture
         f = FLAC(path); f.clear_pictures()
@@ -103,6 +110,61 @@ def write(path, d, total=None, cover=None, remove_cover=False):
         elif f.tags and "covr" in f.tags:
             del f.tags["covr"]
         f.save()
+
+
+PARTS = ("tracknumber", "title", "artist", "album", "albumartist", "date", "genre", "cover")
+_ALIAS = {"albumartist": ("album artist", "album_artist"), "date": ("year",)}      # jiné zápisy téhož tagu ve FLAC / OGG
+
+
+def remove(path, parts):
+    """Smaže ze souboru jen vybrané tagy (klíče z PARTS), ostatní zůstanou beze změny."""
+    from mutagen import File
+    if os.path.splitext(path)[1].lower() not in TAG_EXT:
+        raise ValueError("WAV")
+    t = File(path, easy=True)
+    if t.tags is not None:
+        for k in parts:
+            for name in (k, *_ALIAS.get(k, ())):
+                try:
+                    if name in t.tags:
+                        del t.tags[name]
+                except (KeyError, ValueError):
+                    pass                      # MP3 a M4A jiné zápisy neznají
+        t.save()
+    if "cover" in parts and read_cover(path) is not None:
+        _write_cover(path, None)
+
+
+def snapshot(path):
+    """Všechny tagy a obal souboru do paměti – pro přenesení na nový soubor (restore)."""
+    try:
+        if path.lower().endswith(".flac"):
+            from mutagen.flac import FLAC
+            f = FLAC(path)
+            return ("flac", [(k, v) for k, v in (f.tags or [])], list(f.pictures), read(path))
+        return ("", None, None, read(path))
+    except Exception:
+        return None
+
+
+def restore(path, snap):
+    """Zapíše tagy uložené funkcí snapshot() (nahradí ty, které v souboru jsou)."""
+    if not snap:
+        return
+    kind, items, pics, d = snap
+    if kind == "flac" and path.lower().endswith(".flac"):
+        from mutagen.flac import FLAC
+        f = FLAC(path)
+        if f.tags is None:
+            f.add_tags()
+        f.tags.clear(); f.clear_pictures()
+        for k, v in items:
+            f.tags.append((k, v))
+        for p in pics:
+            f.add_picture(p)
+        f.save()
+    else:
+        write(path, d, cover=d["cover"], remove_cover=d["cover"] is None)
 
 
 def safe_name(s):
@@ -163,9 +225,13 @@ def clear(path):
     ext = os.path.splitext(path)[1].lower()
     if ext not in TAG_EXT:
         raise ValueError("WAV")
+    from . import backup
+    mark = backup.read_mark(path)            # značka remasteringu není tag skladby – díky ní jde skladba vrátit
     f = File(path)
     if ext == ".flac":
         f.clear_pictures()
     f.delete()
     if ext == ".flac":
         f.save()
+    if mark:
+        backup.write_mark(path, mark["source"], mark["backup"] or None, mark["date"])

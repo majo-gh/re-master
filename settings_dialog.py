@@ -154,6 +154,9 @@ class SettingsDialog(QDialog):
         self.clip_s.setValue(int(self.s.value("player/clip_s", 6)))
         crow = QHBoxLayout(); crow.addWidget(self.clip_s); crow.addWidget(ui.help_button("player_clip")); crow.addStretch(1)
         pf.addRow(tr("Opakované přehrávání:"), crow)
+        self.ver_keep = QCheckBox(tr("Pamatovat si volbu Původní / Remasterovaná"))
+        self.ver_keep.setChecked(self.s.value("player/version_keep", "true") == "true")
+        pf.addRow("", ui.with_help(self.ver_keep, "player_version"))
         # Záložky, Úroveň záznamu, Miniaplikace a Přehrávač na vlastních podzáložkách – dialog je nižší
         self.ui_tabs = sub_tabs((tg, tr("Záložky")), (lg, tr("Úroveň záznamu")), (mg, tr("Miniaplikace")), (pg, tr("Přehrávač")))
         sp = QWidget(); sp.setFixedHeight(10); f.addRow(sp)       # malá mezera nad podzáložkami
@@ -598,6 +601,7 @@ class SettingsDialog(QDialog):
         self.s.setValue("rec/meter_style", self.meter_style.currentData())
         self.s.setValue("rec/meter_clip", "true" if self.meter_clip.isChecked() else "false")
         self.s.setValue("player/clip_s", self.clip_s.value())
+        self.s.setValue("player/version_keep", "true" if self.ver_keep.isChecked() else "false")
         self.s.setValue("ui/header_sort", "false" if self.header_sort.isChecked() else "true")
         self.s.setValue("ui/no_help", "true" if self.no_help.isChecked() else "false")
         self.s.setValue("ui/remember_files", "true" if self.remember.isChecked() else "false")

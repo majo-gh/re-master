@@ -658,6 +658,12 @@ def tab_icon(kind, color, busy=False, size=18):
         path = QPainterPath(QPointF(3, 3.5)); path.lineTo(11.5, 9); path.lineTo(3, 14.5); path.closeSubpath()
         p.drawPath(path)
         p.drawLine(QPointF(14.5, 3.5), QPointF(14.5, 14.5))
+    elif kind in ("prev", "next"):               # |◀ ▶| – předchozí / další skladba (plné, aby se nepletly s úsekem)
+        if kind == "prev":                       # zrcadlově k další skladbě
+            p.translate(18, 0); p.scale(-1, 1)
+        path = QPainterPath(QPointF(4, 4)); path.lineTo(11.5, 9); path.lineTo(4, 14); path.closeSubpath()
+        p.setBrush(col); p.drawPath(path)
+        p.drawLine(QPointF(14, 4), QPointF(14, 14))
     elif kind in ("volume", "mute"):             # reproduktor (+ vlny, nebo křížek při ztlumení)
         path = QPainterPath(QPointF(2.5, 7)); path.lineTo(5.5, 7); path.lineTo(9.5, 3.5); path.lineTo(9.5, 14.5)
         path.lineTo(5.5, 11); path.lineTo(2.5, 11); path.closeSubpath()

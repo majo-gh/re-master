@@ -1,6 +1,6 @@
 ﻿; Instalátor Re-Master (Inno Setup 6)
 ; SPDX-License-Identifier: GPL-3.0-or-later
-#define AppVersion "2.07"
+#define AppVersion "2.08"
 
 [Setup]
 AppId={{8F2C6A41-3B7E-4D19-A6C2-5E0B9D7F1A23}
@@ -54,6 +54,9 @@ czech.RunningTitle=Program je spuštěný
 czech.RunningDesc=Před instalací je potřeba Re-Master audio zavřít.
 czech.RunningText=Re-Master audio je právě spuštěný. Zavřete ho prosím. Pokud je skrytý v oznamovací oblasti vedle hodin, klikněte na jeho ikonu pravým tlačítkem a zvolte Ukončit.%n%nPotom pokračujte tlačítkem Další.
 czech.StillRunning=Re-Master audio pořád běží. Zavřete ho a klikněte znovu.
+czech.UpdateCaption=Aktualizace Re-Master audio
+czech.UpdateTitle=Aktualizace na verzi %1
+czech.UpdateDesc=Počkejte prosím, program se potom sám spustí.
 czech.CancelAsk=&Opravdu ukončit?
 english.InstalledTitle=Installed version
 english.InstalledDesc=Re-Master audio %1 is already installed on this computer.
@@ -72,19 +75,23 @@ english.RunningTitle=The program is running
 english.RunningDesc=Re-Master audio has to be closed before installing.
 english.RunningText=Re-Master audio is currently running. Please close it. If it is hidden in the notification area next to the clock, right-click its icon and choose Quit.%n%nThen continue with the Next button.
 english.StillRunning=Re-Master audio is still running. Close it and click again.
+english.UpdateCaption=Re-Master audio update
+english.UpdateTitle=Updating to version %1
+english.UpdateDesc=Please wait, the program will start by itself.
 english.CancelAsk=&Really quit?
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 
 [Files]
+; obrázky průvodce musí být první – jinak se kvůli nim při otevření rozbalí celý archiv (asi 10 s čekání)
+Source: "wizard\small_*.bmp"; Flags: dontcopy
 Source: "..\dist\ReMaster\*"; DestDir: "{app}"; Flags: recursesubdirs createallsubdirs ignoreversion
 Source: "..\build\cdrdao\*"; DestDir: "{app}\cdrdao"; Flags: recursesubdirs ignoreversion
 Source: "..\notification\*.wav"; DestDir: "{app}\notification"; Flags: ignoreversion
 ; zdrojové kódy se neinstalují, jsou na GitHubu – instaluje se jen soubor s odkazy na ně
 Source: "..\build\source\SOURCES.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "LICENSE.txt"; DestDir: "{app}"; Flags: ignoreversion
-Source: "wizard\small_*.bmp"; Flags: dontcopy
 
 [InstallDelete]
 ; složka se zdrojovými kódy ze starších verzí
@@ -96,6 +103,8 @@ Name: "{autodesktop}\Re-Master audio"; Filename: "{app}\ReMaster.exe"; Tasks: de
 
 [Run]
 Filename: "{app}\ReMaster.exe"; Description: "{cm:LaunchProgram,Re-Master audio}"; Flags: nowait postinstall skipifsilent
+; aktualizace spuštěná z programu: nová verze se sama spustí, bez oprávnění správce
+Filename: "{app}\ReMaster.exe"; Flags: nowait runasoriginaluser skipifnotsilent; Check: IsUpdate
 
 [Code]
 { Všechno se odehrává v okně průvodce, bez samostatných dialogových oken:
@@ -103,7 +112,8 @@ Filename: "{app}\ReMaster.exe"; Description: "{cm:LaunchProgram,Re-Master audio}
   - nainstalovaná verze: krok s volbou Aktualizovat / Odinstalovat; u novější nainstalované
     verze upozornění a zaškrtávací políčko, bez kterého instalace nepokračuje,
   - odinstalování proběhne tiše a výsledek se ukáže na stejném kroku,
-  - Storno se potvrzuje druhým kliknutím na stejné tlačítko. }
+  - Storno se potvrzuje druhým kliknutím na stejné tlačítko,
+  - aktualizace spuštěná z programu (/SILENT /UPDATE=1, viz core/updates.py) ukáže jen průběh. }
 const
   UninstKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{8F2C6A41-3B7E-4D19-A6C2-5E0B9D7F1A23}_is1';
 
@@ -113,7 +123,8 @@ var
   RunNote, ExistNote, ReadyNote: TNewStaticText;
   NewerBox: TNewCheckBox;
   InstalledVer, UninstCmd: String;
-  ForceClose, Downgrade, Uninstalled, CancelArmed: Boolean;
+  BtnWidth, NextGap, BackGap: Integer;
+  ForceClose, Downgrade, Uninstalled, CancelArmed, AppClosed, Installed: Boolean;
 
 function InstalledValue(const Name: String; var Value: String): Boolean;
 begin
@@ -127,6 +138,9 @@ var
   Locator, Service, Procs: Variant;
 begin
   Result := False;
+  { aktualizace: zavření programu už se ověřilo, dotaz trvá až několik sekund a okno zatím není vidět }
+  if AppClosed then
+    Exit;
   try
     Locator := CreateOleObject('WbemScripting.SWbemLocator');
     Service := Locator.ConnectServer('.', 'root\CIMV2');
@@ -149,9 +163,41 @@ begin
     Result := StrToIntDef(Copy(V, 1, P - 1), 0) * 1000 + StrToIntDef(Copy(V, P + 1, 3), 0);
 end;
 
+{ aktualizace spuštěná přímo z programu }
+function IsUpdate(): Boolean;
+begin
+  Result := WizardSilent and (ExpandConstant('{param:UPDATE|0}') = '1');
+end;
+
+{ Souborem vedle instalátoru dá programu vědět, že má oprávnění a program se může zavřít,
+  a počká na to (nejvýš minutu). }
+function WaitForApp(): Boolean;
+var
+  I: Integer;
+begin
+  SaveStringToFile(ExpandConstant('{srcexe}') + '.started', '1', False);
+  I := 0;
+  Result := not AppIsRunning();
+  while (not Result) and (I < 120) do
+  begin
+    Sleep(500);
+    I := I + 1;
+    Result := not AppIsRunning();
+  end;
+end;
+
 function InitializeSetup(): Boolean;
 begin
   Result := True;
+  if IsUpdate and IsAdmin then
+  begin
+    AppClosed := WaitForApp();
+    if not AppClosed then
+    begin
+      Result := False;
+      Exit;
+    end;
+  end;
   if not InstalledValue('UninstallString', UninstCmd) then
     UninstCmd := '';
   if not InstalledValue('DisplayVersion', InstalledVer) then
@@ -171,6 +217,37 @@ begin
   Result.Height := ScaleY(48);
 end;
 
+function Max(A, B: Integer): Integer;
+begin
+  if A > B then
+    Result := A
+  else
+    Result := B;
+end;
+
+{ Tlačítka dole široká podle svého textu. Pravý okraj Storna zůstává na místě, ostatní se posunou doleva. }
+procedure FitButtons;
+var
+  Right: Integer;
+begin
+  if BtnWidth = 0 then
+  begin
+    { původní rozměry od Inno Setup: šířka a mezery mezi tlačítky }
+    BtnWidth := WizardForm.CancelButton.Width;
+    NextGap := WizardForm.CancelButton.Left - WizardForm.NextButton.Left - WizardForm.NextButton.Width;
+    BackGap := WizardForm.NextButton.Left - WizardForm.BackButton.Left - WizardForm.BackButton.Width;
+  end;
+  Right := WizardForm.CancelButton.Left + WizardForm.CancelButton.Width;
+  WizardForm.CancelButton.Width := Max(BtnWidth, WizardForm.CalculateButtonWidth([WizardForm.CancelButton.Caption]));
+  WizardForm.CancelButton.Left := Right - WizardForm.CancelButton.Width;
+  Right := WizardForm.CancelButton.Left - NextGap;
+  WizardForm.NextButton.Width := Max(BtnWidth, WizardForm.CalculateButtonWidth([WizardForm.NextButton.Caption]));
+  WizardForm.NextButton.Left := Right - WizardForm.NextButton.Width;
+  Right := WizardForm.NextButton.Left - BackGap;
+  WizardForm.BackButton.Width := Max(BtnWidth, WizardForm.CalculateButtonWidth([WizardForm.BackButton.Caption]));
+  WizardForm.BackButton.Left := Right - WizardForm.BackButton.Width;
+end;
+
 { tlačítko dole podle volby: Další / Odinstalovat; u starší verze jen se zaškrtnutým potvrzením }
 procedure UpdateExistButton;
 begin
@@ -178,6 +255,7 @@ begin
   begin
     WizardForm.NextButton.Caption := CustomMessage('BtnClose');
     WizardForm.NextButton.Enabled := True;
+    FitButtons;
     Exit;
   end;
   if ExistPage.SelectedValueIndex = 1 then
@@ -186,6 +264,7 @@ begin
     WizardForm.NextButton.Caption := SetupMessage(msgButtonNext);
   WizardForm.NextButton.Enabled := (ExistPage.SelectedValueIndex = 1) or (not Downgrade) or NewerBox.Checked;
   NewerBox.Enabled := ExistPage.SelectedValueIndex = 0;
+  FitButtons;
 end;
 
 procedure ExistChoiceClick(Sender: TObject);
@@ -328,11 +407,18 @@ end;
 procedure CancelButtonClick(CurPageID: Integer; var Cancel, Confirm: Boolean);
 begin
   Confirm := False;
+  { přerušená aktualizace by nechala program jen napůl přepsaný }
+  if IsUpdate then
+  begin
+    Cancel := False;
+    Exit;
+  end;
   if ForceClose or CancelArmed then
     Exit;
   CancelArmed := True;
   Cancel := False;
   WizardForm.CancelButton.Caption := CustomMessage('CancelAsk');
+  FitButtons;
 end;
 
 procedure ResetCancel;
@@ -411,4 +497,29 @@ begin
   ResetCancel;
   if CurPageID = ExistPage.ID then
     UpdateExistButton;
+  FitButtons;
+  if IsUpdate then
+  begin
+    WizardForm.Caption := CustomMessage('UpdateCaption');
+    WizardForm.PageNameLabel.Caption := FmtMessage(CustomMessage('UpdateTitle'), ['{#AppVersion}']);
+    WizardForm.PageDescriptionLabel.Caption := CustomMessage('UpdateDesc');
+    WizardForm.CancelButton.Visible := False;
+  end;
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if CurStep = ssPostInstall then
+    Installed := True;
+end;
+
+{ aktualizace se nedokončila: znovu spustit program, který se kvůli ní zavřel }
+procedure DeinitializeSetup();
+var
+  Dir: String;
+  Code: Integer;
+begin
+  if AppClosed and (not Installed) and InstalledValue('InstallLocation', Dir) then
+    if FileExists(AddBackslash(Dir) + 'ReMaster.exe') then
+      ExecAsOriginalUser(AddBackslash(Dir) + 'ReMaster.exe', '', '', SW_SHOWNORMAL, ewNoWait, Code);
 end;
