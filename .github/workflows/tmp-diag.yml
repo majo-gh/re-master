@@ -8,7 +8,7 @@ jobs:
     timeout-minutes: 10
     strategy:
       fail-fast: false
-      matrix: {mode: [hd, pmd, fix, noremove]}
+      matrix: {mode: [a, b, c, d]}
     env: {QT_QPA_PLATFORM: offscreen, PYTHONIOENCODING: utf-8}
     steps:
       - uses: actions/checkout@v5
@@ -21,15 +21,8 @@ jobs:
           K="/c/Program Files (x86)/Windows Kits/10/Debuggers/x64"
           PY=$(python -c "import sys;print(sys.executable)")
           M=${{ matrix.mode }}
-          python - $M <<'P'
-          import sys
-          m=sys.argv[1]; p="app.py"; s=open(p,encoding="utf-8").read()
-          if m=="fix": s=s.replace('        s = QSettings("Hudebnik", "Hudebnik")\n        src = origin','        s = pair_of.__dict__.setdefault("s", None) or QSettings("Hudebnik", "Hudebnik"); pair_of.s = s\n        src = origin'); assert "pair_of.s" in s
-          if m=="noremove": s=s.replace("            pair = pair_of(p)\n            if pair:\n                paths +=","            pair = None\n            if pair:\n                paths +="); assert "pair = None\n            if pair:" in s
-          open(p,"w",encoding="utf-8").write(s)
-          P
           [ $M = pmd ] && export PYTHONMALLOC=debug
-          for i in 1 2 3 4 5 6 7 8; do echo "=== $i"
+          for i in 1 2 3 4 5 6 7 8 9 10 11 12; do echo "=== $i"
           if [ $M = hd ]; then
           MSYS_NO_PATHCONV=1 timeout 60 "$K/cdb.exe" -hd -G -c ".symfix; g; .echo STACK; .lastevent; r; k 45; ~*k 12; q" "$PY" tests/check_files.py > o.txt 2>&1
           grep "v po" o.txt; sed -n '/^STACK/,$p' o.txt | grep -v NatVis | head -90

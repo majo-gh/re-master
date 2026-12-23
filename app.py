@@ -3831,7 +3831,9 @@ class ListUndo:
         if not rows:
             return
         cols = self.t.columnCount()
-        cl = lambda it: it.clone() if it is not None else None
+        # kopie musí vzniknout v Pythonu: o smazání položky vytvořené uvnitř Qt (clone()) se PySide nedozví
+        # a program pak může spadnout, až na stejném místě v paměti vznikne jiný objekt
+        cl = lambda it: None if it is None else it.clone() if isinstance(it, _PathItem) else QTableWidgetItem(it)
         self._push(("remove", [(r, [cl(QTableWidget.item(self.t, r, c)) for c in range(cols)]) for r in rows]))
         self._log(tr("Odebráno ze seznamu – skladby: {n}.", n=len(rows)))   # o vrácení zpět protokol nepíše (mátlo)
 

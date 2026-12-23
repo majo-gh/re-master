@@ -13,7 +13,8 @@ import traceback
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 
 from check_revert import TMP, app, backup, level, pcm, qapp, row, song, wait  # noqa: E402
-from PySide6.QtWidgets import QMessageBox  # noqa: E402
+from PySide6.QtWidgets import QMessageBox, QTableWidgetItem  # noqa: E402
+from shiboken6 import Shiboken  # noqa: E402
 
 from core import tags  # noqa: E402
 
@@ -118,6 +119,9 @@ def test_lists(w):
     assert app.file_kinds([a]) == ""
     rm.files.selectRow(0); rm.remove(); rm.files._undo.undo()
     assert rm.files.item(0).data(app.MARK) == "done", "Ctrl+Z ztratil fajfku"
+
+    foreign = [x for x in Shiboken.getAllValidWrappers() if isinstance(x, QTableWidgetItem) and not Shiboken.createdByPython(x)]
+    assert not foreign, "položky seznamu vytvořené uvnitř Qt: po jejich smazání by program mohl spadnout"
 
     rm.add_paths([a]); wait(lambda: level(rm, a) not in ("", "…"))
     os.rename(a, a + ".jinde"); w.check_missing()
