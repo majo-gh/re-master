@@ -3336,6 +3336,20 @@ class _PathItem(QTableWidgetItem):
         return it
 
 
+def _copy_item(it):
+    """Kopie položky tabulky. Musí vzniknout v Pythonu: o smazání položky vytvořené uvnitř Qt (it.clone())
+    se PySide nedozví a program pak může spadnout, až na stejném místě v paměti vznikne jiný objekt."""
+    if it is None or isinstance(it, _PathItem):
+        return it.clone() if it is not None else None
+    new = QTableWidgetItem()
+    for role in [*range(0, 16), *range(Qt.UserRole, Qt.UserRole + 64)]:
+        value = it.data(role)
+        if value is not None:
+            new.setData(role, value)
+    new.setFlags(it.flags())
+    return new
+
+
 class Levels(QObject):
     """Měření hlasitosti (LUFS) a špičky skladeb na pozadí, výsledky se pamatují (cesta + čas změny)."""
     done = Signal(str, object, object)
@@ -3831,9 +3845,7 @@ class ListUndo:
         if not rows:
             return
         cols = self.t.columnCount()
-        # kopie musí vzniknout v Pythonu: o smazání položky vytvořené uvnitř Qt (clone()) se PySide nedozví
-        # a program pak může spadnout, až na stejném místě v paměti vznikne jiný objekt
-        cl = lambda it: None if it is None else it.clone() if isinstance(it, _PathItem) else QTableWidgetItem(it)
+        cl = _copy_item
         self._push(("remove", [(r, [cl(QTableWidget.item(self.t, r, c)) for c in range(cols)]) for r in rows]))
         self._log(tr("Odebráno ze seznamu – skladby: {n}.", n=len(rows)))   # o vrácení zpět protokol nepíše (mátlo)
 
